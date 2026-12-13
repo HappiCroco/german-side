@@ -1,0 +1,337 @@
+-- =========================================================
+-- germanSide: reinforcements by group, then job (step 13c)
+-- On the German side the reinforcements button opens a bar of our own (mnb2MenuDisplay
+-- GS_MENU, a value the game doesn't use, so its own recruit bar and the recruit buttons
+-- other mods add to it stay away). First you pick a group (who he is: Volkssturm,
+-- Wehrmacht, Luftwaffe, Jäger, Fallschirmjäger, Feldgendarmerie, SS, Brandenburger),
+-- then a job (what he does: rifleman, medic, pioneer, radio man, Panzerschreck, MG
+-- gunner, sniper, mortar, crew, officer). Price = the group's + the job's.
+-- The job is the game's own recruit (mnb2CallReinfButton with that type: its gear and
+-- skills, the TP it takes); then he gets the German numbers (script_hardMode.lua) and
+-- the group's changes, taken from what the game does to its own German specials
+-- (ai.lua createSS, createFJs, createFelds, luftefy, volksify, jagerify). His look
+-- follows the group (script_costume.lua, soldier.gsGroup).
+-- A purchase is a squad (owner, 2026-11-27: "we are gaining them through numbers"): the man
+-- you chose plus the group's extras (men - 1), random jobs from EXTRA_JOBS, for no more TP.
+-- Sizes and prices from a balance check: a man's worth ~ sqrt(aim x health), a Wehrmacht
+-- man = 1, an attacker ~2.6; the vanilla game gives ~2.4 of those per TP against its own
+-- attackers, these give ~1.3-2.2 (hard, not hopeless; plans/steps.md step 13). A squad
+-- counts as one deploy toward the Victoria Cross's 2,500 (player.mnb2vcDeploy).
+-- The paradrop and the Sarge (the "super Jäger", only one) keep their own buttons.
+-- =========================================================
+germanSide = germanSide or {}
+local G = germanSide
+
+G.GS_MENU = 44 -- mnb2MenuDisplay value of our bar (classicSpecialists uses 41 and 42)
+
+-- Groups, cheapest first. health/skill/morale: added (or "x" multiplied) to the German
+-- numbers; guns: what the group carries instead of the plain rifle (chance in %; one of
+-- the list, a gun listed twice comes twice as often). Owner, 2026-11-27: paying more must
+-- not be a gamble on the gun, so every group above the Wehrmacht always has its own (only
+-- the Volkssturm scrapes by), and the lists are the game's own for that German unit
+-- (ai.lua createFJs, createFelds, createLuft, createSS, createVolksSturm, jagerify; their
+-- MGs come with the MG job), the Jäger's widened by the owner with the MP 40 and FG 42.
+-- Prices: the owner's first test (2026-11-27) found the first ones far too dear for men
+-- this weak, so a plain German is 1 TP (the game's rifleman, three times his worth, is 3).
+G.GROUPS = {
+    { id = "volks", name = "Volkssturm", cost = 1, men = 3, look = "volks", healthX = 0.5, moraleX = 0.5,
+      guns = { chance = 40, "g98", "g98", "g98", "vg15", "vg15", "mp40", "m38", "g43", "stg44" },
+      tip = "old men and boys: half health and morale" },
+    { id = "wehr", name = "Wehrmacht", cost = 1, men = 2, tip = "the plain German soldier" },
+    { id = "luft", name = "Luftwaffe", cost = 1, men = 2, look = "luft", health = 25, skillX = 0.85, holdFast = true,
+      guns = { chance = 100, "mp40", "mp40", "mp40", "m38", "g43", "g43", "stg44", "stg44" },
+      tip = "airmen on foot: tougher, poorer shots, they hold fast" },
+    { id = "jager", name = "Jäger", cost = 2, men = 3, look = "jager", speed = 10, detectX = 2,
+      guns = { chance = 100, "g33", "g33", "g33", "mp40", "mp40", "fg42" }, tip = "light infantry: quick, sharp-eyed" },
+    { id = "fj", name = "Fallschirmjäger", cost = 2, men = 2, look = "fj", health = 25, skill = 5, morale = 25,
+      guns = { chance = 100, "mp40", "mp40", "mp40", "m38", "g43", "g43", "stg44", "stg44", "fg42", "fg42", "fg42", "fg42" },
+      tip = "paratroopers: tougher, better shots and guns" },
+    { id = "feld", name = "Feldgendarmerie", cost = 2, men = 2, look = "feld", health = 100, morale = 25,
+      guns = { chance = 100, "mp41", "mp41", "mp41", "mp40", "mp40", "m38", "g43", "stg44", "g33" },
+      tip = "military police: very tough" },
+    { id = "ss", name = "SS", cost = 3, men = 2, look = "ss", health = 45, skill = 10, morale = 45,
+      guns = { chance = 100, "mp40", "mp40", "mp40", "m38", "g43", "g43", "stg44", "stg44", "stg44", "stg44" },
+      tip = "tough, good shots, better guns" },
+    -- pinResist: the game rolls it twice before a miss can pin a man, so 50 pins him a
+    -- quarter as often (no German panics on this side, so that is their edge instead).
+    -- Guns: the game's commando carries an SMG (the M3, the Beretta 38 here)
+    { id = "brand", name = "Brandenburger", cost = 4, men = 2, look = "frie", health = 35, skill = 12, morale = 30,
+      endlessFrags = true, pinResist = 50, guns = { chance = 100, "mp40", "mp40", "m38", "stg44", "stg44" },
+      tip = "commandos: endless grenades, hard to pin down" },
+}
+
+-- the squad's other men: their job, by chance in % (never an officer, sniper or mortar)
+G.EXTRA_JOBS = { { "rifle", 75 }, { "gunner", 10 }, { "medic", 10 }, { "at", 5 } }
+
+-- Jobs: the game's recruit type and the TP added to the group's price: +1 for the
+-- heavy weapons and the officer, nothing for the rest.
+G.JOBS = {
+    { id = "rifle", name = "Schütze", type = "rifle", extra = 0, icon = "spec_rifle", tip = "rifleman" },
+    { id = "medic", name = "Sanitäter", type = "medic", extra = 0, icon = "spec_medic", tip = "medic" },
+    { id = "engy", name = "Pionier", type = "engy", extra = 0, icon = "spec_engy", tip = "pioneer: builds" },
+    { id = "comms", name = "Funker", type = "comms", extra = 0, icon = "spec_comms", tip = "radio man" },
+    { id = "at", name = "Panzerschreck", type = "AT", extra = 1, icon = "spec_AT", tip = "anti-tank" },
+    { id = "gunner", name = "MG-Schütze", type = "gunner", extra = 1, icon = "spec_gunner", tip = "machine gunner" },
+    { id = "sniper", name = "Scharfschütze", type = "sniper", extra = 1, icon = "spec_sniper", tip = "sniper" },
+    { id = "mortar", name = "Granatwerfer", type = "mortarMan", extra = 1, icon = "spec_mortarMan", tip = "mortar man" },
+    { id = "crew", name = "Besatzung", type = "crew", extra = 0, icon = "spec_crew", tip = "vehicle crew" },
+    { id = "officer", name = "Offizier", type = "officer", extra = 1, icon = "spec_officer", tip = "officer" },
+}
+
+local GROUP, JOB = {}, {}
+for _, g in ipairs(G.GROUPS) do GROUP[g.id] = g end
+for _, j in ipairs(G.JOBS) do JOB[j.id] = j end
+G.GROUP, G.JOB = GROUP, JOB
+
+function G.price(groupId, jobId)
+    return GROUP[groupId].cost + JOB[jobId].extra
+end
+
+local function on()
+    return G.active and G.active() and type(player) == "table" and player.mnb2SubGame ~= 7 and player.mnb2SubGame ~= 8
+end
+G.ownReinforcements = on
+
+-- ---------------------------------------------------------------- the soldier
+-- The group's changes on a soldier who already has German numbers.
+function G.applyGroup(d, g, jobId)
+    d.gsGroup = g.id
+    if g.healthX then
+        d.maxHealth = math.max(1, math.floor(d.maxHealth * g.healthX + 0.5))
+        d.health = math.max(1, math.floor(d.health * g.healthX + 0.5))
+    end
+    if g.health then d.maxHealth = d.maxHealth + g.health; d.health = d.health + g.health end
+    if g.skillX then d.skill = math.max(1, math.floor(d.skill * g.skillX)) end
+    if g.skill then d.skill = d.skill + g.skill end
+    if g.moraleX then d.morale = math.max(1, math.floor(d.morale * g.moraleX)) end
+    if g.morale then d.morale = math.min(d.maxMorale or 100, d.morale + g.morale) end
+    if g.speed and type(d.speed) == "number" then d.speed = d.speed + g.speed end
+    if g.detectX and type(d.detectRange) == "number" then d.detectRange = d.detectRange * g.detectX end
+    if g.endlessFrags then d.frags = 9999 end
+    if g.pinResist then d.pinResist = math.max(tonumber(d.pinResist) or 0, g.pinResist) end
+    if g.holdFast and type(buffer) == "function" and type(d.buff) == "table" then
+        buffer(d, "hold fast")
+        d.buff[#d.buff].buffTimer = 999
+    end
+    local guns = g.guns
+    if not G.KEEPS_OWN_GUN[jobId] and guns and #guns > 0 and type(weaponCreator) == "function"
+        and type(d.weapon) == "table" and randNbr(100) <= guns.chance then
+        weaponCreator(d.weapon, guns[randNbr(#guns)])
+    end
+end
+
+-- jobs whose gun is the job (the game gives it): the MG, the sniper's rifle, the
+-- pioneer's shotgun, the crew's SMG; and the Sarge's. Every other job carries the group's.
+G.KEEPS_OWN_GUN = { gunner = true, sniper = true, engy = true, crew = true, sarge = true }
+
+function G.extraJob()
+    local roll, sum = randNbr(100), 0
+    for _, e in ipairs(G.EXTRA_JOBS) do
+        sum = sum + e[2]
+        if roll <= sum then return e[1] end
+    end
+    return "rifle"
+end
+
+-- One man through the game's recruit (it takes the TP), then German numbers and the
+-- group; the new soldier, or nil if the game made none.
+local function enlist(g, jobId, cost)
+    local before = #player.deployedTroops
+    mnb2CallReinfButton(JOB[jobId].type, cost)
+    if #player.deployedTroops <= before then return nil end
+    local d = player.deployedTroops[#player.deployedTroops]
+    if G.reverseOwn then G.reverseOwn(d) end
+    G.applyGroup(d, g, jobId)
+    return d
+end
+
+-- A free man (an officer's "reinforcements" order, script_ranks.lua): the game's recruit at
+-- 0 TP, without closing the bar you may have open or counting toward the VC.
+function G.enlistFree(groupId, jobId)
+    local g = GROUP[groupId]
+    if not (g and JOB[jobId] and on()) then return nil end
+    local menu, open, vc = mnb2MenuDisplay, G.openGroup, player.mnb2vcDeploy
+    local d = enlist(g, jobId, 0)
+    mnb2MenuDisplay, G.openGroup = menu, open
+    if type(vc) == "number" and type(player.mnb2vcDeploy) == "number" then player.mnb2vcDeploy = vc end
+    return d
+end
+
+-- Buy a squad: the man you chose for the price, the group's other men for free.
+function G.recruit(groupId, jobId)
+    local g, j = GROUP[groupId], JOB[jobId]
+    if not (g and j and on()) then return end
+    local leader = enlist(g, jobId, g.cost + j.extra)
+    if leader then
+        for k = 2, g.men or 1 do
+            local vc = player.mnb2vcDeploy
+            local d = enlist(g, G.extraJob(), 0)
+            if d then
+                -- side by side with the man you chose, not on top of him
+                local dy = (k % 2 == 0 and 1 or -1) * 30 * math.floor(k / 2)
+                d.y = (leader.y or 500) + dy
+                d.targety = (leader.targety or d.y) + dy
+                -- the squad is one deploy toward the Victoria Cross
+                if type(vc) == "number" and type(player.mnb2vcDeploy) == "number" then player.mnb2vcDeploy = vc end
+            end
+        end
+    end
+    G.openGroup = nil
+end
+
+-- The Sarge, the one "super Jäger": the Jäger's changes and more, after his German numbers.
+G.SARGE = { health = 40, skill = 15 }
+function G.superJager(d)
+    if d.gsGroup then return end
+    G.applyGroup(d, GROUP.jager, "sarge")
+    d.maxHealth = d.maxHealth + G.SARGE.health
+    d.health = d.health + G.SARGE.health
+    d.skill = d.skill + G.SARGE.skill
+end
+
+-- ---------------------------------------------------------------- the bar
+local BAR_Y, FIRST_X, STEP = 690, 1160, 50
+
+local function close() justClicked, buttoned = 1, 1 end
+
+-- what the bar shows: { label, tooltip, draw = function(x) } from the right
+function G.barItems()
+    local items = {}
+    if G.openGroup then
+        local g = GROUP[G.openGroup]
+        local others = (g.men or 1) - 1
+        local plus = others > 0 and (" + " .. others .. " more") or ""
+        for _, j in ipairs(G.JOBS) do
+            items[#items + 1] = { label = "gsReinfJob_" .. j.id, kind = "job", job = j, group = g,
+                tip = g.name .. " " .. j.name .. " (" .. j.tip .. ")" .. plus .. ": " .. G.price(g.id, j.id) .. " TP" }
+        end
+        items[#items + 1] = { label = "gsReinfBack", kind = "group", group = g, lit = true, tip = "Back to the groups" }
+        items[#items + 1] = { label = "gsReinfBack", kind = "back", tip = "Back to the groups" }
+    else
+        for _, g in ipairs(G.GROUPS) do
+            items[#items + 1] = { label = "gsReinfGroup_" .. g.id, kind = "group", group = g,
+                tip = g.name .. ", " .. (g.men or 1) .. " men: " .. g.tip .. ". " .. g.cost .. " TP + the job" }
+        end
+        items[#items + 1] = { label = "mnb2CallPara", kind = "image", image = "playerSkillIcon28", tip = rawget(_G, "mnb2CallPara") or "Paradrop" }
+        items[#items + 1] = { label = "mnb2CallSarge", kind = "image", image = "sargeIcon", tip = "The Sarge, a super Jäger (only one): 12 TP" }
+        items[#items + 1] = { label = "gsReinfBack", kind = "back", tip = "Back" }
+    end
+    return items
+end
+
+for _, g in ipairs(G.GROUPS) do
+    _G["gsReinfGroup_" .. g.id .. "Button"] = function() G.openGroup = g.id; close() end
+end
+for _, j in ipairs(G.JOBS) do
+    _G["gsReinfJob_" .. j.id .. "Button"] = function()
+        if G.openGroup then G.recruit(G.openGroup, j.id) end
+        close()
+    end
+end
+function gsReinfBackButton()
+    if G.openGroup then G.openGroup = nil else mnb2MenuDisplay = 0 end
+    close()
+end
+
+-- added to the battle buttons right before the game's mouse-over pass (qm.toml), so
+-- the game shows their tooltips
+function G.reinfButtons()
+    if mnb2MenuDisplay ~= G.GS_MENU then G.openGroup = nil return end
+    if not on() or type(buttons) ~= "table" then return end
+    for i, item in ipairs(G.barItems()) do
+        local x = FIRST_X - (i - 1) * STEP
+        buttons[#buttons + 1] = Button.new(x + player.screenx - 23, BAR_Y + player.screeny - 23, 40, 40,
+            item.label, "active", true, item.tip)
+    end
+end
+
+-- The reinforcements button opens our bar instead of the game's.
+local vanillaReinfButton = mnb2ReinfButton
+function mnb2ReinfButton(...)
+    local results = { vanillaReinfButton(...) }
+    if on() and mnb2MenuDisplay == 1 then mnb2MenuDisplay = G.GS_MENU end
+    return unpack(results)
+end
+
+local vanillaUpdate = love.update
+function love.update(...)
+    local results = { vanillaUpdate(...) }
+    if on() and mnb2MenuDisplay == 1 then mnb2MenuDisplay = G.GS_MENU end -- a hotkey or another mod
+    if G.active and G.active() and type(player.deployedTroops) == "table" then
+        for _, d in ipairs(player.deployedTroops) do
+            if d.tag == "sarge" and d.faction == "allied" and d.gsReversed and not d.gsGroup then G.superJager(d) end
+        end
+    end
+    return unpack(results)
+end
+
+-- ---------------------------------------------------------------- drawing
+local function outlined(text, x, y)
+    love.graphics.setColor(0, 0, 0, 1)
+    for _, o in ipairs({ { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }) do love.graphics.print(text, x + o[1], y + o[2]) end
+    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.print(text, x, y)
+end
+
+-- a medallion like the game's bar icons (46 px, drawn at 0.9) with the group's soldier
+local function medallion(x, y, g, lit)
+    local lg = love.graphics
+    local r = 20.5
+    lg.setColor(0.13, 0.13, 0.12, 1)
+    lg.circle("fill", x, y, r + 1.5)
+    lg.setColor(lit and 0.86 or 0.72, lit and 0.85 or 0.71, lit and 0.78 or 0.64, 1)
+    lg.circle("fill", x, y, r)
+    lg.setColor(0.6, 0.6, 0.53, 1)
+    lg.circle("fill", x, y + 3, r - 4)
+    -- the game's top-down picture of the unit, small enough to sit inside the disc
+    -- (no stencil: the battle may be drawn into a canvas without one)
+    local name = (g.look or "axis") .. "_idle"
+    local pic = G.originalPicture and G.originalPicture(name) or rawget(_G, name) -- not the battle draw's swap
+    if type(pic) == "userdata" then
+        lg.setColor(1, 1, 1, 1)
+        lg.draw(pic, x + 1, y + 3, 0, 0.5, 0.5, pic:getWidth() / 2, pic:getHeight() / 2)
+    end
+    lg.setColor(0.13, 0.13, 0.12, 1)
+    lg.setLineWidth(2)
+    lg.circle("line", x, y, r)
+    lg.setLineWidth(1)
+end
+G.drawMedallion = medallion
+
+local function picture(name, x, y)
+    local img = rawget(_G, name)
+    if type(img) ~= "userdata" then return end
+    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.draw(img, x, y, 0, 0.9, 0.9, img:getWidth() / 2, img:getHeight() / 2)
+end
+
+function G.drawBar()
+    if mnb2MenuDisplay ~= G.GS_MENU or not on() then return end
+    local lg = love.graphics
+    local font = lg.getFont()
+    lg.setFont(nonoFont or font)
+    for i, item in ipairs(G.barItems()) do
+        local x, y = FIRST_X - (i - 1) * STEP + player.screenx, BAR_Y
+        if item.kind == "group" then
+            medallion(x, y, item.group, item.lit)
+            if not item.lit then outlined(tostring(item.group.cost), x + 9, y + 5) end
+            outlined("x" .. (item.group.men or 1), x - 21, y - 23) -- the squad's size
+        elseif item.kind == "job" then
+            picture(item.job.icon, x, y)
+            outlined(tostring(G.price(item.group.id, item.job.id)), x + 9, y + 5)
+        elseif item.kind == "image" then
+            picture(item.image, x, y)
+        elseif item.kind == "back" then
+            picture("mnb2BackIcon", x, y)
+        end
+    end
+    lg.setColor(1, 1, 1, 1)
+    lg.setFont(font)
+end
+
+local vanillaDisplayMNB2 = displayMNB2
+function displayMNB2(...)
+    local results = { vanillaDisplayMNB2(...) }
+    G.drawBar()
+    return unpack(results)
+end

@@ -1,0 +1,257 @@
+-- =========================================================
+-- germanSide: the side switch (step 13a)
+-- Two buttons at the top of the main menu pick the side you play in Classic:
+-- U.S. Army (the game as it is) or Wehrmacht (this mod). G.active() follows it.
+--
+-- Each side has its own Classic career. Both live in the game's own Classic save,
+-- saveMNB2.lua, the only kind of file QuarterMaster's save slots and backups carry:
+-- the side last played is the save itself (player.gsSide) and the other rides inside
+-- it (player.gsOther). Opening Classic loads the save, then G.pickClassicSide()
+-- (a line patched into menu_classicButton) puts the chosen side on top.
+--
+-- The main menu's profile (saveMNB3.lua) keeps a copy of the Classic numbers its
+-- Career page shows and hands back to Classic (best wave, Classic rank and XP, the
+-- Classic ribbons, VC, para and trench numbers: postMNB2Mission / menu_classicButton).
+-- Switching sides trades that copy for the other side's (player.gsMirror), so it
+-- always belongs to the chosen side. The choice itself is player.gsWantSide there.
+-- =========================================================
+germanSide = germanSide or {}
+local G = germanSide
+
+G.SIDES = {
+    us = { name = "U.S. Army", tip = "Play Classic as the U.S. Army: the game as it is" },
+    german = { name = "Wehrmacht", tip = "Play Classic as the Germans: their own career" },
+}
+
+-- The Classic numbers the menu profile copies (postMNB2Mission, menu_classicButton),
+-- with the value a new profile starts at (newProfile). The Classic ribbons
+-- (isMNB2Rib) travel with them.
+G.MIRROR = {
+    maxWave = 0, mnb2Experience = 0, mnb2Rank = 1, mnb2LeftOverTp = 0, wings = 0,
+    mnb2VCWave = false, mnb2vcGames = 0, mnb2vcDeploy = 0, paraFight = 0, paraChallengeCredit = 0,
+    trenchModeXP = 0, trenchModeXPGain = 0, trenchModeRank = 1, trenchModeStrike = 0,
+    trenchAxisKills = 0, trenchCurrentCasualty = 0, trenchModeDeploy = 0, trenchEnemyDeploy = 0,
+    trenchShowReward = 0, trenchKillCard = 0, trenchAttrition = 0, trenchEnemyControl = 0,
+    trenchPlayerControl = 0, trenchIdCounter = 0, showAttrition = 0,
+    abilityPreShop = "table", trenchSkill = "copy",
+}
+
+local function deepCopy(v, seen)
+    if type(v) ~= "table" then return v end
+    seen = seen or {}
+    if seen[v] then return seen[v] end
+    local out = {}
+    seen[v] = out
+    for k, x in pairs(v) do out[deepCopy(k, seen)] = deepCopy(x, seen) end
+    return out
+end
+
+local function classicRibbon(r)
+    return type(isMNB2Rib) == "function" and type(r) == "number" and isMNB2Rib(r)
+end
+
+-- The side the main menu has chosen for Classic.
+function G.chosenSide()
+    local side = type(player) == "table" and player.gsWantSide
+    return G.SIDES[side] and side or "us"
+end
+
+-- The numbers a side starts with when it has never been played.
+local function freshMirror(p)
+    local m = {}
+    for k, start in pairs(G.MIRROR) do
+        if start == "table" then m[k] = {}
+        elseif start == "copy" then m[k] = deepCopy(p[k])
+        elseif start ~= false then m[k] = start end
+    end
+    m.ribs = {}
+    return m
+end
+
+-- Trade the menu profile's Classic numbers and ribbons for the other side's.
+function G.tradeMirror(p)
+    local other = type(p.gsMirror) == "table" and p.gsMirror or freshMirror(p)
+    local mine = {}
+    for k in pairs(G.MIRROR) do
+        mine[k] = p[k]
+        p[k] = other[k]
+    end
+    local kept, classic = {}, {}
+    for _, r in ipairs(type(p.ribs) == "table" and p.ribs or {}) do
+        if classicRibbon(r) then classic[#classic + 1] = r else kept[#kept + 1] = r end
+    end
+    for _, r in ipairs(type(other.ribs) == "table" and other.ribs or {}) do kept[#kept + 1] = r end
+    mine.ribs = classic
+    p.ribs = kept
+    p.gsMirror = mine
+end
+
+local function writeSave(name, t)
+    local ok, serialize = pcall(require, "includes/ser")
+    if ok and love and love.filesystem then love.filesystem.write(name, serialize(t)) end
+end
+
+local function click()
+    local s = _G["weaponInspect" .. (randNbr and randNbr(5) or 1)]
+    if s and s.clone then s:clone():play() end
+end
+
+-- The main menu's buttons (script patched into buttonUpdateMenu).
+function G.choose(side)
+    if not G.SIDES[side] or type(player) ~= "table" or player.gameType == 1 then return end
+    click()
+    if G.chosenSide() == side then return end
+    G.tradeMirror(player)
+    player.gsWantSide = side
+    -- the best wave the game hands to the next Classic load (menu_classicButton)
+    mnb3Tomnb2_maxWave = player.maxWave
+    writeSave("saveMNB3.lua", player)
+end
+
+function germanSideUsButton() G.choose("us") end
+function germanSideGermanButton() G.choose("german") end
+
+-- Where the two buttons sit: top left, above the campaign line (the title is right of x 500).
+G.BOX = { us = { 50, 40, 200, 56 }, german = { 265, 40, 200, 56 } }
+
+function G.registerMenuButtons()
+    if menuPage ~= 1 or type(buttons) ~= "table" or not Button then return end
+    for side, label in pairs({ us = "germanSideUs", german = "germanSideGerman" }) do
+        local b = G.BOX[side]
+        buttons[#buttons + 1] = Button.new(b[1], b[2], b[3], b[4], label, "active", true, G.SIDES[side].tip)
+    end
+end
+
+-- ---------------------------------------------------------------- drawing
+local RED = { 101, 24, 24 }
+
+local function rgb(c, a) return { love.math.colorFromBytes(c[1], c[2], c[3], a) } end
+
+local starTriangles
+local function star(cx, cy, r)
+    if not starTriangles then
+        local pts = {}
+        for i = 0, 9 do
+            local a = -math.pi / 2 + i * math.pi / 5
+            local d = (i % 2 == 0) and 1 or 0.382
+            pts[#pts + 1] = math.cos(a) * d
+            pts[#pts + 1] = math.sin(a) * d
+        end
+        starTriangles = love.math.triangulate(pts)
+    end
+    for _, t in ipairs(starTriangles) do
+        love.graphics.polygon("fill", cx + t[1] * r, cy + t[2] * r, cx + t[3] * r, cy + t[4] * r, cx + t[5] * r, cy + t[6] * r)
+    end
+end
+
+-- the Balkenkreuz: a black cross with white edges, in the button's ink
+local function cross(cx, cy, r, ink, paper)
+    local w = r * 0.42
+    love.graphics.setColor(ink)
+    love.graphics.rectangle("fill", cx - w / 2 - 2, cy - r - 2, w + 4, 2 * r + 4)
+    love.graphics.rectangle("fill", cx - r - 2, cy - w / 2 - 2, 2 * r + 4, w + 4)
+    love.graphics.setColor(paper)
+    love.graphics.rectangle("fill", cx - w / 2 - 1, cy - r - 1, w + 2, 2 * r + 2)
+    love.graphics.rectangle("fill", cx - r - 1, cy - w / 2 - 1, 2 * r + 2, w + 2)
+    love.graphics.setColor(ink)
+    love.graphics.rectangle("fill", cx - w / 2, cy - r, w, 2 * r)
+    love.graphics.rectangle("fill", cx - r, cy - w / 2, 2 * r, w)
+end
+
+function G.drawMenu()
+    if menuPage ~= 1 or type(player) ~= "table" then return end
+    local a = uiFade or 255
+    local chosen = G.chosenSide()
+    local mx, my = love.mouse.getPosition()
+    local font = love.graphics.getFont()
+    love.graphics.setFont(nonoFont or font)
+    love.graphics.setColor(rgb({ 200, 200, 200 }, a))
+    love.graphics.print("Classic: play as", 50, 20)
+    for side, b in pairs(G.BOX) do
+        local x, y, w, h = b[1], b[2], b[3], b[4]
+        local on = side == chosen
+        local hover = mx > x and mx < x + w and my > y and my < y + h
+        local ink = on and rgb(RED, a) or rgb(hover and { 230, 230, 230 } or { 150, 150, 150 }, a)
+        if on then
+            love.graphics.setColor(rgb({ 255, 255, 255 }, a))
+            love.graphics.rectangle("fill", x, y, w, h)
+        end
+        love.graphics.setColor(ink)
+        love.graphics.setLineWidth(2)
+        love.graphics.rectangle("line", x, y, w, h)
+        love.graphics.setLineWidth(1)
+        if side == "us" then
+            star(x + 30, y + h / 2, 16)
+        else
+            cross(x + 30, y + h / 2, 15, ink, rgb(on and { 255, 255, 255 } or { 30, 30, 30 }, a))
+        end
+        love.graphics.setColor(ink)
+        love.graphics.setFont(bigFont or nonoFont or font)
+        love.graphics.print(G.SIDES[side].name, x + 58, y + h / 2 - (bigFont or font):getHeight() / 2)
+        love.graphics.setFont(nonoFont or font)
+    end
+    love.graphics.setColor(1, 1, 1, 1)
+    love.graphics.setFont(font)
+end
+
+-- ---------------------------------------------------------------- Classic careers
+-- Opening Classic: remember the menu's choice, the game then swaps the menu profile
+-- for the Classic save.
+local vanillaClassicButton = menu_classicButton
+function menu_classicButton(...)
+    G.pendingSide = G.chosenSide()
+    return vanillaClassicButton(...)
+end
+
+-- Right after menu_classicButton loaded (or made) the Classic save: put the chosen
+-- side's career on top, the other inside it. A side never played starts new.
+function G.pickClassicSide()
+    local want = G.pendingSide or "us"
+    G.pendingSide = nil
+    local p = player
+    if type(p) ~= "table" then return end
+    local side = G.SIDES[p.gsSide] and p.gsSide or "us"
+    p.gsSide = side
+    if side == want then return end
+    local other = p.gsOther
+    p.gsOther = nil
+    if type(other) ~= "table" then
+        player = {}
+        newProfile(player)
+        player.gameState = 1
+        other = player
+    end
+    other.gsOther = p
+    other.gsSide = want
+    other.gameType = 1
+    player = other
+end
+
+-- The career of the side not chosen, as it is on disk (to keep through a reset).
+function G.otherCareerOnDisk()
+    if not (love and love.filesystem and love.filesystem.getInfo("saveMNB2.lua")) then return nil end
+    local ok, top = pcall(function() return love.filesystem.load("saveMNB2.lua")() end)
+    if not ok or type(top) ~= "table" then return nil end
+    local chosen = G.chosenSide()
+    local topSide = G.SIDES[top.gsSide] and top.gsSide or "us"
+    if topSide ~= chosen then
+        top.gsOther = nil
+        top.gsSide = topSide
+        return top
+    end
+    local other = top.gsOther
+    if type(other) ~= "table" then return nil end
+    other.gsOther = nil
+    other.gsSide = chosen == "us" and "german" or "us"
+    return other
+end
+
+-- Options > reset Classic deletes the Classic save: reset only the chosen side's
+-- career and keep the other.
+local vanillaResetClassic = op_resetClassicButton
+function op_resetClassicButton(...)
+    local keep = G.otherCareerOnDisk()
+    local results = { vanillaResetClassic(...) }
+    if keep then writeSave("saveMNB2.lua", keep) end
+    return unpack(results)
+end

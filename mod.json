@@ -1,0 +1,15 @@
+{
+  "id": "germanSide",
+  "name": "German Side",
+  "version": "0.10.1",
+  "authors": [
+    "HappiCroco"
+  ],
+  "description": "Play as the Germans: in Classic your riflemen wear the game's German uniforms and carry German names, ranks and voices, your tanks are a Panzer IV, StuG III, Panther and Tiger, your other vehicles wear German looks and fire German guns, your air support flies Stukas, Me 262s and Ju 52s, your men carry German guns (the gun menu sells them), and the attackers are Americans with six specialist uniforms, US guns, vehicles and planes.",
+  "relationships": {
+    "load_after": ["happiTweaks", "modularSoldiers"]
+  },
+  "load_priority": 25,
+  "entry_patch": "qm.toml",
+  "enabled": true
+}

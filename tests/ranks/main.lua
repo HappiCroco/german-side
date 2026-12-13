@@ -1,0 +1,109 @@
+-- germanSide officer ranks and orders:  lovec germanSide/tests/ranks
+local BASE = (love.filesystem.getSource():gsub("[/\\]+$", "")) .. "/../../"
+
+function love.load()
+    local ok = true
+    local function check(c, m) if not c then ok = false; print("FAIL " .. m) end end
+    local roll = 1
+    function randNbr(n) return math.min(n, roll) end
+    function distanceCheck2(a, b) return math.abs(a.x - b.x) + math.abs(a.y - b.y) end
+    function los2() return true end
+    local floaties = {}
+    function floatyText(_, text) floaties[#floaties + 1] = text end
+    local unpinned, allAround = 0, 0
+    function massUnpin() unpinned = unpinned + 1 end
+    function performAllAround() allAround = allAround + 1 end
+    function soldierRankTell() return "the game's rank" end
+    function death(dude) if dude.health <= 0 and dude.dead == 0 then dude.dead = 1 end end
+    function drawState0() end
+    function love.update() end
+    germanSide = { active = function() return player.gameType == 1 and player.gsSide == "german" end }
+    local freeMen = 0
+    assert(loadfile(BASE .. "script_ranks.lua"))()
+    local G = germanSide
+    G.enlistFree = function() freeMen = freeMen + 1 end
+
+    check(G.officerRankFor(0) == 1 and G.officerRankFor(24) == 1 and G.officerRankFor(25) == 2
+        and G.officerRankFor(100) == 5 and G.officerRankFor(9999) == 11, "a rank every 25 XP, Leutnant to Generalfeldmarschall")
+
+    local function man(spec, x)
+        return { faction = "allied", playerControlled = 1, spec = spec, x = x, y = 300, xp = 0, health = 50,
+            dead = 0, skill1Timer = 0, skill2Timer = 0 }
+    end
+    local officer, rifle = man("officer", 1000), man("rifle", 1100)
+    player = { gameType = 1, gsSide = "german", deployedTroops = { officer, rifle } }
+
+    love.update(0.1)
+    check(officer.germRank == 1 and #floaties == 0, "a new officer is a Leutnant, quietly")
+    check(soldierRankTell(officer) == "Leutnant" and soldierRankTell(rifle) == "the game's rank", "rank names")
+    officer.xp = 60
+    love.update(0.1)
+    check(officer.germRank == 3 and floaties[1] == "Befördert: Hauptmann", "promoted to Hauptmann at 60 XP, announced")
+    check(G.officerBoard(officer) == nil or true, "board lookup runs")
+
+    -- his Rally wait is shorter for his rank (Hauptmann: x0.9)
+    officer.skill1Timer = 180
+    love.update(0.1)
+    check(math.abs(officer.skill1Timer - 162) < 0.01, "Hauptmann's Rally wait: 180 -> 162")
+    love.update(0.1)
+    check(math.abs(officer.skill1Timer - 162) < 0.01, "shortened once, not every frame")
+
+    -- a man of his dies in sight: an order (d10 = 1 < 3 + 5), then a wait
+    roll = 1
+    rifle.health = 0
+    death(rifle)
+    check(#floaties == 2 and (freeMen > 0 or unpinned == 1 or allAround == 1), "he gives an order: " .. tostring(floaties[2]))
+    check(officer.gsOrderWait == 5, "then waits (d100 - 30, at least 5 s)")
+    local before = #floaties
+    local second = man("rifle", 1050)
+    table.insert(player.deployedTroops, second)
+    second.health = 0
+    death(second)
+    check(#floaties == before, "no second order while he waits")
+    love.update(6)
+    local third = man("rifle", 5000)
+    table.insert(player.deployedTroops, third)
+    third.health = 0
+    death(third)
+    check(#floaties == before, "no order for a man out of his reach")
+
+    -- each order does its thing
+    floaties = {}
+    G.officerOrder(officer, "reinforce")
+    check(freeMen >= 1 and floaties[1] == "Verstärkung nach vorn!", "reinforcements: free Wehrmacht men")
+    G.officerOrder(officer, "steady")
+    check(unpinned >= 1, "steady: the game's mass unpin")
+    G.officerOrder(officer, "allAround")
+    check(allAround >= 1, "all-round defence: the game's order, free")
+
+    -- the Iron Cross call: in a fight, with friends around him
+    local buffs = {}
+    function buffer(d, kind) buffs[#buffs + 1] = kind end
+    local called = 0
+    ironCrossCall = { clone = function() return { play = function() called = called + 1 end } end }
+    player.iconCue = {}
+    officer.health, officer.gsCrossWait, officer.gsCrossCheck = 50, 0, 0
+    local mate = man("rifle", 1100)
+    mate.buff = {}
+    player.deployedTroops = { officer, mate }
+    love.update(2.1)
+    check(called == 0, "no call with no attacker near")
+    local yank = { faction = "axis", x = 1600, y = 300, dead = 0, health = 100 }
+    table.insert(player.deployedTroops, yank)
+    love.update(2.1)
+    check(called == 1 and buffs[1] == "iron cross" and #player.iconCue == 2 and player.iconCue[1].name == "ironCross",
+        "the officer's Iron Cross call: the game's buff and the cross over him and his man")
+    check(math.abs(officer.gsCrossWait - 180 * 0.9) < 0.01, "then waits 180 s, shorter for his rank (Hauptmann x0.9)")
+    love.update(2.1)
+    check(called == 1, "not again while he waits")
+
+    -- the US side: nothing
+    player.gsSide = "us"
+    local fresh = man("officer", 0)
+    player.deployedTroops = { fresh }
+    love.update(0.1)
+    check(fresh.germRank == nil and soldierRankTell(fresh) == "the game's rank", "US side: the game's officer")
+
+    print(ok and "ranks: all checks pass" or "ranks: FAILED")
+    love.event.quit(ok and 0 or 1)
+end

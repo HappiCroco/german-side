@@ -1,0 +1,301 @@
+# germanSide: play Mud and Blood as the Germans. The sides stay as the game
+# knows them (your squad is still the "allied" side, on the left); looks, names,
+# voices, weapons and vehicles swap, step by step (plans/steps.md, Part B).
+# Step 5: the costume swap (script_costume.lua): your riflemen in the game's
+# German pictures, the attackers in its American ones. Classic only for now.
+# Step 6: names and ranks (script_names.lua): German names and rank texts for
+# your side, American unit names on the enemy's hover card.
+# Step 7: voices (script_voices.lua): your men speak German, the attackers English.
+# Step 8: every unit (script_costume.lua DRAW_AS): Sarge as the German officer,
+# paras as Fallschirmjäger, Frenchies as Volkssturm...; the enemy's specials in
+# US pictures; your AT man's launcher sounds like a Panzerschreck; grey shirts
+# on your men's hover-card faces. Tests: tests/<name> (lovec germanSide/tests/costume).
+# Step 9: your Tiger (script_vehicles.lua): the Churchill button calls a Tiger on
+# your side, with our own code-drawn icon (script_icons.lua, tools/iconPreview).
+# Step 10: the other vehicles: the Stuart, M10 and Sherman buttons call a Panzer IV,
+# a StuG III and a Panther, real German machines (script_vehicles.lua); your other
+# vehicles wear German pictures and the enemy's wear US ones (script_vehicleLooks.lua);
+# your halftrack is a 251 with its upgrades moved onto it (script_halftrack.lua);
+# they fire their German counterpart's weapon (script_vehicleWeapons.lua).
+# Step 11: planes: your air support flies German planes, the enemy's American ones
+# (script_planes.lua; sounds in script_voices.lua).
+# Step 12: infantry weapons: your men carry German guns, the attackers American ones,
+# and the gun menu sells German guns (script_weapons.lua; the pictures the game lacks
+# for the scoped G43 and our scoped G33/40 in script_weaponPictures.lua).
+# The attackers' six specialists have their own US uniforms: who wears which in
+# script_costume.lua (G.UNIFORMS), the kits' drawings in script_look.lua.
+# Step 13a: a U.S. Army / Wehrmacht switch at the top of the main menu; everything
+# above runs only on the German side, and each side keeps its own Classic career
+# inside the game's Classic save (script_side.lua).
+# Step 13b: the two armies swap the game's numbers (your men German health, skill
+# and morale, the attackers the US ones) and the 6-man rule is off (script_hardMode.lua);
+# morale flipped too: the attackers can break, your men never panic (script_morale.lua).
+# Step 13c: reinforcements by group, then job, on a bar of our own; each group wears
+# its German unit's pictures (script_reinforcements.lua).
+# Step 13d: German rank pictures; your officer climbs Leutnant ... Generalfeldmarschall
+# with XP and gives orders like the game's German officers (script_ranks.lua).
+# Needs no other mod.
+[manifest]
+version = "0.10.1"
+priority = 25
+
+[[patches]]
+[patches.module]
+source = "script_side.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/side"
+
+[[patches]]
+[patches.module]
+source = "script_look.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/look"
+
+[[patches]]
+[patches.module]
+source = "script_costume.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/costume"
+
+[[patches]]
+[patches.module]
+source = "script_names.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/names"
+
+[[patches]]
+[patches.module]
+source = "script_voices.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/voices"
+
+[[patches]]
+[patches.module]
+source = "script_icons.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/icons"
+
+[[patches]]
+[patches.module]
+source = "script_vehicles.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/vehicles"
+
+[[patches]]
+[patches.module]
+source = "script_halftrack.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/halftrack"
+
+[[patches]]
+[patches.module]
+source = "script_vehicleLooks.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/vehicleLooks"
+
+[[patches]]
+[patches.module]
+source = "script_planes.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/planes"
+
+[[patches]]
+[patches.module]
+source = "script_vehicleWeapons.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/vehicleWeapons"
+
+[[patches]]
+[patches.module]
+source = "script_weaponPictures.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/weaponPictures"
+
+[[patches]]
+[patches.module]
+source = "script_weapons.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/weapons"
+
+[[patches]]
+[patches.module]
+source = "script_hardMode.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/hardMode"
+
+[[patches]]
+[patches.module]
+source = "script_reinforcements.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/reinforcements"
+
+[[patches]]
+[patches.module]
+source = "script_morale.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/morale"
+
+[[patches]]
+[patches.module]
+source = "script_ranks.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/ranks"
+
+# ranks: the hover card shows your officer's own German board (germRank1-11), not the
+# game's officer picture for his level (rank + 4).
+[[patches]]
+[patches.pattern]
+id = "germanSide-officerBoard"
+target = "includes/urb_engine.lua"
+pattern = 'love.graphics.draw(_G["rank_"..(player.deployedTroops[id].rank+4)], mousex+player.screenx + 20, mousey+player.screeny+90, 0, 0.9, 0.9, _G["rank_"..player.deployedTroops[id].rank]:getWidth( )/2, _G["rank_"..player.deployedTroops[id].rank]:getHeight( )/2)'
+position = "at"
+payload = 'love.graphics.draw((germanSide and germanSide.officerBoard and germanSide.officerBoard(player.deployedTroops[id])) or _G["rank_"..(player.deployedTroops[id].rank+4)], mousex+player.screenx + 20, mousey+player.screeny+90, 0, 0.9, 0.9, _G["rank_"..player.deployedTroops[id].rank]:getWidth( )/2, _G["rank_"..player.deployedTroops[id].rank]:getHeight( )/2)'
+match_indent = true
+times = 1
+
+# morale, flipped: on the German side the attackers panic at morale 0 and your men
+# don't (germanSide.panics; the game's rule otherwise), and an attacker who panics
+# falls back (germanSide.enemyBreaks, right after the game's panic block).
+[[patches]]
+[patches.pattern]
+id = "germanSide-whoPanics"
+target = "includes/ai.lua"
+pattern = 'if(soldier.morale <= 0 and (soldier.playerControlled == 1 or player.mnb2SubGame == 8)) then'
+position = "at"
+payload = 'if(soldier.morale <= 0 and (((germanSide and germanSide.panics) and germanSide.panics(soldier)) or ((not (germanSide and germanSide.panics)) and (soldier.playerControlled == 1 or player.mnb2SubGame == 8)))) then'
+match_indent = true
+times = 1
+
+[[patches]]
+[patches.pattern]
+id = "germanSide-enemyBreaks"
+target = "includes/ai.lua"
+pattern = '''
+soldier.morale = 25
+end
+--check if shrek ammo guy is close to a shrek dude
+'''
+position = "before"
+payload = "if germanSide and germanSide.enemyBreaks then germanSide.enemyBreaks(soldier) end"
+match_indent = true
+times = 1
+
+# reinforcements: our group / job bar's buttons, added to the battle buttons right
+# before the game's mouse-over pass so the game shows their tooltips.
+[[patches]]
+[patches.pattern]
+id = "germanSide-reinfButtons"
+target = "includes/urb_engine.lua"
+pattern = '''
+-------------------------------------------------------
+-- mouse over code
+activeButton = 0
+'''
+position = "before"
+payload = "if germanSide and germanSide.reinfButtons then germanSide.reinfButtons() end"
+match_indent = true
+times = 1
+
+# vehicleWeapons: the coax burst (sound, muzzle flash, cases, the hit roll) is worked
+# out by the shooter's tag inside the vehicle update; for that stretch the vehicle
+# answers to the tag it fires as (your Jeep as the Kubelwagen's MG34...) and gets its
+# own back right after, before the secondary mount's turn.
+[[patches]]
+[patches.pattern]
+id = "germanSide-coaxFireAs"
+target = "includes/ai.lua"
+pattern = "if(player.deployedVehicles[i].coaxBurst > 0 and player.deployedVehicles[i].gunner > 0) then"
+position = "before"
+payload = "if germanSide and germanSide.fireAs then germanSide.fireAs(player.deployedVehicles[i]) end"
+match_indent = true
+times = 1
+
+[[patches]]
+[patches.pattern]
+id = "germanSide-coaxFireBack"
+target = "includes/ai.lua"
+pattern = "secondaryCoaxActions(player.deployedVehicles[i], dt, i)"
+position = "before"
+payload = "if germanSide and germanSide.fireBack then germanSide.fireBack(player.deployedVehicles[i]) end"
+match_indent = true
+times = 1
+
+# vehicles: the game stops a Panzer IV / StuG / Tiger for 3 s each time it spots an
+# infantryman (that line, by tag, both sides); your converted tanks skip that stop and
+# drive on to where you sent them, as the US tanks they replace do (germanSide.keepsMoving).
+[[patches]]
+[patches.pattern]
+id = "germanSide-tankNoInfantryStop"
+target = "includes/ai.lua"
+pattern = 'if(player.deployedVehicles[i].tag == "panzer4" or player.deployedVehicles[i].tag == "stug" or (player.deployedVehicles[i].tag == "sdkfz222"*'
+position = "at"
+payload = 'if(not (germanSide and germanSide.keepsMoving and germanSide.keepsMoving(player.deployedVehicles[i])) and (player.deployedVehicles[i].tag == "panzer4" or player.deployedVehicles[i].tag == "stug" or (player.deployedVehicles[i].tag == "sdkfz222" and player.deployedVehicles[i].gunner > 0) or player.deployedVehicles[i].tag == "tiger" or (player.deployedVehicles[i].tag == "flakPanzer" and player.deployedVehicles[i].gunner > 0) or (player.deployedVehicles[i].tag == "kubel" and player.deployedVehicles[i].gunner > 0))) then'
+match_indent = true
+times = 1
+
+# side: the main menu's U.S. Army / Wehrmacht buttons, added with the menu's own
+# buttons (before its mouse-over pass, so their tooltips work) and drawn before
+# its tooltip; and Classic's two careers, sorted right after menu_classicButton
+# has loaded the Classic save (script_side.lua).
+[[patches]]
+[patches.pattern]
+id = "germanSide-sideButtons"
+target = "includes/urb_engine.lua"
+pattern = '''
+--love.system.openURL("http://love2d.org/")
+
+-- mouse over code
+activeButton = 0
+'''
+position = "before"
+payload = "if germanSide and germanSide.registerMenuButtons then germanSide.registerMenuButtons() end"
+match_indent = true
+times = 1
+
+[[patches]]
+[patches.pattern]
+id = "germanSide-sideDraw"
+target = "includes/drawFiles.lua"
+pattern = '''
+if(mouseOverText ~= "") then
+local thisx =  love.mouse.getX()
+'''
+position = "before"
+payload = "if germanSide and germanSide.drawMenu then germanSide.drawMenu() end"
+match_indent = true
+times = 1
+
+[[patches]]
+[patches.pattern]
+id = "germanSide-classicCareer"
+target = "includes/urb_engine.lua"
+pattern = 'print("done loading profiles move on with local variable transfer")'
+position = "before"
+payload = "if germanSide and germanSide.pickClassicSide then germanSide.pickClassicSide() end"
+match_indent = true
+times = 1
+
+[[patches]]
+[patches.copy]
+target = "main.lua"
+position = "append"
+payload = '''
+require("msEngine/germanSide")
+require("includes/mods/germanSide/side")
+require("includes/mods/germanSide/costume")
+require("includes/mods/germanSide/look")
+require("includes/mods/germanSide/names")
+require("includes/mods/germanSide/voices")
+require("includes/mods/germanSide/icons")
+require("includes/mods/germanSide/vehicles")
+require("includes/mods/germanSide/halftrack")
+require("includes/mods/germanSide/vehicleLooks")
+require("includes/mods/germanSide/vehicleWeapons")
+require("includes/mods/germanSide/planes")
+require("includes/mods/germanSide/weaponPictures")
+require("includes/mods/germanSide/weapons")
+require("includes/mods/germanSide/hardMode")
+require("includes/mods/germanSide/reinforcements")
+require("includes/mods/germanSide/morale")
+require("includes/mods/germanSide/ranks")
+'''

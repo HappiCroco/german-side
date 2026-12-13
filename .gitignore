@@ -1,0 +1,8 @@
+# Never commit game files, QM dumps/logs or built zips
+game-dump/
+dump/
+log/
+dist/
+*.zip
+# Preview pictures (made by tools/*Preview, rebuilt any time)
+tools/iconPreview/out/

@@ -1,0 +1,397 @@
+# Steps (2026-11-26)
+
+One step at a time: the owner says "do step N". Each step ends with something to test in the game.
+Background: [german-side.md](german-side.md) (analysis) and the owner's rule that no mod requires Modular Soldiers
+(each carries the engine, the newest copy wins). Weapon art is dropped (the owner gave up on it): it stays out of the
+engine.
+
+## Part A: the Modular Soldiers engine travels with the mods
+
+1. **Bundle the engine into one file.** A tool in modular-soldiers writes `dist/msEngine.lua` from rig, hands, props,
+   dead, kits, poseEdits, poses, variants and paint (each kept as its own module inside the file; not weaponArt,
+   not the F2 all-soldiers swap). The file registers a version; if a newer engine is already loaded it steps aside.
+   The standalone Modular Soldiers loads the same engine plus its own extras (F2, viewer, weapon art only if present).
+   Owner's framing: install Modular Soldiers to be sure of the newest engine; without it, a unit mod's own copy
+   runs, maybe a bit older, and that's fine.
+   Test: Modular Soldiers alone plays exactly as before.
+   DONE (2026-11-26, Modular Soldiers 0.6.0): script_engine.lua, script_frame.lua, tools/bundle.py,
+   engine/msEngine.lua, tests/engineTest (6 election cases pass). In game the same day: the engine line in the
+   log, F2 baked 791 frames and swapped 713.
+2. **Make the game patches safe to carry twice.** Rewrite Modular Soldiers' patches on the game's code so a second
+   copy finds the line already done and does nothing; drop the engine's need for happiTweaks (modLibrary). Test:
+   `qm.py check` with two mods carrying the patches; a battle with both on.
+   DONE in code (2026-11-26, Modular Soldiers 0.7.0): the engine needs only 3 game patches, now in qm/engine.toml
+   (the Infiltrators' 5 stay in qm.toml, this mod only); bundle.py also writes msEngine.toml and `--into <mod>`
+   puts both files in a mod's qm/ folder with its id and priority; QuarterMaster itself refuses to rewrite a line
+   another patch changed, so a second copy of the regexes is skipped (log note), the `after` line just repeats;
+   script_paint.lua reads mod files itself (no happiTweaks). qm.py check reads qm/*.toml and skips git
+   worktrees (modular-soldiers-limb-experiment has the same id and was shadowing the real repo). The real
+   two-copies test comes with step 3 (look at the patched drawFiles.lua in the profile's Mods/qm/dump/).
+3. **Stosstruppen carries the engine.** No more "requires modularSoldiers". Test: Modular Soldiers off, Stosstruppen
+   on: the Stoss look shows, every other soldier has the game's sprites.
+   DONE in code (2026-11-26, Stosstruppen 0.3.0): qm/msEngine.lua + qm/msEngine.toml (bundle.py --into, the
+   manifest version is the carrying mod's), require("msEngine/stossTrupp") first in its append, no "requires"
+   in mod.json. engineTest stossAlone / stossWithHome pass. First in-game run (both mods on): "2 copies found",
+   Modular Soldiers' engine ran, but the patched drawFiles.lua had the body lookup wrapped twice (QuarterMaster
+   applied both copies; my D42 reading was wrong). Fixed in engine 0.7.1: each regex also matches its own
+   finished result and writes it back unchanged (simulated 3 copies: wrapped once). Waiting for a rerun and the
+   Modular-Soldiers-off run.
+   In game: with Modular Soldiers off, "engine 0.7.1 from stossTrupp (1 copy found)", body lookup wrapped once.
+4. **Sturmgrenadiers and the Blackshirts too**, then new versions of all of them.
+   DONE in code (2026-11-26): sturmGrenadiers 0.4.0, italianBlackshirts 0.3.0, sargeSidearm 0.2.0 (its animation
+   needed the engine too) carry the engine; no mod.json requires Modular Soldiers any more. engineTest: 12 cases
+   pass, including all four unit mods without Modular Soldiers (4 copies) and with it (5 copies). Same day: the
+   launcher's 23 conflicts cleared (wrappers as `local orig = fn`, console keys).
+
+## Part B: playing the Germans (Classic first)
+
+5. **New mod, the look swap.** Your squad drawn with the game's German frames, the attackers with its US frames
+   (analyze/brief borrow the nearest German frame). Test: a Classic match where everything looks swapped.
+   DONE in code (2026-11-26): new mod germanSide 0.1.0 ("German Side", priority 25, linked), script_costume.lua
+   wraps drawState0 and trades the allied_*/axis_* pictures only for the battle draw (read fresh each frame,
+   put back even on error). Only tags "allied"/"axis" (riflemen, commandos); other units in step 8.
+   In game the same day: the owner saw his Germans and "just killed a US soldier. Awesome."
+6. **Names and ranks.** German names and ranks for your men, US ones on the enemy tooltips.
+   DONE in code (2026-11-26, germanSide 0.2.0, script_names.lua): batiseur / firstNamer / batiseurAirborne give
+   German surnames in Classic; the hover card (nonoSquare) shows the enemy's US unit name while it is drawn
+   (.name itself untouched); soldierRankTell and the promotion tooltips (rankText_1-3 via rankTextSelector) in
+   German (Schütze, Gefreiter, Unteroffizier, Feldwebel; Leutnant... Major). Left: the rank chevrons are
+   pictures (rank_0-7, US) and need art; unit-mod names (Stosstruppen, Sturmgrenadier, Camicia Nera) unchanged.
+7. **Voices.** Your men bark in German, the enemy chatters in English; missing German lines stay silent.
+   DONE in code (2026-11-26, germanSide 0.3.0, script_voices.lua): while a Classic match is on (checked in a
+   love.update wrapper) every US voice bank your side uses is refilled with the German bank of the same kind
+   (idle, firing, reload, pinned, jam, hurt, bleed, casualty, melee, fall back; call-outs/orders/ability talk
+   -> the 92 German battle shouts "germ"), speeches/jokes/debriefs silent; the German AI's banks get the US
+   ones (germ -> firing, germIdle -> idle...). Put back outside Classic. German has far fewer lines (repeats).
+   In game: "não tá tão ruim"; the Americans yelling "Man down!" is the fun part.
+8. **Special units.** Sarge = German officer, US paras = Fallschirmjäger, Frenchies = Volkssturm; enemy SS = US
+   commandos/Rangers, FJ = US paras, Feld = MPs...; your AT man fires a Panzerschreck (its frames and sounds).
+   DONE in code (2026-11-26, germanSide 0.4.0): script_costume.lua is a table (DRAW_AS, unit tag -> the tag
+   whose pictures it wears, built once from the loaded globals): allied<->axis, sarge<->officer, para<->fj,
+   french<->volks, vg<->grunt (owner: the enemy VG as the sergeant-model "First"), crew->axis, ss/luft/feld ->
+   allied, jager -> para. Sarge shows as "Feldwebel" on the card; Frenchies get German names; your men's card
+   face uses faceBase2 (the game's grey shirt, owner's ask); bazookaSound <-> shrekShot (your AT man fires a
+   Panzerschreck). Tests in germanSide/tests (costume, names, voices). Left: own pictures for SS/Luftwaffe/
+   Feldgendarmerie/Jäger (Modular Soldiers later, owner: "when needed"); the unit mods' Germans keep their look.
+   Revised with the owner the same day: Sarge is one of a kind (a legend), so he wears the Jäger smock (no
+   Jäger can be hired on your side; enemy Jäger show as US paras); your bought Officer wears the German officer
+   and Commandos the Brandenburgers (frie, the game's infiltrators) - by specialty (SPEC_DRAW: a gs* tag of
+   their own during the draw only). Later: a look of his own for Sarge (Feldmütze, MP40, Knight's Cross).
+   In game the same day: the three show as different models, as intended.
+   Owner's further asks (2026-11-26), to place in later steps: the gun menu showing German weapons (step 12);
+   your veterans get the Iron Cross save instead of the veteran save (sound/text/icon; new step after 12).
+9. **Your Tiger.** A Tiger in the buy menu on your side: Tiger health, armour and glancing blows, takes your
+   orders like a Sherman. Test: buy it, drive it, fight, see it leave at the end of its time.
+   DONE in code (2026-11-26, germanSide 0.5.0, script_vehicles.lua): owner's call: the Tiger replaces the
+   Churchill (both heavies, same glancing rule), same 20 TP; the game's spawnChurchill runs (allied, placed
+   and ordered like your tanks; Classic vehicles stay until destroyed: operationalTimer 999), then tag/stats
+   become the Tiger's (600 HP, speed 45, slow turret) with its sounds made by id; call sign "Tiger 131"-style.
+   Button: our own code-drawn icon (script_icons.lua, Dunkelgelb Tiger with a Balkenkreuz on the game's round
+   badge; tools/iconPreview renders it next to the Churchill's) and texts. The Sherman's German counterpart
+   is for step 10 (owner first said Panther, then doubted it; Panzer IV is the closer match).
+   Icon reworked with the owner the same day: drawn from his Tiger I side-view reference (lower, compact, long
+   88, wheels half hidden under the hull side, Balkenkreuz on the turret), on the game's own button background
+   (whiteCircle, as its weapon buttons do). Owner: "Agora sim, perfeito." Previews always in
+   germanSide/tools/iconPreview/out (owner doesn't want to hunt for images).
+10. **The other vehicles.** Your vehicles in German pictures, the enemy's in US ones; decide what replaces the StuG
+    (no turret) on the US side.
+    Checked first (2026-11-27, owner's worry about hitboxes): the game has no vehicle size at all. Every hit is
+    measured from the vehicle's centre point with a distance set by the weapon (AT explosions atRadius 25-150,
+    urb_engine.lua ~11522; small arms a dice roll by distance; click box 75x75 for every vehicle; "too close"
+    100 px). What makes a vehicle is its tag and numbers: health, armour 1/2, speed, turret or hull-aimed gun
+    (bodyGun, ai.lua ~3484/~3608), shell type (vehicleMainGunExplo by tag), Tiger/Churchill glancing rule, sounds.
+    DONE in code (2026-11-27, germanSide 0.6.0; owner: "deixa você cozinhar"):
+    - Your four tanks are real German machines (script_vehicles.lua CONVERT): Stuart -> Panzer IV (15 TP, was 12;
+      owner: 25 would be unbuyable, the TP cap is 20), M10 -> StuG III (no turret, turns its hull to aim, no MG),
+      Sherman -> Panther (20), Churchill -> Tiger (20). The US spawn runs, then the machine numbers (G.MACHINE
+      list) come from the game's own German spawn run on a scratch list (gainz raised past its campaign gates),
+      its id-keyed sounds move to our id, standarize() redoes atDam. The Tiger now goes the same way.
+      createReplacementVehicle (engineer repairs a wreck) only knew US tags: the wreck answers to its US tag for
+      that call, so a repaired Panther comes back a Panther (this also fixes the step-9 Tiger).
+    - Your other vehicles keep their US machine (each has a job tied to its US tag: ambulance heals, halftrack
+      spawn point + upgrades, M20 smoke, guns/artillery take orders; Puma/Kubel/222 run axis-only AIs) and wear
+      German pictures; the enemy's wear US ones of the same weight (script_vehicleLooks.lua): Jeep/Kubel,
+      M20/222, Greyhound/Puma, halftrack/251, ambulance->Opel, M5->Pak 38, howitzer/leFH 18, Mattress/Nebelwerfer,
+      Bofors/Flak 38, .50/ZB 60; enemy Panzer IV->Sherman, StuG->M10 (turret drawn fixed), Panther and
+      Tiger->Churchill, Opel->Deuce, Kettenkrad->Weasel, Paks->M5. During drawState0 each dressed vehicle wears a
+      gsv<look> tag; a look missing a needed part keeps the own look (upgraded halftrack), a missing crewman is
+      a blank. Bike, Benz, Flakpanzer, Wespe, Goliath, horse cart, bunker guns stay German.
+    - Buttons: German texts; our Panzer IV/StuG/Panther/Tiger icons on the vehicle menu only (displayMNB2 with
+      menu 7; officer_skill_3/playerSkillIcon4 are skill icons elsewhere too); hover card names your vehicles.
+      Icons are a first draft: tools/iconPreview/out/compare_x6.png. The costume vehicles keep US button icons.
+      Owner's icon notes the same day: outlines pure black like the game's (all four, Tiger too); Panther and StuG
+      bigger (scale 1.16, the game's M10/Sherman icons reach the rim, 52 px wide); Panzer IV with the game's
+      short 75 (its sprite has the early gun); StuG in the three-tone camo of the game's stug.png. Crosses only
+      on the Tiger (no room on the others).
+    - Owner's ask the same day: the halftrack's upgrades on the 251 too (script_halftrack.lua, "made looks"):
+      the game's own overlay pictures (module crates 1-3, ring mounts 1-2) moved from the US bed onto the 251's
+      (same scale, 84/86 px wide; the 251 bed point G.HT.sdkfzBed set by eye), mounts and radio crate painted
+      grey, the radio's US star under a grey plate with a cross, the mount gunner = the 251's German gunner;
+      the body is moved for mounts (the game's 50 px shift only applies to its own halfTrack tag).
+      Preview: tools/halftrackPreview -> iconPreview/out/halftrack_compare.png.
+      Owner's notes on it (liked it): the quad .50 looked cramped on the smaller 251 bed -> the quad becomes the
+      251/21 "Drilling" (three MG 151 behind a shield), our own top-down drawing from his War Thunder reference;
+      the mortar's US crewman -> the 251's German gunner (owner's pick over the rifleman); the T19 howitzer ->
+      the 251/22's PaK 40 (owner's model-kit reference; our top-down drawing, barrel past the nose; it still
+      fires as the T19's artillery underneath); upgrade-menu texts German (251/3 HQ, GrW 34, PaK 40, Drilling).
+      The PaK 40 only traverses +-25 deg over the front (owner's ask; the game has no traverse limits at all):
+      the mount is clamped to the hull's heading each frame, a target outside the arc skips the game's
+      aim-and-fire (secondTurretMainGunActions*) and the parked halftrack turns its body toward it (pivot
+      speed, 10 s timeout), then fires. The Drilling still turns all the way round.
+    - Owner's in-game test (2026-11-27): Panzer IV fine, the Puma look shows the Jager riders painted on the
+      game's Puma (he likes it); but the Kubelwagen fired the Jeep's .50 (sound and rate): weapons follow the
+      tag. Fixed in script_vehicleWeapons.lua: your costume vehicles fire as their German counterpart (Jeep ->
+      kubel, M20 -> sdkfz222, Greyhound -> puma, plain halftrack -> sdkfz) during the coax burst (two ai.lua
+      pattern patches around the burst: fireAs / fireBack), where it lands (soldierHit2, soldierMissed2,
+      vehicleMissed2 by shooter index) and aim-and-fire (vehicleVsInfantry / vehicleVsVehicle; the M20 aims as
+      itself because the game's 222 reports camouflaged soldiers there); German coax rates at spawn; the
+      Drilling's burst sounds 20 mm (AASound for fifty). Enemy costume vehicles sound and flash like their US
+      look on the coax burst only; their damage stays German (vehicleHitBySmallArms gets the real tag).
+      Test: tests/weapons.
+    - Owner's second test (2026-11-27): your tanks stopped half way when they saw the enemy. The game halts a
+      panzer4/stug/tiger 3 s per sighted infantryman (ai.lua ~4362, by tag, both sides; braking renews it,
+      ~3472); the Panther and the US tanks never had it. Pattern patch germanSide-tankNoInfantryStop skips it
+      for your converted tanks (G.keepsMoving); the enemy's still halt. Test in tests/vehicles.
+    Test in game: buy each tank (StuG turning its hull to shoot), Panzer IV refused under 15 TP, Kubel/Puma looks
+    on your side, Shermans/M10s/Churchills attacking.
+11. **Planes and support.** Stuka / P-47 / P-38 / Me 262 pictures and announcements swapped for both sides.
+    DONE in code (2026-11-27, germanSide 0.7.0; owner approved the table): your fighter (strafe, scout) <-> the
+    German fighter, P-47 ground attack <-> Stuka, P-38 rocket strike <-> Me 262, C-47 (supplies, paras) <-> Ju 52.
+    Planes are top-down pictures with the shadow painted in (pure black, 27-42% alpha), drawn in drawState0 from
+    _G[plane.sprite]; yours fly right, theirs left. script_planes.lua builds each stand-in once: the plane split
+    from its shadow, turned half round about its own middle, the shadow re-cast from the turned plane at the
+    source's offset/size/alpha (light from the same side), placed where the other plane sat, with a 220 px
+    margin (the C-47 is wider than the Ju 52's picture; plane.xoffset/yoffset move by it during the draw).
+    Sounds (script_voices.lua PLANE_SOUNDS): P-47 incoming <-> Stuka siren, fighter strafes, P-38 <-> Me 262,
+    C-47 <-> Ju 52; the German "air strike called" radio line -> a US airStrike line. Button texts: Me 262 rocket
+    strike, Stuka ground attack, the officer skills 23/24. Tests: tests/planes, tests/voices; preview
+    tools/planePreview -> iconPreview/out/planes_compare.png. Left: the support buttons' icons (P-38/P-47).
+12. **Weapons.** German guns for your squad (K98, MP40, MG42: sounds and stats), US guns for the enemy.
+    DONE in code (2026-11-27, germanSide 0.8.0; in-game test pending), script_weapons.lua: guns swap for real
+    by tag (numbers, sound, pictures in hand, hover text all follow it). Every frame after the game's update,
+    a soldier whose gun is on his side's list is re-armed with a fresh one: yours US -> German (OWN_GUNS),
+    the attackers German -> US (ENEMY_GUNS: owner "armas americanas de verdade", so US guns only: Kar98k ->
+    Garand, G43 -> Johnson, FG 42 -> T20, G98 -> Springfield, G33 and SVT -> M1 Carbine, VG -> M2, StG ->
+    M2A1, MP 40 and PPSh -> M3, Beretta and MP 41 -> Thompson, ZB -> BAR, MG 15 -> Johnson LMG, MG 34 and
+    MG 42 -> M1919, scoped K98 -> scoped Springfield, scoped G43 -> scoped Garand, PzB 39 -> Boys (British:
+    the US had no AT rifle)). After the update means the spawn calls have already handed out the specials'
+    gear by `weapon.tag == "k98"`. Kept both ways: shotgun (its bonus and slamin go by the tag, so not the
+    slam-fire swap agreed below), silenced Sten (stealth by tag), MAS 36, Chauchat, the Vampir (IR by tag).
+    Also swapped on your side: Match Garand -> G43, T22 -> StG 44, M1917 -> G98, Johnson LMG -> ZB 26.
+    Supply-drop guns (lootables side_<tag>) turn German. Scoped G33/40 = scopedK98 + G.SCOPED_G33 (weaponCreator
+    wrapper). script_weaponPictures.lua makes side_/top_ scopedG43 and scopedG33 (the game has none and draws
+    _G["side_"..tag] for every soldier) and the gun menu's button pictures (German gun centred where the US one
+    sat, origin fixed at 60,45); menu texts German, prices the same. Test: tests/guns (runs the game's own
+    weaponCreator); previews: tools/weaponPreview -> weapons_compare, enemy_guns, gun_menu, scoped_rifles_x6.
+    Design notes (2026-11-27, with the owner). Guns are made by weaponCreator(weapon, tag)
+    (urb_engine.lua ~12876; an unknown tag becomes "k98"); every German gun has numbers, a sound and a side
+    picture (side_<tag>, main.lua ~2669) except the scoped G43 (numbers only, never spawned).
+    tools/weaponPreview -> iconPreview/out/weapons_compare.png shows the table with the game's pictures/numbers.
+    Agreed so far (US -> German, by gun-menu slot): M1 Garand -> Kar98k (also your riflemen's default gun);
+    Johnson -> G43; T20 -> FG 42; Springfield -> Gewehr 98; M1 Carbine -> SVT-40 (captured; Germans do
+    spawn with it in vanilla Classic, ~1%); M2 Carbine -> VG 1-5 (owner's order: SVT, VG, StG); M2A1 -> StG 44; Sten -> MP 40;
+    M3 -> Beretta 38; Thompson -> MP 41 (owner's order: range/ammo); BAR -> ZB vz. 26 (near-identical numbers);
+    Bren -> MG 15; M1919 -> MG 34; Vickers -> MG 42; Scoped Garand -> G43 with a scope (we make its picture:
+    the scope from side_scopedK98 put on side_g43); Scoped Springfield -> scoped Kar98k; shotgun -> slam-fire
+    shotgun; your paras' carbine -> FG 42; Boys -> PzB 39.
+    Owner's rules: never sell the StG 44 "Vampir" (irstg44: far stronger than its numbers); the PPSh is too
+    strong for a cheap slot (65 rounds); the G33/40 (bolt, 5 rounds) is a massive nerf.
+    Sniper tier 3 (Scoped Enfield) -> a new gun of ours, the G33/40 with a scope (owner's idea; picture made
+    like the scoped G43's, script_weaponPictures.lua). Numbers: bolt 5, range 600, damage 120, bulk 8,
+    jam 2 (owner: "pode ser").
+    German guns the game has and the table doesn't use: PPSh-41 and StG 44 Vampir (too strong), plain G33/40,
+    MAS 36 and Chauchat (captured French). Anything more would be guns of our own.
+    Test in game: buy each gun-menu slot (pictures, names, what the soldier then holds and how it sounds), the
+    attackers firing Garands/BARs/M1919s, a sniper with the scoped G33/40 (hover card, pinned pose).
+    Follow-ups the same day (owner's second test): the enemy's V1s fly as the JB-2 Loon, the US copy (yellow,
+    blue nose with stars, star-and-bar on the wings, painted like his museum photo; script_planes.lua
+    G.loonPicture on the game's v1.png; preview iconPreview/out/loon_compare.png); enemy officers' ranks are US
+    (germRankTell; rank 12 "Hitler" -> "Eisenhower"); the attackers' wave/blitz announcements name US units
+    (anounceStuff whole-word swaps, script_names.lua: vanilla texts, happiTweaks' revenge blitz and Blitz
+    Challenge); the enemy Volkssturm, already wearing the Frenchies' look, are the French Resistance, and a few
+    shout ("Vive la Résistance!", floaty text + a deploy_frenchy line) when their blitz arrives. Left: the
+    unit mods' blitzes (Stosstruppen, Sturmgrenadiers) still look and read German; classicSpecialists' intel
+    labels; the dropped officer insignia pictures (germRank1-12) are German.
+    Attacker uniforms (germanSide 0.9.0): `script_look.lua` draws Rangers (SS), Military Police (Feldgendarmerie),
+    replacements (Volksgrenadiers), scouts (Jäger), Air Corps soldiers (Luftwaffe) and US officers in Lua.
+    Their kits share the US rifleman's poses and have their own equipment and front-view bodies. The engine
+    ships with germanSide. The Classic update dresses enemy soldiers after spawning and skips existing variants.
+    Regression test: `tests/variants`.
+    Reworked with the owner the same day: Replacement on the standard M1; Ranger with the 2nd Bn's blue
+    diamond patch (lying across the left sleeve) and the orange helmet diamond cut by the back rim; Scout
+    without frog-skin (plain HBT, burlap scrim, field glasses); Officer rebuilt on the 29th rifleman's own kit
+    (game palette and helmet, white back stripe, no pack, belt/holster/glasses' case under the jacket, shoulder
+    straps, no torso side-light; dead bare-headed). Owner's rule: the specialists look like the game's own US
+    army (29th / First palettes) with their gear, not a third army. Not yet done for Ranger, MP, Scout, Air
+    Corps, Replacement.
+    Saves (same day): your veterans' save reads "Iron Cross save" with the Iron Cross sound, the enemy bearers'
+    "veterancy save" with the veteran sound; a bearer's rally call is a US sergeant's line (floatyText wrapper
+    in script_names.lua, sound pairs in script_voices.lua). Left: the Iron Cross icons over enemy bearers
+    (iconCue "ironCross", the buff) and the HUD's iron crosses (mnb2.lua ~1212).
+    The owner's own German voice lines (same day): sounds/<bank>_de_<n>.wav replaces the game's bank for your
+    side (script_voices.lua, any bank, picked up by name, one pitch per slot). Recorded so far: rally (3
+    lines), vetSaveVoice ("Das war knapp!", "Glück gehabt!"), rog ("Jawohl, Kommandant!", "Verstanden!"),
+    tankKill ("Ha, ha, ha! Volltreffer!"). Cut from his OBS videos (mic = 2nd audio track) with ffmpeg,
+    words checked with faster-whisper, levelled to the game's shouts (mean about -13 dB). Next: neg ("Nein!
+    Das ist nicht möglich!", "Nein, Herr Kommandant!").
+    Same evening: the first rog takes were spoken calmly (median pitch ~108 Hz; the game's German actor
+    shouts at ~310-360 Hz, the owner's own shouts ~150-210 Hz), so he re-recorded them shouted (Voices.mp4):
+    rog_de_1 "Jawohl, Kommandant!" (second retake, Voices2.mp4, ~150 Hz) and rog_de_2 "Jawohl!" (~185 Hz),
+    plus letsGo_de_1 "Los, los, los!"
+    (letsGo = "press on with the offensive", urb_engine ~29384). Found then: about 20 German lines by the
+    game's actor sit unused in sounds/vo/axis (named files, never loaded): Jawohl x3, Verstanden x3, Na schön!
+    Auf geht's!, Ausrücken!/Vorwärts!, Wir rücken aus!, Deckt mich! Ich rücke vor!, Feuer bereit!, Achtung!
+    Rauchsignal!, Die sind nur zu sechst, das kriegen wir hin!, Wir müssen ihren Vormarsch stoppen!, Na los
+    Jungs, lasst uns ausrücken!, Los, Jungs! Entweder sie oder wir!... Could fill rog, lineMove, letsGo,
+    rally, smokeTalk from the game at runtime (nothing shipped); offered to the owner.
+    Then the owner decided he doesn't want to hear his own voice, except rally_de_1 ("Steht auf, Männer! Das
+    ist kein Kinderspiel!", which he likes): his other takes and the raw videos were moved out of the mod to
+    <workspace>/voice-takes/germanSide-2026-11-27 (not deleted). script_voices.lua G.ACTOR_LINES now fills
+    rog (73 slots: Jawohl x3, Verstanden x3, Wir rücken aus!, Ausrücken!, Deckt mich! Ich rücke vor!), rdy,
+    groupRdy, letsGo, rally (3 actor lines + rally_de_1) and smokeTalk from those unused game files, loaded
+    at runtime; the "_3_versions" files are cut at their pauses (G.splitTakes). vetSaveVoice is silent again,
+    tankKill the German battle shouts.
+    Owner's list of what's left (2026-11-27): the other vehicles' buy-menu icons (Kubelwagen, Puma, 222, 251,
+    Opel, Pak 38, leFH 18, Nebelwerfer, Flak 38, ZB 60), the radio/support buttons (P-38/P-47 icons, calls), the
+    Ranger upgrade for your men (a German equivalent), the gear items (grenades, rifle grenades, molotov,
+    knife...: German pictures and names).
+13. **Hard mode.** An option: your men weaker, theirs stronger.
+    Owner's idea (2026-11-27, told by voice): hard mode means really reversing the stats, not only the looks. Your
+    men get the game's German numbers: the starting six are plain Wehrmacht, "muito brega" (weak). In exchange
+    you get what the game's Germans have:
+    - The officer ranks. Your Officer does not stop at level 4 in Classic: he climbs the German officer's
+      ranks (11+), and a higher rank gives better abilities. (Owner first said the Sarge is the officer, then
+      changed it the same day: the Sarge stays the Jäger, "a super Jäger" (Urb says a Jäger sarge is good).
+      Brandenburgers take the commando's place but are not 1-for-1: "like super commandos". They are still a
+      group (any job): what they carry from the commando is the endless grenades and no panicking.)
+    - Reinforcement buttons by group instead of by job (rifleman, medic, engineer...): a button for SS (a bit
+      stronger), one for Brandenburgers (the commandos: the "key" so the player isn't wrecked), and the unit
+      mods' troops when installed (Stosstruppen...).
+    Game facts (Classic, 2026-11-27): your button soldier = HP 100, skill 20 + roll, levels to 5 (xp 25/50/75/100,
+    +d10 skill each); the German = HP 50 + 4*skillCreep, skill 6, morale 50 + 3*skillCreep, speed 50, k98
+    (skillCreep = wave/20, used only for them). Groups over a plain German: SS +45 HP/+10 skill/+45 morale,
+    FJ +25/+5/+25, Feld +100 HP, Luft +25 HP skill x0.85, Volkssturm half HP/morale, Jäger fast + g33. Rank
+    already drives the German officer's orders (range 335 + 50*rank; focus, all-around, peel back, reinforce =
+    randNbr(2+rank) free men, mass unpin) and your officer's Tactical radius (200 + 50*germRank; yours are 0).
+    Reinforcement buttons: mnb2.lua ~4812 (mnb2CallReinfButton(type, cost)).
+    Owner's decisions (2026-11-27): full reversal (the Americans get your soldiers' numbers: HP 100, skill 20+,
+    plus the wave bonus); the 6-man rule off in hard mode; the officer keeps earning XP past level 5 and each 25 XP
+    is a rank (Leutnant ... General, 1-12), each rank widening his orders. Reinforcements: pick a group, then a
+    job; the price = the group's base + the job's extra (owner liked this one best; table to agree). Groups
+    include Stosstruppen and Sturmgrenadiers when those mods are on.
+    Later the same day the owner widened it: a Germans / US toggle at the top of the main menu. Germans = all of
+    the above (hard mode IS the German side, not an extra) plus the looks, names, buttons; US = the game as it is
+    (G.active() becomes "Classic and the German side chosen"). The German side has its own save (stats, ribbons,
+    career XP, VC from zero). QuarterMaster's slots carry only a fixed list of files (qm-manager profiles.rs
+    SAVE_FILES: saveMNB2/3.lua, saveMNBclassic.lua, backUp.lua, their .prev, saveModSettings.lua, mod_settings.lua,
+    save_meta.json), so a file of our own would be shared by every slot: the German career has to live inside
+    the game's own Classic save (to check how it is written).
+    classicSpecialists' Intel, Sapper and Light: not on the German menu at first; later German jobs that call
+    its code when it is on (Sapper = Sturmpionier, Intel = Abwehr; Light is the Jäger group).
+    (QuarterMaster 2 has faction mods, faction.toml, but the faction is picked in the launcher per side, not in
+    the game, and it covers looks/weapons/classes, not a two-sided toggle; we keep our own switch.)
+    Build order agreed: 13a switch + careers, 13b reversed numbers + 6-man rule off, 13c group -> job menu
+    and prices, 13d officer ranks, 13e Stoss/Sturm groups, then Sturmpionier/Abwehr.
+    13a DONE (germanSide 0.10.0, 2026-11-27; in-game test pending): script_side.lua. Two buttons top left of
+    the main menu (U.S. Army with a star, Wehrmacht with a Balkenkreuz; preview iconPreview/out/side_switch.png
+    from tools/sidePreview). G.active() = Classic and player.gsSide == "german". saveMNB2.lua holds the side last
+    played with the other inside (player.gsOther; a two-career copy of the owner's 4.3 MB save serialized to 8.6
+    MB and loaded back in 0.1 s). A line patched before menu_classicButton's "done loading profiles" print puts
+    the chosen side on top (a side never played starts from newProfile). The menu profile's copy of the Classic
+    numbers (G.MIRROR: best wave, Classic rank/XP, VC, para, trench; plus Classic ribbons, isMNB2Rib) is traded
+    on each switch (player.gsMirror), so the Career page and what the game hands to Classic follow the side.
+    Options > reset Classic resets only the chosen side. Test: tests/side. Not handled: vcRun's attempt stamp
+    is per save, not per side; the game's own wipes (op_resetBoth, the old-profile reset in updateProfile)
+    still wipe both careers.
+    13b DONE (same version, 2026-11-27; in-game test pending): script_hardMode.lua, German side only, not in
+    trench mode. Your men (allied, playerControlled) are turned once each (dude.gsReversed, saved): health x0.5,
+    skill x0.3 (a 31 rifleman = 9, medic 15 = 5, commando 40 = 12), morale +20 (30 -> 50); relative bonuses
+    of the buttons stay. Attackers, in a spawnAxisTroops wrapper (before the SS/FJ/... converters): +50
+    health, skill 6 swapped for the US roll (20 + exploding d10, ~31), morale -20; the wave bonus stays on top.
+    sizeControl is skipped (6-man rule off) and happiTweaks' squad eye hides. Numbers in G.REVERSE. Speed is
+    not swapped (Classic Germans walk at 50, your men 85): to ask the owner. Test: tests/hardMode.
+    13c DONE (same version, 2026-11-27; in-game test pending; owner: "vai ser muito bruto"): script_reinforcements.lua.
+    On the German side the reinforcements button opens our bar (mnb2MenuDisplay 44, so the game's recruit
+    bar and classicSpecialists' Intel/Sapper/Light buttons stay away): 8 groups (medallions with the game's
+    top-down picture of the unit and the group's price), the paradrop, the Sarge, back; a group opens its jobs
+    (the game's spec icons, total price on each). Buying = the game's mnb2CallReinfButton(job type, price),
+    then German numbers (G.reverseOwn) and the group's changes (taken from the game's createSS / createFJs /
+    createFelds / luftefy / volksify / jagerify): Volkssturm 1 TP half health and morale; Wehrmacht 2; Luftwaffe
+    2 +25 health, skill x0.85, hold fast; Jäger 3 fast, eyes x2, G33/40; Fallschirmjäger 3 +25/+5/+25, FG 42...;
+    Feldgendarmerie 3 +100 health, MP 41; SS 4 +45/+10/+45, StG/MP 40...; Brandenburger 5 +35/+12/+30, endless
+    grenades, no panic (gsNoPanic, two patched spec checks). Jobs add 0-2 TP (Schütze, Sanitäter, Besatzung +0;
+    Pionier, Funker, Panzerschreck, Offizier +1; MG, sniper, mortar +2): 1 to 7 TP. A group's gun list only
+    for riflemen. Looks: soldier.gsGroup -> the game's ss/fj/luft/feld/volks/jager/frie pictures (costume
+    GROUP_DRAW; an officer keeps the officer's). The Sarge = super Jäger: German numbers, the Jäger's changes,
+    +40 health, +15 skill (103 health, skill ~26). Test: tests/reinforcements; preview iconPreview/out/
+    reinf_bar.png (tools/reinfPreview).
+    Owner's first test (same evening): prices far too high for men this weak. Now groups Volkssturm,
+    Wehrmacht, Luftwaffe 1; Jäger, FJ, Feld 2; SS 3; Brandenburger 4; jobs +0, except Panzerschreck, MG,
+    sniper, mortar and officer +1: 1 to 5 TP. (His Brandenburger medic at skill 17 is as designed: the
+    game halves a medic's skill, x0.3 for German numbers, +12 Brandenburger.)
+    Morale flipped (same evening, owner: like a reversed Darkest Dungeon, the humans carry the sanity meter,
+    "compensating that your soldiers miss a lot by draining the morale of the enemy"): script_morale.lua.
+    The game gives morale loss and panic to the allied side only; its Germans run on "momentum" (always
+    forward) and use morale only for pins. On the German side: attackers lose morale from every shot of
+    yours that misses them (MG 2), wounds (up to damage/3), a buddy dying within 350 px (10 + XP/2), and at 0
+    break (patched panic rule, ai.lua ~5715): fall back 600-1200 px, momentum -40 (keep to cover), a US panic
+    line; your men never lose morale to fire or deaths and never panic. Their US officers' rally (massUnpin)
+    sets them back to 25. Trench mode untouched. Test: tests/morale.
+    Owner's second test: attackers never retreated ("way stronger, all the way to the back"); the single
+    targetx nudge was lost because the German AI re-picks its target all the time. Now a broken attacker
+    ROUTS: 15 s (G.MORALE.routTime) of being sent every frame (love.update, after the game) to a point
+    1500-2500 px back at 1.6x speed, never pinned or stopped on the way, then momentum -60 (keeps to cover)
+    and comes again; a break costs the men within 250 px 10 morale (it spreads). Drain raised: miss 2, MG
+    miss 4, wounds up to half the damage, a buddy's death 15 + XP/2. He also said the squads make it
+    "doable" (crowd control), and wants the rank / level-up pictures (the game's US chevrons, rank_0-7) to be
+    German ranks: to do.
+    Guns (owner: "I'm paying a super high price and I'm still gambling for better guns"): every group above
+    the Wehrmacht now always carries its own gun, and every job does except those whose gun is the job (MG,
+    sniper, pioneer's shotgun, crew's SMG, the Sarge: G.KEEPS_OWN_GUN). Then (owner: "the weapons should
+    match what the game could give them") the lists are the game's own per unit, weighted like its rolls
+    (ai.lua createFJs/createFelds/createLuft/createSS/createVolksSturm; MGs come with the MG job): Luftwaffe
+    MP 40 / Beretta 38 / G 43 / StG 44; FJ FG 42 most, MP 40, G 43, StG 44, Beretta; Feld MP 41 most, MP 40, G
+    43, StG 44, G33/40; SS StG 44 most, MP 40, G 43, Beretta; Volkssturm (40%) G98, VG 1-5, a rare SMG / G 43 /
+    StG; Jäger: the game gives only the G33/40, the owner added MP 40 and a rarer FG 42 (3:2:1);
+    Brandenburger MP 40 / StG 44 / Beretta (the game's commando carries an SMG). Wehrmacht keeps the Kar98k.
+    13d DONE (same evening, owner: "let you cook"; in-game test pending): script_ranks.lua. Pictures: on the
+    German side the battle draw swaps the game's US rank_0-8 for shoulder straps: our own for the men
+    (Schütze plain, Gefreiter a down chevron, Unteroffizier silver braid, Feldwebel braid + pip, matching
+    script_names' rank words), the game's own German boards germRank1-5 for the officer levels (Leutnant ...
+    Oberstleutnant). Preview iconPreview/out/ranks_compare.png (tools/rankPreview). Your officer: germRank =
+    1 + XP/25 up to 11 (Leutnant ... Generalfeldmarschall; the game's germRank12 "Hitler" never used),
+    "Befördert: <rank>" on promotion, his name/rank text and hover-card board follow it (patched line ~7975);
+    the game's massTactical already reaches 200 + 50 x germRank; Rally/Tactical waits x(1 - 0.05 per rank
+    above 1). Orders like the game's German officers: when one of your men dies within 335 + 50 x rank in his
+    sight, d10 < rank + 5, then a wait of max(5, d100 - 10 x rank) s: reinforcements (1 to 1 + rank/2 free
+    Wehrmacht men, G.enlistFree: no TP, no VC count, the open bar kept), "Keine Angst" (massUnpin) or
+    all-round defence (performAllAround, free). Test: tests/ranks.
+    Iron Cross call (owner: the officer should do the Iron Cross trigger too): the game's bearers (1 German in
+    100, ai.lua ~7590) shout "Folgt mir, Kameraden!" (ironCrossCall, the game's German line) and give every
+    friend within 200 px the "iron cross" buff (60 s: damage taken -15, damage +10, aim +5) with a cross
+    icon. Your officer now does it: checked every 2 s while an attacker is within 1000 px, odds (friends in
+    his circle x 10)%, then a 180 s wait (x his rank factor); circle 200 + 20 px a rank (G.IRON_CROSS).
+    Owner's third test (2026-11-29): mass hysteria, and a panic could fire twice in a row (the hits kept
+    coming while the man ran, and the game's panic block runs again at 0). Now each man breaks on his own
+    (MORALE.spread 0; the game's own side has no chain panic either) and a routing man neither panics again
+    nor loses morale. The attackers' plain Kar98k was an M1 Garand (semi, 8 rounds) and out-shot his men: now
+    a Springfield (bolt, 5, like the Kar98k); G98 -> M1917. A scout's reveal showed a crowd behind the trees
+    far back (routed men holding cover there): open question, desertion?
+    Owner's idea, same day: on the German side, fight an AI that DEFENDS (the VC-Bot, tools/vcBot, trained in
+    another session, plays the game's own side through its buttons). Discussed, not decided: see the chat. The Brandenburgers' "never panic" became
+    moot, so (owner agreed) it is pinResist 50 instead (rolled twice: pinned a quarter as often); the two
+    gsNoPanic patches were removed.
+    Squads (owner agreed the numbers, same evening; built): a purchase = the man you chose + the group's
+    other men for free: Volkssturm 3 men 1 TP, Wehrmacht 2/1, Luftwaffe 2/1, Jäger 3/2, FJ 2/2, Feld 2/2, SS
+    2/3, Brandenburger 2/4 (+ the job's extra). The others' jobs: 75% rifle, 10% MG, 10% medic, 5%
+    Panzerschreck (G.EXTRA_JOBS), each through the game's recruit at 0 TP, standing 30 px apart. Balance check
+    behind it: a man's worth ~ sqrt(aim x health) (fights go by the square of numbers), Wehrmacht man = 1, an
+    attacker ~2.6; vanilla gives ~2.4 such men per TP against its attackers, the squads give ~1.3-2.2. A
+    squad counts as one deploy toward the VC's 2,500 (I chose it; the owner didn't say). The bar shows "x3"
+    on each group. Still to watch: the portrait bar overflows past ~20 men (60 px icons).
+14. **Blitzes of our own** (owner, 2026-11-27: "criar os nossos próprios blitzes"): American ones for the
+    attackers, registered through happiTweaks' MF.addRevengeBlitz like the unit mods'. To design together.
+
+## Later
+- US-style enemy waves and support (the "brains" where the feel needs them).
+- Blitz Challenge in the middle of the map: happiTweaks/DESIGN.md. Then Round 2.
