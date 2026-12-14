@@ -1,15 +1,20 @@
 {
-  "id": "germanSide",
+  "schema_version": 1,
+  "id": "german-side",
   "name": "German Side",
-  "version": "0.10.1",
+  "version": "0.11.0",
+  "description": "Play Classic as the Germans: a U.S. Army / Wehrmacht switch on the main menu, each side with its own Classic career. Your men wear German uniforms, names, ranks and voices and carry German guns; you buy squads by group (Volkssturm to Brandenburger) and job; your officer climbs from Leutnant to Generalfeldmarschall; your tanks are a Panzer IV, StuG III, Panther and Tiger, your planes Stukas, Me 262s and Ju 52s; your ribbons are German decorations. The attackers are Americans with US uniforms, guns, vehicles and planes. Needs no other mod.",
+  "category": "Gameplay",
+  "tags": ["classic", "germans", "overhaul", "units"],
   "authors": [
     "HappiCroco"
   ],
-  "description": "Play as the Germans: in Classic your riflemen wear the game's German uniforms and carry German names, ranks and voices, your tanks are a Panzer IV, StuG III, Panther and Tiger, your other vehicles wear German looks and fire German guns, your air support flies Stukas, Me 262s and Ju 52s, your men carry German guns (the gun menu sells them), and the attackers are Americans with six specialist uniforms, US guns, vehicles and planes.",
+  "homepage": "https://github.com/HappiCroco/german-side",
+  "update_keys": ["GitHub:HappiCroco/german-side#german-side.zip"],
+  "enabled": true,
   "relationships": {
     "load_after": ["happiTweaks", "modularSoldiers"]
   },
   "load_priority": 25,
-  "entry_patch": "qm.toml",
-  "enabled": true
+  "entry_patch": "qm.toml"
 }

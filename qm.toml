@@ -34,10 +34,19 @@
 # its German unit's pictures (script_reinforcements.lua).
 # Step 13d: German rank pictures; your officer climbs Leutnant ... Generalfeldmarschall
 # with XP and gives orders like the game's German officers (script_ranks.lua).
-# Needs no other mod.
+# Ribbons: the German side's Classic ribbons are German decorations, with our own
+# pictures (script_ribbons.lua, tools/ribbonPreview).
+# Needs no other mod. The mod.json id is german-side (the registry wants lowercase ids);
+# the Lua global and the module names stay germanSide.
 [manifest]
-version = "0.10.1"
+version = "0.11.0"
 priority = 25
+
+[publish]
+repository = "HappiCroco/german-side"
+asset = "german-side.zip"
+summary = "Play Classic as the Germans: German uniforms, squads, officers, tanks, planes and ribbons against American attackers."
+channel = "stable"
 
 [[patches]]
 [patches.module]
@@ -140,6 +149,12 @@ name = "includes/mods/germanSide/morale"
 source = "script_ranks.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/ranks"
+
+[[patches]]
+[patches.module]
+source = "script_ribbons.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/ribbons"
 
 # ranks: the hover card shows your officer's own German board (germRank1-11), not the
 # game's officer picture for his level (rank + 4).
@@ -280,7 +295,7 @@ times = 1
 target = "main.lua"
 position = "append"
 payload = '''
-require("msEngine/germanSide")
+require("msEngine/german-side")
 require("includes/mods/germanSide/side")
 require("includes/mods/germanSide/costume")
 require("includes/mods/germanSide/look")
@@ -298,4 +313,5 @@ require("includes/mods/germanSide/hardMode")
 require("includes/mods/germanSide/reinforcements")
 require("includes/mods/germanSide/morale")
 require("includes/mods/germanSide/ranks")
+require("includes/mods/germanSide/ribbons")
 '''

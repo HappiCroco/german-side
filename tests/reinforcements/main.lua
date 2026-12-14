@@ -13,13 +13,27 @@ function love.load()
     function displayMNB2() end
     function love.update() end
     Button = { new = function(x, y, w, h, label, status, over, tip) return { X = x, label = label, tip = tip } end }
+    -- ribbon 61 (War Effort / Kriegsverdienstmedaille): the game's own check and its
+    -- 1-in-100 "cost cancelled" roll; warEffortRoll forces the roll's outcome
+    local said, warEffortRoll = {}, false
+    function hasRib(n) for _, r in ipairs(player.ribs) do if r == n then return true end end return false end
+    function checkRibCondition(n)
+        if not hasRib(n) and n == 61 and player.mnb2DeployedTotal >= 100 then player.ribs[#player.ribs + 1] = 61 end
+    end
+    function anounceStuff(text) said[#said + 1] = text end
     -- the game's recruit, cut down (mnb2.lua mnb2CallReinfButton): US numbers, the TP, menu closed
     function mnb2CallReinfButton(kind, cost)
         if player.tp >= cost then
+            player.mnb2DeployedTotal = player.mnb2DeployedTotal + 1
+            checkRibCondition(61)
             table.insert(player.deployedTroops, { faction = "allied", playerControlled = 1, tag = "allied", spec = kind,
                 maxHealth = 100, health = 100, skill = 31, morale = 30, maxMorale = 100, speed = 85,
                 detectRange = 1000, frags = 0, buff = {}, weapon = { tag = "m1" }, y = 500, targety = 500 })
-            player.tp = player.tp - cost
+            if hasRib(61) and warEffortRoll then
+                anounceStuff("Cost cancelled by War Effort ribbon")
+            else
+                player.tp = player.tp - cost
+            end
             player.mnb2vcDeploy = player.mnb2vcDeploy + 1
         end
         mnb2MenuDisplay = 0
@@ -30,7 +44,7 @@ function love.load()
     local G = germanSide
 
     player = { gameType = 1, gsSide = "german", mnb2SubGame = 0, tp = 20, deployedTroops = {}, screenx = 0, screeny = 0,
-        mnb2vcDeploy = 0 }
+        mnb2vcDeploy = 0, mnb2DeployedTotal = 0, ribs = {} }
     local function bar()
         buttons = {}
         G.reinfButtons()
@@ -120,6 +134,22 @@ function love.load()
     player.tp = 3
     buy("ss", "sniper")
     check(#player.deployedTroops == count and player.tp == 3, "not enough TP: nobody comes, nothing taken")
+
+    -- ribbon 61's "cost cancelled": only for the man you pay for, never for the free ones
+    local realHasRib, realCheck = hasRib, checkRibCondition
+    player.ribs, player.tp, warEffortRoll = { 61 }, 5, true
+    d, n = buy("volks", "rifle")
+    check(n == 3 and player.tp == 5 and #said == 1, "War Effort: the Volkssturm squad free, said once (not for its two free men): " .. #said)
+    said = {}
+    G.enlistFree("wehr", "rifle")
+    check(#said == 0, "an officer's free man: no War Effort message")
+    check(hasRib == realHasRib and checkRibCondition == realCheck, "the game's hasRib and checkRibCondition back after a free man")
+    player.ribs, player.mnb2DeployedTotal, warEffortRoll = {}, 200, false
+    G.enlistFree("wehr", "rifle")
+    check(#player.ribs == 1 and player.ribs[1] == 61, "a free man still earns ribbon 61 once, not twice")
+    G.enlistFree("wehr", "rifle")
+    check(#player.ribs == 1, "and never hands it out again")
+    said = {}
 
     -- back steps out a level at a time
     mnb2ReinfButton(); press("gsReinfGroup_jager"); press("gsReinfBack")

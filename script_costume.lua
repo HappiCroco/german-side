@@ -176,6 +176,46 @@ local function dressSpecialists()
     end
 end
 
+-- Your AT men carry a Panzerschreck the way the game's own German gunners do (owner,
+-- 2026-12-13: not the US bazooka's look). The game draws a German gunner (soldier.shrek)
+-- with pack_shrek on his back, and while aiming and just after the shot (states bazooka1
+-- and bazooka2) his German firing frame with pack_shrek2, the launcher held up, over it
+-- and no rifle (drawFiles ~521, ~609). Yours carry the US kind (soldier.bazooka, states
+-- bazooka / bazookaFired, pack_zook on the back): for the draw only, pack_zook is the
+-- Panzerschreck, and a man firing is drawn as the German gunner; all is put back after.
+local FIRING_AS = { bazooka = "bazooka1", bazookaFired = "bazooka2" }
+local armed = {}     -- soldier -> { state, shrek, bazooka } while the draw lasts
+local zookPack = nil -- the game's pack_zook while ours is in
+
+local function armPanzerschreck()
+    local shrekPack = rawget(_G, "pack_shrek")
+    if isPicture(shrekPack) then
+        zookPack = rawget(_G, "pack_zook")
+        _G.pack_zook = shrekPack
+    end
+    local troops = type(player) == "table" and player.deployedTroops
+    if type(troops) ~= "table" then return end
+    for _, soldier in ipairs(troops) do
+        local as = FIRING_AS[soldier.state]
+        if as and soldier.faction == "allied" and soldier.playerControlled == 1 and (tonumber(soldier.bazooka) or 0) > 0
+            and isPicture(rawget(_G, tostring(soldier.tag) .. "_" .. as)) then
+            armed[soldier] = { soldier.state, soldier.shrek, soldier.bazooka }
+            soldier.state, soldier.shrek, soldier.bazooka = as, 1, 0
+        end
+    end
+end
+
+local function disarm()
+    for soldier, was in pairs(armed) do
+        soldier.state, soldier.shrek, soldier.bazooka = was[1], was[2], was[3]
+        armed[soldier] = nil
+    end
+    if zookPack ~= nil then
+        _G.pack_zook = zookPack
+        zookPack = nil
+    end
+end
+
 local function swapIn()
     -- 1. pictures
     if not plan then buildPlan() end
@@ -183,8 +223,9 @@ local function swapIn()
     for target, source in pairs(plan) do
         if saved[source] then _G[target] = saved[source] end
     end
-    -- 2. your specialists and groups
+    -- 2. your specialists and groups, and your AT men's Panzerschreck
     dressSpecialists()
+    armPanzerschreck()
     -- 3. the attackers' US uniforms
     G.dressAttackers()
     -- 4. vehicles and planes
@@ -199,6 +240,7 @@ local function swapIn()
 end
 
 local function swapOut()
+    disarm()
     if G.undressVehicles then pcall(G.undressVehicles) end
     if G.undressPlanes then pcall(G.undressPlanes) end
     for soldier, tag in pairs(relabelled) do

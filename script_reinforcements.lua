@@ -133,11 +133,38 @@ function G.extraJob()
     return "rifle"
 end
 
+-- A man who costs nothing (a squad's extra, an officer's free man) can't have his cost
+-- cancelled: during his recruit the game's 1-in-100 "Cost cancelled by War Effort ribbon"
+-- roll (ribbon 61, mnb2.lua ~5075) sees no ribbon, so no sound and message for nothing.
+-- The ribbon's own check in there (checkRibCondition(61)) still sees the truth, or it
+-- would hand the ribbon out a second time.
+local function recruitFree(jobType)
+    local realHasRib, realCheck = hasRib, checkRibCondition
+    if type(realHasRib) ~= "function" then return mnb2CallReinfButton(jobType, 0) end
+    local checking = 0
+    _G.hasRib = function(n, ...)
+        if n == 61 and checking == 0 then return false end
+        return realHasRib(n, ...)
+    end
+    if type(realCheck) == "function" then
+        _G.checkRibCondition = function(...)
+            checking = checking + 1
+            local results = { pcall(realCheck, ...) }
+            checking = checking - 1
+            if not results[1] then error(results[2], 0) end
+            return unpack(results, 2)
+        end
+    end
+    local ok, err = pcall(mnb2CallReinfButton, jobType, 0)
+    _G.hasRib, _G.checkRibCondition = realHasRib, realCheck -- always back, even if the recruit failed
+    if not ok then error(err, 0) end
+end
+
 -- One man through the game's recruit (it takes the TP), then German numbers and the
 -- group; the new soldier, or nil if the game made none.
 local function enlist(g, jobId, cost)
     local before = #player.deployedTroops
-    mnb2CallReinfButton(JOB[jobId].type, cost)
+    if cost == 0 then recruitFree(JOB[jobId].type) else mnb2CallReinfButton(JOB[jobId].type, cost) end
     if #player.deployedTroops <= before then return nil end
     local d = player.deployedTroops[#player.deployedTroops]
     if G.reverseOwn then G.reverseOwn(d) end
@@ -163,7 +190,9 @@ function G.recruit(groupId, jobId)
     if not (g and j and on()) then return end
     local leader = enlist(g, jobId, g.cost + j.extra)
     if leader then
-        for k = 2, g.men or 1 do
+        -- the Eichenlaub's chance of one more man (script_ribbons.lua G.extraMan)
+        local men = (g.men or 1) + (G.extraMan and G.extraMan() or 0)
+        for k = 2, men do
             local vc = player.mnb2vcDeploy
             local d = enlist(g, G.extraJob(), 0)
             if d then

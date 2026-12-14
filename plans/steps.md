@@ -392,6 +392,56 @@ engine.
 14. **Blitzes of our own** (owner, 2026-11-27: "criar os nossos próprios blitzes"): American ones for the
     attackers, registered through happiTweaks' MF.addRevengeBlitz like the unit mods'. To design together.
 
+15. **Ribbons** (owner, 2026-12-13: rename the ribbons, redraw some, keep the very specific ones like BBQ).
+    Built (0.11.0, in-game test pending; owner to give his final list after seeing it): script_ribbons.lua. On
+    the German side (menu gsWantSide, Classic gsSide) the 29 Classic ribbons' globals (ribName_/ribDesc_/rib<n>)
+    hold German decorations; the US side gets the game's back. Names: Iron Cross family on 63/64/68/69/107, War
+    Merit on 61/71-73, badges and shields on the rest (made-up names flagged madeUp: 74, 76, 86, 106). Texts
+    changed only where they name a side's units (68, 81, 85, 87, 107). 23 pictures drawn in code (real ribbon
+    colours, plain devices, no symbols); 74, 77, 86, 106 keep the game's. 82's crossed rifles were the US
+    infantry's: owner asked for German ones, now two of the game's own Kar98ks (side_k98, recoloured
+    at runtime to the pale metal, owner's idea; drawn ones only if that picture is missing). 87's tank redrawn as a proper
+    silhouette (owner liked it; gold braid = the 5-tank badge, offered). Owner: "ribbons are done".
+    107 (the VC's slot, Ritterkreuz mit Eichenlaub) got its own rule on the German side (owner, same day: the
+    VC turned a bravery medal into patience, and suffering it twice is a pain): hold the Ritterkreuz (69),
+    then reach wave 150 in ONE game with at most one man deployed per 4 waves (starting men free; counted
+    like the VC's mnb2vcDeploy, a squad = 1). A game over the pace says so once and can't earn it; the next
+    can. Picture redrawn after the owner's photo of the real one: 69's cross hanging under the oak-leaf
+    clasp, the middle leaf in front. Reward unchanged (the free paradrop; our bar's paradrop is the game's
+    button, so it honours it).
+    Then the owner made it a ladder (same day), so nothing gets locked by an early mistake and each step only
+    starts once the one before is held: 69 Ritterkreuz (the game's Medal of Honor rule) -> 83 Ritterkreuz mit
+    Eichenlaub (replaces the Infantry Specialist / Allgemeines Sturmabzeichen: from the moment you hold 69,
+    50 games that reach wave 50 (owner's pick against start-and-quit spam) with fewer than 1000 men in all;
+    1000 men first = out of reach for good, said once) -> 107 Ritterkreuz mit Eichenlaub und Schwertern (hold
+    83, then the one-game feat above; the owner's photo was this grade). Men counted like the VC (squad = 1,
+    officer's free men 0, a game's starting men free). Rewards stay the game's (83 taunt -5 s, 107 free drop).
+    Pictures: 69 the cross; 83 cross under the oak-leaf clasp; 107 the same with swords, hilts out the sides.
+    G.LADDER holds the numbers.
+    Revised the same day with the owner: Swords at wave 300 ("150 is way too easy"); the Eichenlaub's
+    games count from wave 75 (owner: 50 is the para challenge's, 75 this one, 300 the Swords); its reward
+    = a 20% chance of one more man in each squad bought (free, not a deploy; announced like the game's
+    ribbon procs) + the game's taunt bonus, one reward only (a x2 skill and a +0..3 skill roll were tried
+    and dropped). Counts are in deploys (a squad is one).
+    No hints or progress at all, on purpose (owner: like the game's VC, "you have to do a lot of mental
+    work"); the rules are only in the ribbons' own texts, seen once earned.
+    Preview
+    iconPreview/out/ribbons_compare.png (tools/ribbonPreview); test tests/ribbons.
+
+16. **Infantry design** (owner, 2026-12-13). Squads stay, controlling them is part of the challenge (no
+    follow-the-leader, no auto groups). Group icons: kept the game's infantry pictures (my drawn symbols were
+    not good enough; the owner may draw 46x46 ones later). AT: the owner first wanted the AT job gone and
+    Panzerfaust / improved Panzerfaust / Panzerschreck as bought items (the game already has them as loot
+    your men can carry and fire), then decided a 1 TP Panzerfaust would be too strong: the AT job stays, but
+    he carries a Panzerschreck the way the game's German gunners do (script_costume.lua armPanzerschreck:
+    for the draw only, pack_zook = pack_shrek on his back, and aiming / just fired = the German frames
+    bazooka1/2 with pack_shrek2 held up). Not done: the attackers' AT men still carry the German
+    Panzerschreck / Panzerfaust pictures (the US should have bazookas).
+    Fixed (2026-12-13): the free men (a squad's extras, an officer's reinforcements) went through the
+    game's recruit at 0 TP and could roll ribbon 61's "Cost cancelled by War Effort ribbon" (1 in 100),
+    sound and message for nothing; now that roll sees no ribbon for a free man (its own
+    checkRibCondition still does). Still open: a ribbon-85 commando's M3 is replaced by the group's gun.
+
 ## Later
 - US-style enemy waves and support (the "brains" where the feel needs them).
 - Blitz Challenge in the middle of the map: happiTweaks/DESIGN.md. Then Round 2.

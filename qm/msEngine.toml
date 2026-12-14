@@ -21,7 +21,7 @@ priority = 25
 id = "msEngine"
 source = "msEngine.lua"
 before = "main.lua"
-name = "msEngine/germanSide"
+name = "msEngine/german-side"
 
 # a body left on the ground keeps its soldier's variant, for its picture
 [[patches]]

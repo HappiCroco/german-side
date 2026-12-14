@@ -27,8 +27,8 @@ local function run()
     end
     function drawState0() return "drawn" end -- the battle draw: script_costume.lua dresses here
 
-    package.preload["msEngine/germanSide"] = assert(loadfile(BASE .. "qm/msEngine.lua"))
-    assert(require("msEngine/germanSide").from == "germanSide", "the mod starts its bundled engine")
+    package.preload["msEngine/german-side"] = assert(loadfile(BASE .. "qm/msEngine.lua"))
+    assert(require("msEngine/german-side").from == "german-side", "the mod starts its bundled engine")
     local ms = modularSoldiers
     for _, file in ipairs({ "script_costume.lua", "script_look.lua", "script_weapons.lua" }) do
         assert(loadfile(BASE .. file))()

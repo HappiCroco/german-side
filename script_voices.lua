@@ -211,7 +211,10 @@ local function actorLines(bank)
     return out
 end
 
--- A file from Mods/germanSide/<rel>, looked for where the Modular Soldiers engine looks.
+-- A file from Mods/<mod folder>/<rel>, looked for where the Modular Soldiers engine looks.
+-- The mod.json id is german-side (before publishing, 2026-12-13, it was germanSide, so an
+-- old copy's folder may still carry that name).
+local MOD_FOLDERS = { "german-side", "germanSide" }
 local function readModFile(rel)
     local fs = love.filesystem
     local places = {}
@@ -219,14 +222,16 @@ local function readModFile(rel)
     if fs.getSaveDirectory then places[#places + 1] = fs.getSaveDirectory() .. "/Mods/" end
     places[#places + 1] = "Mods/"
     for _, base in ipairs(places) do
-        local f = io.open(base .. "germanSide/" .. rel, "rb")
-        if f then
-            local bytes = f:read("*a")
-            f:close()
-            if bytes and #bytes > 0 then return fs.newFileData(bytes, rel:match("[^/\\]+$") or rel) end
+        for _, folder in ipairs(MOD_FOLDERS) do
+            local f = io.open(base .. folder .. "/" .. rel, "rb")
+            if f then
+                local bytes = f:read("*a")
+                f:close()
+                if bytes and #bytes > 0 then return fs.newFileData(bytes, rel:match("[^/\\]+$") or rel) end
+            end
         end
     end
-    if modLibrary and modLibrary.readModFile then return modLibrary.readModFile("germanSide", rel, true) end
+    if modLibrary and modLibrary.readModFile then return modLibrary.readModFile("german-side", rel, true) end
 end
 
 G.OWN_LINE_PITCHES = { 1.0, 0.94, 1.05, 0.97, 1.08, 0.91, 1.02, 0.96, 1.06, 0.99, 1.03, 0.95, 1.07, 0.93, 1.01 }
