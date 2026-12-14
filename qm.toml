@@ -36,10 +36,12 @@
 # with XP and gives orders like the game's German officers (script_ranks.lua).
 # Ribbons: the German side's Classic ribbons are German decorations, with our own
 # pictures (script_ribbons.lua, tools/ribbonPreview).
+# More TP: dead Americans may drop Beute (captured supplies, +1 TP to pick up) and a broken
+# American your man reaches gives himself up for +1 TP (script_spoils.lua).
 # Needs no other mod. The mod.json id is german-side (the registry wants lowercase ids);
 # the Lua global and the module names stay germanSide.
 [manifest]
-version = "0.11.1"
+version = "0.12.0"
 priority = 25
 
 [publish]
@@ -155,6 +157,12 @@ name = "includes/mods/germanSide/ranks"
 source = "script_ribbons.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/ribbons"
+
+[[patches]]
+[patches.module]
+source = "script_spoils.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/spoils"
 
 # ranks: the hover card shows your officer's own German board (germRank1-11), not the
 # game's officer picture for his level (rank + 4).
@@ -314,4 +322,5 @@ require("includes/mods/germanSide/reinforcements")
 require("includes/mods/germanSide/morale")
 require("includes/mods/germanSide/ranks")
 require("includes/mods/germanSide/ribbons")
+require("includes/mods/germanSide/spoils")
 '''

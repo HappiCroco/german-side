@@ -29,6 +29,8 @@ career (stats and ribbons), so switching never touches your American one. On the
 - **Your officer** climbs from Leutnant to Generalfeldmarschall with experience. A higher rank shortens his waits and
   widens his reach. When one of your men falls near him he may call reinforcements, steady the men or order
   all-round defence, and in a fight he can rally the men round him with the Iron Cross call.
+- **More TP:** dead Americans sometimes drop *Beute*, captured supplies worth +1 TP to the man who picks them up.
+  An American who breaks and runs gives himself up if one of your men reaches him, for another +1 TP.
 - **Vehicles:** a Panzer IV, StuG III, Panther and Tiger in place of the US tanks, a 251 halftrack, and German looks
   and guns for the rest.
 - **Air support:** Stukas, Me 262s and Ju 52s.

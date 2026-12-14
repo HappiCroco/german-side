@@ -442,6 +442,17 @@ engine.
     sound and message for nothing; now that roll sees no ribbon for a free man (its own
     checkRibCondition still does). Still open: a ribbon-85 commando's M3 is replaced by the group's gun.
 
+17. **More TP: Beute and Gefangene** (2026-12-13, owner: "units consume way too much"; script_spoils.lua,
+    tests/spoils). The game's Classic TP (+1 a wave, HQ idlers, HQ halftrack, sit rep, left-edge refund) was
+    tuned for the US side. Owner picked two of five ideas (the others: Funker supply chance per wave, fair
+    squad refunds at the left edge, Hauptmann+ free sit rep):
+    - Beute: a dead American drops a crate of captured US supplies 10% of the time (a loot crate,
+      `loot_Beute`, the game's K-ration picture, 60 s); picking it up gives +1 TP (giveTp).
+    - Gefangene: an American who broke (routing, or still keeping to cover after it, momentum < 0) gives
+      himself up when one of your men (above 10 health) gets within 50 px: "Hände hoch!", +1 TP, he leaves
+      the field like the game's left-edge tacDraw (no body, no kill, no Beute).
+    Numbers in G.SPOILS. In-game test pending: how often a rout is catchable at our men's speed.
+
 ## Later
 - US-style enemy waves and support (the "brains" where the feel needs them).
 - Blitz Challenge in the middle of the map: happiTweaks/DESIGN.md. Then Round 2.

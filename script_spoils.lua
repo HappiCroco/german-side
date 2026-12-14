@@ -1,0 +1,138 @@
+-- =========================================================
+-- germanSide: Beute and Gefangene, more TP for the German side (owner, 2026-12-13:
+-- "units consume way too much")
+-- The game's Classic TP (+1 a wave, men idling in the HQ, the HQ halftrack, the sit rep,
+-- a refund for a man walked off the left edge) was tuned for the US side. Two ways to
+-- earn more, both for doing the dangerous things this side is about:
+-- 1. Beute: a dead American may drop a crate of captured US supplies (SPOILS.beuteChance
+--    %), a loot crate like the game's (player.lootables "loot_Beute", the game's K-ration
+--    picture, 60 s on the ground). A man who picks it up (walk over it, or select him and
+--    click it, as any loot) gets +1 TP, through the game's giveTp.
+-- 2. Gefangene: an American who broke (script_morale.lua: routing, or still shaken and
+--    keeping to cover after it) gives himself up when one of your men reaches him
+--    (SPOILS.captureRange px): "Hände hoch!", he leaves the field (the way the game takes a
+--    man off at the left edge) and you get +1 TP.
+-- Not in trench mode, which has its own rules.
+-- =========================================================
+germanSide = germanSide or {}
+local G = germanSide
+
+G.SPOILS = { beuteChance = 10, beuteTp = 1, beuteLife = 60, captureRange = 50, captureTp = 1 }
+G.BEUTE = "Beute"
+
+local function on()
+    return G.active and G.active() and type(player) == "table" and player.mnb2SubGame ~= 8
+end
+
+local function ours(d)
+    return type(d) == "table" and d.faction == "allied" and d.playerControlled == 1
+end
+
+local function tp(n)
+    if type(giveTp) == "function" then giveTp(n) elseif type(player.tp) == "number" then player.tp = player.tp + n end
+end
+
+local function sound(name)
+    local s = rawget(_G, name)
+    if s and s.clone then s:clone():play() end
+end
+
+-- ---------------------------------------------------------------- 1. Beute
+-- the crate's picture and its hover line, made when first needed (the game loads its
+-- pictures in love.load, after this file)
+local function ready()
+    if rawget(_G, "loot_" .. G.BEUTE) == nil then
+        local ration = rawget(_G, "loot_ration")
+        if not ration then return false end
+        _G["loot_" .. G.BEUTE] = ration
+    end
+    if rawget(_G, "lootText_" .. G.BEUTE) == nil then
+        _G["lootText_" .. G.BEUTE] = "Beute: captured American supplies, +" .. G.SPOILS.beuteTp .. " TP"
+    end
+    return true
+end
+
+function G.dropBeute(dude)
+    if type(player.lootables) ~= "table" or not ready() then return nil end
+    local crate = {
+        name = "loot_" .. G.BEUTE,
+        x = dude.x + (randNbr(100) - 50), y = dude.y + (randNbr(100) - 50),
+        flagged = 1, faction = "allied", argument = "", size = 10,
+        life = G.SPOILS.beuteLife, rotation = math.rad(randNbr(360)),
+    }
+    player.lootables[#player.lootables + 1] = crate
+    if type(screenSanity) == "function" then screenSanity(crate) end
+    return crate
+end
+
+local vanillaApplyLoot = applyLoot
+function applyLoot(dude, loot, ...)
+    if loot == G.BEUTE then
+        tp(G.SPOILS.beuteTp)
+        if floatyText then floatyText(dude, "+" .. G.SPOILS.beuteTp .. " TP") end
+        sound("buffSoundTPCashed")
+        return
+    end
+    return vanillaApplyLoot(dude, loot, ...)
+end
+
+local vanillaDeath = death
+function death(dude, ...)
+    local alive = type(dude) == "table" and dude.dead == 0
+    local results = { vanillaDeath(dude, ...) }
+    if alive and on() and dude.dead == 1 and dude.faction == "axis" and not dude.gsCaptured
+        and type(dude.x) == "number" and randNbr(100) <= G.SPOILS.beuteChance then
+        G.dropBeute(dude)
+    end
+    return unpack(results)
+end
+
+-- ---------------------------------------------------------------- 2. Gefangene
+-- broken: routing (gsRout), or after it still keeping to cover (momentum below 0)
+function G.broken(d)
+    if d.gsRout then return true end
+    if d.gsBroken and (tonumber(d.momentum) or 0) < 0 then return true end
+    d.gsBroken = nil
+    return false
+end
+
+function G.capture(captor, american)
+    american.gsCaptured = true
+    american.gsRout, american.gsBroken = nil, nil
+    if floatyText then
+        floatyText(captor, "Hände hoch!")
+        floatyText(american, "+" .. G.SPOILS.captureTp .. " TP")
+    end
+    tp(G.SPOILS.captureTp)
+    sound("buffSoundTPCashed")
+    -- off the field, the way the game takes a man off at the left edge (tacDraw)
+    american.x, american.y = 10000, 10000
+    american.targetx, american.targety = 10000, 10000
+    american.dead, american.health = 1, 0
+end
+
+function G.checkCaptures()
+    if not on() or type(player.deployedTroops) ~= "table" then return end
+    local troops = player.deployedTroops
+    for _, a in ipairs(troops) do
+        if a.faction == "axis" and a.dead == 0 and (tonumber(a.health) or 0) > 0 and not a.gsCaptured then
+            if a.gsRout then a.gsBroken = true end
+            if G.broken(a) then
+                for _, d in ipairs(troops) do
+                    if ours(d) and d.dead == 0 and (tonumber(d.health) or 0) > 10
+                        and distanceCheck2(d, a) < G.SPOILS.captureRange then
+                        G.capture(d, a)
+                        break
+                    end
+                end
+            end
+        end
+    end
+end
+
+local vanillaUpdate = love.update
+function love.update(dt, ...)
+    local results = { vanillaUpdate(dt, ...) }
+    G.checkCaptures()
+    return unpack(results)
+end
