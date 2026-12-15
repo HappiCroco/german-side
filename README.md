@@ -36,7 +36,7 @@ career (stats and ribbons), so switching never touches your American one. On the
 - **Air support:** Stukas, Me 262s and Ju 52s.
 - **Guns:** your men carry German guns and the gun menu sells them.
 - **Ribbons:** the Classic ribbons become German decorations, with their own pictures, and the German side has
-  two of its own for raising an officer all the way to Generalfeldmarschall.
+  two of its own for your officers. How to earn them is yours to find out.
 - **The attackers** are Americans, with six specialist uniforms, US guns, vehicles and planes. They react to what
   they see: a big crowd of your men in the open brings bigger waves, artillery, vehicles and red-beret commandos who
   never break (cam nets hide your men). Their elite never break either: Rangers, and the rare 29th or Big Red One
