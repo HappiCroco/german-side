@@ -1,0 +1,53 @@
+-- =========================================================
+-- germanSide: the German side in co-op (the mnb_coop mod; owner, 2026-12-14: "real support")
+-- The co-op's host runs the battle; teammates watch a mirror of the host's `player` and draw
+-- it with the game's own draw code. So every look of this mod (uniforms, the US kits,
+-- vehicles, planes, the reinforcement bar) shows on a teammate's window by itself: the
+-- mirror carries player.gsSide. Their own game update doesn't run while they watch (the
+-- co-op's update returns first), so this mod's gameplay (the numbers, the crowd, captures,
+-- routs, charges, ribbons earned) stays on the host, where the battle is.
+-- What the co-op is told, through its extension table (mnbCoopExtensions, which the co-op
+-- reads when it needs it, so the load order doesn't matter):
+--   hudLabels: the reinforcement bar's buttons. The group and Back buttons only open and
+--     close pages on the clicking player's own window (the open page is the menu number,
+--     script_reinforcements.lua G.GS_MENU); a job button buys on the host, with that
+--     player's TP, and the squad is theirs (the co-op's own rules for the game's buttons).
+--   watchFrame: the looks-only work this mod otherwise does in its update, on a teammate's
+--     window: the rank pictures, the ribbon names and pictures (a ribbon announced in the
+--     battle shows its picture), and the sounds this mod makes itself.
+--   sourceNames: those sounds (the owner's recorded line, the silent one) under names of
+--     their own, so a teammate's window plays the same (script_voices.lua coopName).
+-- Also: co-op Classic allows the team a crowd twice the game's (its size rule starts at
+-- coopSizeLimit() 12 for the game's 6), and the crowd here scales the same way
+-- (script_crowd.lua G.crowdScale); the defense's Americans on the west side rout west
+-- (script_morale.lua). mod.json says "coop": "both": a teammate needs this mod, same version.
+-- =========================================================
+germanSide = germanSide or {}
+local G = germanSide
+
+mnbCoopExtensions = mnbCoopExtensions or {}
+local ext = mnbCoopExtensions
+ext.hudLabels = ext.hudLabels or {}
+ext.watchFrame = ext.watchFrame or {}
+ext.sourceNames = ext.sourceNames or setmetatable({}, { __mode = "k" })
+
+local labels = ext.hudLabels
+labels[#labels + 1] = { pattern = "^gsReinfGroup_[%w_]+$", isLocal = true }
+labels[#labels + 1] = { pattern = "^gsReinfBack$", isLocal = true }
+labels[#labels + 1] = { pattern = "^gsReinfJob_[%w_]+$", isLocal = false }
+
+-- a sound this mod made, by the global name it is also kept under on every machine
+function G.nameSourceForCoop(src, name)
+    if src ~= nil then ext.sourceNames[src] = name end
+end
+
+-- a teammate's window, every frame while they watch a co-op battle
+function G.coopWatchFrame()
+    if not (G.active and G.active()) then return end
+    if G.rankPictures and love.graphics and love.graphics.newCanvas then G.rankPictures() end
+    if G.applyRibbons and G.ribbonsGerman then G.applyRibbons(G.ribbonsGerman()) end
+    if G.coopVoiceGlobals then G.coopVoiceGlobals() end
+end
+ext.watchFrame[#ext.watchFrame + 1] = G.coopWatchFrame
+
+return G

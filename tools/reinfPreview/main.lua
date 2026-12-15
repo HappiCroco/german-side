@@ -47,7 +47,7 @@ function love.load(args)
     lg.setCanvas(canvas)
     lg.clear(0.34, 0.4, 0.26, 1)
     for i, group in ipairs(rows) do
-        G.openGroup = group or nil
+        mnb2MenuDisplay = G.GS_MENU + (i - 1) -- (row 1 the groups, then each group's jobs)
         lg.push()
         lg.translate(-560, (i - 1) * ROW - 660) -- the bar sits at x 560-1160, y 690
         G.drawBar()

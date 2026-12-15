@@ -219,28 +219,28 @@ function love.load()
     check(#gameChecked == before + 2 and gameChecked[#gameChecked - 1] == 83 and gameChecked[#gameChecked] == 107,
         "the U.S. Army side keeps the game's 83 and VC rules")
 
-    -- the officers' ribbons: 201 any officer at Generalfeldmarschall, 202 a Volkssturm one
-    check(G.RIBBONS[201].name == "Marschallstab" and G.RIBBONS[202].name:find("Volkssturm"), "the officers' ribbons' names")
+    -- the officers' ribbons: 301 any officer at Generalfeldmarschall, 302 a Volkssturm one
+    check(G.RIBBONS[301].name == "Marschallstab" and G.RIBBONS[302].name:find("Volkssturm"), "the officers' ribbons' names")
     player = { gameType = 1, gsSide = "german", ribs = { 63 }, mnb2vcDeploy = 0, ui_gameStarted = 1, currentWave = 5 }
     local heard = #announced
     G.officerMaxed({ gsGroup = "wehr" })
-    check(G.hasOfficerRib(201) and not G.hasOfficerRib(202) and announced[#announced] == 201,
+    check(G.hasOfficerRib(301) and not G.hasOfficerRib(302) and announced[#announced] == 301,
         "a Wehrmacht officer at the top: the Marschallstab, announced")
     check(#player.ribs == 1 and player.ribs[1] == 63, "never in the game's own ribbon list")
     G.officerMaxed({ gsGroup = "wehr" })
     check(#announced == heard + 1, "earned once")
     G.officerMaxed({ gsGroup = "volks" })
-    check(G.hasOfficerRib(202) and #announced == heard + 2 and announced[#announced] == 202,
+    check(G.hasOfficerRib(302) and #announced == heard + 2 and announced[#announced] == 302,
         "a Volkssturm officer at the top: the Volkssturm one (the Marschallstab not again)")
     player = { gameType = 1, gsSide = "us", ribs = {} }
     G.officerMaxed({ gsGroup = "volks" })
-    check(not G.hasOfficerRib(201), "not on the U.S. Army side")
+    check(not G.hasOfficerRib(301), "not on the U.S. Army side")
 
     -- the Career page shows them, only while it is drawn
-    player = { gameType = 0, gsWantSide = "german", ribs = { 63 }, gsOfficerRibs = { 201, 202 } }
+    player = { gameType = 0, gsWantSide = "german", ribs = { 63 }, gsOfficerRibs = { 301, 302 } }
     menuPage = 2
     drawState1()
-    check(#seenRibs == 3 and seenRibs[2] == 201 and seenRibs[3] == 202, "the Career page draws them with the others")
+    check(#seenRibs == 3 and seenRibs[2] == 301 and seenRibs[3] == 302, "the Career page draws them with the others")
     check(#player.ribs == 1, "and they are out again after the draw")
     buttonUpdateMenu()
     check(#seenRibs == 3 and #player.ribs == 1, "their tooltips too")
@@ -252,22 +252,27 @@ function love.load()
     check(#seenRibs == 1, "not on the U.S. Army career")
 
     -- leaving Classic, they go to the menu profile
-    player = { gameType = 1, gsSide = "german", ribs = {}, gsOfficerRibs = { 201 } }
+    player = { gameType = 1, gsSide = "german", ribs = {}, gsOfficerRibs = { 301 } }
     storeRibs()
-    player = { gameType = 0, gsWantSide = "german", ribs = {}, gsOfficerRibs = { 202 } }
+    player = { gameType = 0, gsWantSide = "german", ribs = {}, gsOfficerRibs = { 302 } }
     saveRibs()
-    check(#player.gsOfficerRibs == 2 and G.hasOfficerRib(201) and G.hasOfficerRib(202), "carried to the menu profile, no doubles")
+    check(#player.gsOfficerRibs == 2 and G.hasOfficerRib(301) and G.hasOfficerRib(302), "carried to the menu profile, no doubles")
+
+    -- 0.13.0 numbered them 201 and 202 (the co-op mod's own numbers): renumbered when read
+    player = { gameType = 1, gsSide = "german", ribs = {}, gsOfficerRibs = { 201, 202 } }
+    check(G.hasOfficerRib(301) and G.hasOfficerRib(302) and player.gsOfficerRibs[1] == 301
+        and player.gsOfficerRibs[2] == 302, "a 0.13.0 save's 201 and 202 become 301 and 302")
 
     -- the Volkssturm marshal's free start: an officer and two men, once, at a fresh game
     local enlisted = {}
     G.enlistFree = function(group, job) enlisted[#enlisted + 1] = group .. " " .. job; return {} end
-    player = { gameType = 1, gsSide = "german", ui_gameStarted = 0, mnb2vcDeploy = 0, ribs = {}, gsOfficerRibs = { 202 } }
+    player = { gameType = 1, gsSide = "german", ui_gameStarted = 0, mnb2vcDeploy = 0, ribs = {}, gsOfficerRibs = { 302 } }
     preMNB2Admin()
     love.update(0.1)
     check(#enlisted == 3 and enlisted[1] == "volks officer" and enlisted[3] == "volks rifle", "a Volkssturm officer and 2 men")
     love.update(0.1)
     check(#enlisted == 3, "once a game")
-    player = { gameType = 1, gsSide = "german", ui_gameStarted = 0, mnb2vcDeploy = 0, ribs = {}, gsOfficerRibs = { 201 } }
+    player = { gameType = 1, gsSide = "german", ui_gameStarted = 0, mnb2vcDeploy = 0, ribs = {}, gsOfficerRibs = { 301 } }
     preMNB2Admin()
     love.update(0.1)
     check(#enlisted == 3, "not without the Volkssturm ribbon")

@@ -63,6 +63,23 @@ function G.seenMen()
     return n
 end
 
+-- Co-op Classic (the mnb_coop mod) allows the whole team a bigger crowd: its size rule starts
+-- at coopSizeLimit() (12) instead of the game's 6. The crowd here scales the same way: the men
+-- seen count as one player's share, seen / (limit / 6). 1 outside co-op.
+function G.crowdScale()
+    local coop = rawget(_G, "mnbCoop")
+    if type(coop) ~= "table" or type(coop.coopClassicRules) ~= "function" then return 1 end
+    local ok, rules = pcall(coop.coopClassicRules)
+    if not (ok and rules) then return 1 end
+    local okL, limit = pcall(function() return type(coopSizeLimit) == "function" and tonumber(coopSizeLimit()) end)
+    return math.max(1, (okL and limit or 12) / 6)
+end
+
+-- the crowd the rules below see: your men in the open, as one player's share in co-op
+function G.crowd()
+    return math.floor(G.seenMen() / G.crowdScale() + 0.5)
+end
+
 -- ---------------------------------------------------------------- 1. bigger waves
 function G.extraForCrowd(seen)
     local C = G.CROWD
@@ -71,7 +88,7 @@ function G.extraForCrowd(seen)
 end
 
 function G.reinforceWave()
-    local extra = G.extraForCrowd(G.seenMen())
+    local extra = G.extraForCrowd(G.crowd())
     if extra <= 0 or type(spawnAxisTroops) ~= "function" then return 0 end
     local wave = tonumber(player.currentWave) or 99
     local x = math.min(14000, frontLine() + (wave <= 10 and 750 or 1500))
@@ -169,7 +186,7 @@ function G.watchCrowd(dt)
     checkTimer = checkTimer - (dt or 0)
     if checkTimer > 0 or missionWait > 0 then return end
     checkTimer = 1
-    local seen = G.seenMen()
+    local seen = G.crowd()
     if seen <= G.CROWD.from then return end
     local odds = seen - 6
     if seen > G.CROWD.burstFrom then odds = odds * 10 end

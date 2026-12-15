@@ -69,7 +69,8 @@ function love.load()
 
     press("gsReinfGroup_ss")
     labels = bar()
-    check(G.openGroup == "ss" and #labels == #G.JOBS + 2, "SS opens the job bar")
+    check(G.openGroupId() == "ss" and mnb2MenuDisplay == G.GS_MENU + 7 and #labels == #G.JOBS + 2,
+        "SS opens the job bar (menu 44 + its place, 7)")
     check(buttons[3].tip:find("SS Pionier") and buttons[3].tip:find("2 more") and buttons[3].tip:find("3 TP"),
         "the job's tooltip names the squad and the price: " .. buttons[3].tip)
     press("gsReinfJob_engy")
@@ -77,7 +78,7 @@ function love.load()
     check(#player.deployedTroops == 3 and d.spec == "engy" and d.gsGroup == "ss" and player.tp == 17, "an SS pioneer and two more SS for 3 TP")
     check(d.pinResist == 25, "SS are harder to pin (25)")
     check(d.maxHealth == 95 and d.skill == 25 and d.morale == 95, "SS numbers on the German ones: 95 health, skill 25, morale 95")
-    check(d.gsReversed and G.openGroup == nil and mnb2MenuDisplay == 0, "turned once, bar closed")
+    check(d.gsReversed and G.openGroupId() == nil and mnb2MenuDisplay == 0, "turned once, bar closed")
     local extra = player.deployedTroops[2]
     check(extra.gsGroup == "ss" and extra.gsReversed and extra.maxHealth == 95 and extra.y ~= d.y, "the other man: SS too, beside him")
     check(extra.spec ~= "officer" and extra.spec ~= "sniper" and extra.spec ~= "mortarMan", "the other man is never an officer, sniper or mortar")
@@ -138,7 +139,7 @@ function love.load()
     G.applyGroup(medic, G.GROUP.brand, "medic")
     check(medic.skill == 14, "a Brandenburger medic: twice the plain medic's 7, still below his riflemen")
 
-    -- the Marschallstab des Volkssturms (ribbon 202): morale no longer halved, 70% for a better gun
+    -- the Marschallstab des Volkssturms (ribbon 302): morale no longer halved, 70% for a better gun
     local function volksGuns()
         local better, morale = 0, nil
         for _ = 1, 2000 do
@@ -151,8 +152,8 @@ function love.load()
     end
     local share, morale = volksGuns()
     check(share > 0.35 and share < 0.45 and morale == 25, "Volkssturm: 40% better guns, morale halved: " .. share)
-    G.OFFICER_RIBS = { volks = 202 }
-    G.hasOfficerRib = function(n) return n == 202 end
+    G.OFFICER_RIBS = { volks = 302 }
+    G.hasOfficerRib = function(n) return n == 302 end
     share, morale = volksGuns()
     check(share > 0.65 and share < 0.75 and morale == 50, "with the Volkssturm marshal's ribbon: 70%, morale whole: " .. share)
     G.OFFICER_RIBS, G.hasOfficerRib = nil, nil
@@ -185,7 +186,7 @@ function love.load()
 
     -- back steps out a level at a time
     mnb2ReinfButton(); press("gsReinfGroup_jager"); press("gsReinfBack")
-    check(G.openGroup == nil and mnb2MenuDisplay == G.GS_MENU, "back from the jobs to the groups")
+    check(G.openGroupId() == nil and mnb2MenuDisplay == G.GS_MENU, "back from the jobs to the groups")
     press("gsReinfBack")
     check(mnb2MenuDisplay == 0, "back from the groups closes the bar")
 

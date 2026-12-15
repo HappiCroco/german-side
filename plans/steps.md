@@ -502,6 +502,23 @@ engine.
       the menu profile with storeRibs / saveRibs, and added to player.ribs only while the Career page
       (menuPage 2: drawState1, buttonUpdateMenu) is drawn.
 
+19. **Co-op** (2026-12-14, owner: "Real support, now"; script_coop.lua, tests/coop; co-op side: mnb-coop 1.3.0's
+    extension table, its DESIGN.md "Other mods"). Found: the co-op mirrors the host's whole `player` to teammates,
+    so player.gsSide reaches them and every look of ours draws there by itself; its update returns before ours on
+    a teammate's window (it loads later), so our gameplay stays on the host by itself. What needed work:
+    - The bar: the open group was our own variable (G.openGroup), which the host can't know per teammate; now it
+      is the menu number (44 groups, 45-52 a group's jobs; the co-op sends a teammate's menu number with each
+      click). The co-op learned other mods' HUD labels (mnbCoopExtensions.hudLabels): group / Back local, job
+      buttons run on the host with that teammate's wallet, the squad theirs.
+    - Looks built in our update (rank and ribbon pictures) run on teammates through mnbCoopExtensions.watchFrame.
+    - Sounds: the co-op names a sound by the global it was loaded into, so teammates must not swap voices (they'd
+      play a swapped line under the host's name); our own sounds (recorded line, silence) get names of their own
+      (gsVoice_<bank>_<i>, gsSilence: mnbCoopExtensions.sourceNames), made on teammates too.
+    - Crowd: co-op Classic allows the team twice the game's 6 (coopSizeLimit 12), so G.crowd() = seen /
+      (limit / 6). Defense: west-side Americans (coopSide "L") rout west, never past the defense's west edge.
+    - Officer ribbons moved to 301/302: the co-op's own ribbons are 201-203 (0.13.0 saves renumbered when read).
+    - mod.json "coop": "both". Not tried in game (two copies: mnb-coop's "Launch Two Games.bat").
+
 ## Later
 - US-style enemy waves and support (the "brains" where the feel needs them).
 - Blitz Challenge in the middle of the map: happiTweaks/DESIGN.md. Then Round 2.

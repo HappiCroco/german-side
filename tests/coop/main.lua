@@ -1,0 +1,56 @@
+-- germanSide in co-op (the mnb_coop mod): what it tells the co-op.   lovec tests/coop
+local BASE = (love.filesystem.getSource():gsub("[/\\]+$", "")) .. "/../../"
+
+function love.load()
+    local ok = true
+    local function check(c, m) if not c then ok = false; print("FAIL " .. m) end end
+
+    -- another mod's entry already there: ours is added, not put in its place
+    mnbCoopExtensions = { hudLabels = { { pattern = "^otherMod_%w+$", isLocal = false } } }
+    local calls = {}
+    germanSide = {
+        active = function() return player.gameType == 1 and player.gsSide == "german" end,
+        rankPictures = function() calls[#calls + 1] = "ranks" end,
+        applyRibbons = function(german) calls[#calls + 1] = "ribbons " .. tostring(german) end,
+        ribbonsGerman = function() return true end,
+        coopVoiceGlobals = function() calls[#calls + 1] = "voices" end,
+    }
+    assert(loadfile(BASE .. "script_coop.lua"))()
+    local G = germanSide
+    local ext = mnbCoopExtensions
+
+    -- the reinforcement bar's buttons
+    local function kind(label)
+        for _, e in ipairs(ext.hudLabels) do if label:match(e.pattern) then return e.isLocal and "local" or "host" end end
+        return nil
+    end
+    check(kind("otherMod_x") == "host" and #ext.hudLabels == 4, "another mod's labels kept, ours added")
+    check(kind("gsReinfGroup_ss") == "local" and kind("gsReinfBack") == "local", "group and Back pages: the clicking player's own window")
+    check(kind("gsReinfJob_rifle") == "host" and kind("gsReinfJob_officer") == "host", "job buttons: bought on the host")
+    check(kind("gsReinfJobs") == nil and kind("mnb2Reinf") == nil, "nothing else of ours or the game's")
+
+    -- a teammate's frame: the looks only, and only on the German side
+    check(#ext.watchFrame == 1, "one teammate-frame function")
+    player = { gameType = 1, gsSide = "us" }
+    ext.watchFrame[1](0.1)
+    check(#calls == 0, "US side: nothing to do")
+    player.gsSide = "german"
+    love.graphics = love.graphics or { newCanvas = function() end } -- (no graphics in this test)
+    ext.watchFrame[1](0.1)
+    check(calls[1] == "ranks" and calls[2] == "ribbons true" and calls[3] == "voices", "German side: rank and ribbon pictures, sound names")
+
+    -- this mod's own sounds, by their own names
+    local src = {}
+    G.nameSourceForCoop(src, "gsVoice_rally_1")
+    check(ext.sourceNames[src] == "gsVoice_rally_1", "a sound of ours under its own name")
+
+    -- the voices file names its silent line for co-op (and keeps it as a global on every machine)
+    germanSide.nameSourceForCoop = G.nameSourceForCoop
+    assert(loadfile(BASE .. "script_voices.lua"))()
+    germanSide.coopVoiceGlobals()
+    local silent = rawget(_G, "gsSilence")
+    check(silent ~= nil and ext.sourceNames[silent] == "gsSilence", "the silent line: global gsSilence, named for co-op")
+
+    print(ok and "coop: all checks pass" or "coop: FAILED")
+    love.event.quit(ok and 0 or 1)
+end

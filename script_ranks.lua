@@ -11,8 +11,8 @@
 -- 2. Your officer climbs the German officer's ladder: his rank (germRank, the field the
 --    game already reads: his Tactical order reaches 200 + 50 x rank, massTactical)
 --    is 1 + XP/25, Leutnant up to Generalfeldmarschall (11); a promotion is announced.
---    Reaching Generalfeldmarschall earns the officers' ribbons (script_ribbons.lua 201, 202);
---    with the 201 your officers start as Oberleutnant.
+--    Reaching Generalfeldmarschall earns the officers' ribbons (script_ribbons.lua 301, 302);
+--    with the 301 your officers start as Oberleutnant.
 --    Higher rank, shorter waits for his Rally and Tactical (cooldown x OFFICER.cooldown).
 -- 3. He gives orders like the game's German officers do (urb_engine ~42395): when one of
 --    your men dies within 335 + 50 x rank of him, in his sight, he may (d10 < rank + 5,
@@ -138,7 +138,7 @@ end
 
 -- ---------------------------------------------------------------- 2. officer ranks
 -- the rank an officer starts at: Leutnant, or Oberleutnant with the Marschallstab
--- (script_ribbons.lua, ribbon 201), and one rank up per OFFICER.xpPerRank XP from there
+-- (script_ribbons.lua, ribbon 301), and one rank up per OFFICER.xpPerRank XP from there
 function G.officerStartRank()
     local R = G.OFFICER_RIBS
     return (R and G.hasOfficerRib and G.hasOfficerRib(R.marschall)) and 2 or 1

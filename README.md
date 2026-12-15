@@ -43,6 +43,12 @@ career (stats and ribbons), so switching never touches your American one. On the
   assault man with his division's patch, and an American officer who sees his men running
   rallies them back into the line. Your elite troops' fire scares them more than the Volkssturm's.
 
+## Co-op
+
+With [Mud and Blood Co-op](https://github.com/HappiCroco/mnb-coop) 1.3.0 or newer, a host on the Wehrmacht side
+plays the German side with teammates: everyone sees the Germans and the Americans, and each player buys squads from
+the German bar with their own TP. Every player needs this mod, in the same version.
+
 ## Install
 
 In the QuarterMaster launcher: Mods > Browse, find German Side, install it and tick it in your profile.

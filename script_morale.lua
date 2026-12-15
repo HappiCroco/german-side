@@ -66,11 +66,24 @@ end
 
 -- An attacker who just panicked (patched in right after the game's panic block): the
 -- game only sends allied soldiers back, so he routs here.
+-- which way is "back" for him: east, the attackers' side; west for the Americans the co-op
+-- mod's defense sends round to the west of your line (coopSide "L", mnb_coop coop_defense.lua)
+local function routsWest(soldier)
+    return soldier.coopSide == "L"
+end
+
 function G.enemyBreaks(soldier)
     if not (on() and soldier.faction == "axis" and (soldier.retreating or 0) > 0) or soldier.gsRout then return end
     local M = G.MORALE
     soldier.gsRout = M.routTime
-    soldier.gsRoutX = math.min(M.mapEnd, soldier.x + M.routMin + randNbr(M.routMax - M.routMin))
+    local run = M.routMin + randNbr(M.routMax - M.routMin)
+    if routsWest(soldier) then
+        local coop = rawget(_G, "mnbCoop")
+        local edge = type(coop) == "table" and type(coop.defense) == "table" and tonumber(coop.defense.LEFT_EDGE) or 0
+        soldier.gsRoutX = math.max(edge, soldier.x - run)
+    else
+        soldier.gsRoutX = math.min(M.mapEnd, soldier.x + run)
+    end
     soldier.gsRoutY = soldier.y
     if type(soldier.speed) == "number" then
         soldier.gsRoutSpeed = soldier.speed
@@ -111,7 +124,8 @@ function G.updateRouts(dt)
                 d.gsRout = d.gsRout - (dt or 0)
                 d.targetx, d.targety = d.gsRoutX, d.gsRoutY
                 d.pinned, d.temporaryStop, d.momentum = 0, 0, -100
-                if d.gsRout <= 0 or d.x >= d.gsRoutX - 30 then endRout(d) end
+                local there = routsWest(d) and d.x <= d.gsRoutX + 30 or (not routsWest(d) and d.x >= d.gsRoutX - 30)
+                if d.gsRout <= 0 or there then endRout(d) end
             end
         end
     end

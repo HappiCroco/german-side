@@ -88,6 +88,25 @@ function love.load()
     G.enemyBreaks(yours)
     check(yours.targetx == tx and not yours.gsRout, "never sends your men back")
 
+    -- co-op defense (mnb_coop): an American on the west side (coopSide "L") routs west
+    mnbCoop = { defense = { LEFT_EDGE = 200 } }
+    local west = man(20, "axis", 3000)
+    west.coopSide, west.speed, west.retreating = "L", 50, 10
+    player.deployedTroops = { west }
+    G.enemyBreaks(west)
+    check(west.gsRoutX == 3000 - 2500 and west.gsRout == 15, "a west-side American routs west, 1500-2500 px")
+    love.update(1)
+    check(west.targetx == 500, "and is sent west every frame")
+    west.x = 520
+    love.update(1)
+    check(west.gsRout == nil, "his rout ends when he gets there")
+    local edge = man(21, "axis", 900)
+    edge.coopSide, edge.speed, edge.retreating = "L", 50, 10
+    G.enemyBreaks(edge)
+    check(edge.gsRoutX == 200, "never past the defense's west edge")
+    mnbCoop = nil
+    player.deployedTroops = { yours, mg, yank, buddy, far }
+
     -- fear by who is shooting: Volkssturm half, SS 1.5x (rounded, at least 1)
     local target = man(7, "axis", 2000)
     local volks, ss = man(8, "allied", 1000), man(9, "allied", 1000)

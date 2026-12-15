@@ -40,10 +40,12 @@
 # American your man reaches gives himself up for +1 TP (script_spoils.lua).
 # What the Americans see: a crowd of yours brings bigger waves, fire missions, vehicles and
 # commandos; Rangers never break (script_crowd.lua; the morale side in script_morale.lua).
+# Co-op (the mnb_coop mod): teammates see the German side and buy squads from the German bar
+# (script_coop.lua).
 # Needs no other mod. The mod.json id is german-side (the registry wants lowercase ids);
 # the Lua global and the module names stay germanSide.
 [manifest]
-version = "0.13.0"
+version = "0.14.0"
 priority = 25
 
 [publish]
@@ -171,6 +173,12 @@ name = "includes/mods/germanSide/spoils"
 source = "script_crowd.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/crowd"
+
+[[patches]]
+[patches.module]
+source = "script_coop.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/coop"
 
 # ranks: the hover card shows your officer's own German board (germRank1-11), not the
 # game's officer picture for his level (rank + 4).
@@ -332,4 +340,5 @@ require("includes/mods/germanSide/ranks")
 require("includes/mods/germanSide/ribbons")
 require("includes/mods/germanSide/spoils")
 require("includes/mods/germanSide/crowd")
+require("includes/mods/germanSide/coop")
 '''

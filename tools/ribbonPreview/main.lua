@@ -60,7 +60,7 @@ function love.load(args)
     for i, id in ipairs(ids) do
         local x = 10 + ((i - 1) % COLS) * CELL_W
         local y = 34 + math.floor((i - 1) / COLS) * CELL_H
-        -- (the officers' ribbons, 201 and up, are ours alone: the game has none to show)
+        -- (the officers' ribbons, 301 and up, are ours alone: the game has none to show)
         local gamePath = src .. "/sprites/rib" .. id .. ".png"
         local game = id < 200 and image(gamePath) or nil
         local mine = ours[id] or game

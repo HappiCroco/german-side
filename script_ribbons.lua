@@ -480,14 +480,15 @@ end
 
 G.RIBBONS = {
     -- The officers' two ribbons (owner, 2026-12-14): not the game's, kept out of player.ribs
-    -- (see "the officers' ribbons" below), numbered past the game's own.
-    [201] = { name = "Marschallstab", madeUp = true,
+    -- (see "the officers' ribbons" below), numbered past the game's own and the co-op mod's
+    -- (mnb_coop's are 201-203).
+    [301] = { name = "Marschallstab", madeUp = true,
         desc = "\n Raise an officer to Generalfeldmarschall\n in one game. Your officers start as Oberleutnant.",
         draw = function()
             cloth(GENERALS)
             marshalBaton(CX, CY, 46 * S, -0.32)
         end },
-    [202] = { name = "Marschallstab des Volkssturms", madeUp = true,
+    [302] = { name = "Marschallstab des Volkssturms", madeUp = true,
         desc = "\n Raise a Volkssturm officer to Generalfeldmarschall.\n Volkssturm morale no longer halved, 70% for a better\n gun, and every game starts with a Volkssturm\n officer and 2 men.",
         draw = function()
             cloth(DARK_FIELD)
@@ -854,9 +855,9 @@ end
 -- ---------------------------------------------------------------- the officers' ribbons
 -- (owner, 2026-12-14: "reaching rank 11 on an officer, especially a Volksturm, should be its
 -- own ribbon")
---   201 Marschallstab: one of your officers reaches Generalfeldmarschall (script_ranks.lua) in a
+--   301 Marschallstab: one of your officers reaches Generalfeldmarschall (script_ranks.lua) in a
 --       game. Reward: your officers start as Oberleutnant (script_ranks.lua officerRankFor).
---   202 Marschallstab des Volkssturms: a Volkssturm officer does. Rewards: Volkssturm morale no
+--   302 Marschallstab des Volkssturms: a Volkssturm officer does. Rewards: Volkssturm morale no
 --       longer halved and 70% for a better gun (script_reinforcements.lua), and every game starts
 --       with a free Volkssturm officer and two Volkssturm (OFFICER_RIBS.startMen; not deploys).
 -- They are not the game's ribbons, so they never go into player.ribs, where the game would draw
@@ -864,19 +865,25 @@ end
 -- They live in player.gsOfficerRibs (the career's own save, and the menu profile's copy, traded
 -- between the sides like the Classic numbers: script_side.lua G.MIRROR), and join player.ribs only
 -- while the main menu's Career page is drawn and its tooltips made.
-G.OFFICER_RIBS = { marschall = 201, volks = 202, startMen = 2 }
+-- (0.13.0 numbered them 201 and 202, which the co-op mod's own ribbons use: such a save's are
+-- renumbered when read, OLD_NUMBERS.)
+G.OFFICER_RIBS = { marschall = 301, volks = 302, startMen = 2 }
+local OLD_NUMBERS = { [201] = 301, [202] = 302 }
 
 local function officerRibs(p)
     p = p or player
     if type(p) ~= "table" then return nil end
     if type(p.gsOfficerRibs) ~= "table" then p.gsOfficerRibs = {} end
-    return p.gsOfficerRibs
+    local list = p.gsOfficerRibs
+    for i, r in ipairs(list) do
+        if OLD_NUMBERS[r] then list[i] = OLD_NUMBERS[r] end
+    end
+    return list
 end
 
 function G.hasOfficerRib(n)
-    local list = type(player) == "table" and player.gsOfficerRibs
-    if type(list) ~= "table" then return false end
-    for _, r in ipairs(list) do if r == n then return true end end
+    if type(player) ~= "table" or type(player.gsOfficerRibs) ~= "table" then return false end
+    for _, r in ipairs(officerRibs()) do if r == n then return true end end
     return false
 end
 
@@ -895,7 +902,7 @@ function G.officerMaxed(officer)
     if type(officer) == "table" and officer.gsGroup == "volks" then giveOfficerRib(G.OFFICER_RIBS.volks) end
 end
 
--- the 202's free start: a Volkssturm officer and his men, once the fresh game is under way
+-- the 302's free start: a Volkssturm officer and his men, once the fresh game is under way
 function G.volksStart()
     if not (germanClassic() and player.gsVolksStart and G.enlistFree) then return 0 end
     player.gsVolksStart = nil
@@ -910,7 +917,7 @@ end
 -- the Career page (main menu page 2): ours join the game's for the draw and the tooltips
 local function withOfficerRibs(fn, ...)
     local list = type(player) == "table" and menuPage == 2 and G.ribbonsGerman() and type(player.ribs) == "table"
-        and player.gsOfficerRibs
+        and type(player.gsOfficerRibs) == "table" and officerRibs()
     if type(list) ~= "table" or #list == 0 then return fn(...) end
     local before = #player.ribs
     for _, r in ipairs(list) do player.ribs[#player.ribs + 1] = r end
@@ -935,7 +942,7 @@ function storeRibs(...)
     if type(player) == "table" and player.gameType == 1 and player.gsSide == "german"
         and type(player.gsOfficerRibs) == "table" then
         carried = {}
-        for i, r in ipairs(player.gsOfficerRibs) do carried[i] = r end
+        for i, r in ipairs(officerRibs()) do carried[i] = r end
     end
     return vanillaStoreRibs(...)
 end

@@ -22,7 +22,23 @@
 germanSide = germanSide or {}
 local G = germanSide
 
-G.GS_MENU = 44 -- mnb2MenuDisplay value of our bar (classicSpecialists uses 41 and 42)
+-- mnb2MenuDisplay values of our bar (classicSpecialists uses 41 and 42): GS_MENU the groups,
+-- GS_MENU + i the jobs of group i (45-52). The open group lives in the menu number, not in
+-- a variable of ours, so co-op's host knows which page each teammate has open (it replays
+-- their click with their menu number: script_coop.lua).
+G.GS_MENU = 44
+
+-- the group whose jobs are open, or nil
+function G.openGroupId()
+    local i = (tonumber(mnb2MenuDisplay) or 0) - G.GS_MENU
+    local g = G.GROUPS and G.GROUPS[i]
+    return i >= 1 and g and g.id or nil
+end
+
+-- our bar is showing (the groups or a group's jobs)
+function G.inOurBar()
+    return mnb2MenuDisplay == G.GS_MENU or G.openGroupId() ~= nil
+end
 
 -- Groups, cheapest first. health/skill/morale: added (or "x" multiplied) to the German
 -- numbers; guns: what the group carries instead of the plain rifle (chance in %; one of
@@ -102,7 +118,7 @@ G.ownReinforcements = on
 
 -- ---------------------------------------------------------------- the soldier
 -- The group's changes on a soldier who already has German numbers.
--- the Marschallstab des Volkssturms' rewards (script_ribbons.lua, ribbon 202): their morale
+-- the Marschallstab des Volkssturms' rewards (script_ribbons.lua, ribbon 302): their morale
 -- no longer halved, and this chance (%) of a better gun
 G.VOLKS_MARSCHALL = { gunChance = 70 }
 
@@ -195,9 +211,9 @@ end
 function G.enlistFree(groupId, jobId)
     local g = GROUP[groupId]
     if not (g and JOB[jobId] and on()) then return nil end
-    local menu, open, vc = mnb2MenuDisplay, G.openGroup, player.mnb2vcDeploy
+    local menu, vc = mnb2MenuDisplay, player.mnb2vcDeploy
     local d = enlist(g, jobId, 0)
-    mnb2MenuDisplay, G.openGroup = menu, open
+    mnb2MenuDisplay = menu
     if type(vc) == "number" and type(player.mnb2vcDeploy) == "number" then player.mnb2vcDeploy = vc end
     return d
 end
@@ -223,7 +239,6 @@ function G.recruit(groupId, jobId)
             end
         end
     end
-    G.openGroup = nil
 end
 
 -- The Sarge, the one "super Jäger": the Jäger's changes and more, after his German numbers.
@@ -244,8 +259,9 @@ local function close() justClicked, buttoned = 1, 1 end
 -- what the bar shows: { label, tooltip, draw = function(x) } from the right
 function G.barItems()
     local items = {}
-    if G.openGroup then
-        local g = GROUP[G.openGroup]
+    local open = G.openGroupId()
+    if open then
+        local g = GROUP[open]
         local others = (g.men or 1) - 1
         local plus = others > 0 and (" + " .. others .. " more") or ""
         for _, j in ipairs(G.JOBS) do
@@ -266,24 +282,25 @@ function G.barItems()
     return items
 end
 
-for _, g in ipairs(G.GROUPS) do
-    _G["gsReinfGroup_" .. g.id .. "Button"] = function() G.openGroup = g.id; close() end
+for i, g in ipairs(G.GROUPS) do
+    _G["gsReinfGroup_" .. g.id .. "Button"] = function() mnb2MenuDisplay = G.GS_MENU + i; close() end
 end
 for _, j in ipairs(G.JOBS) do
     _G["gsReinfJob_" .. j.id .. "Button"] = function()
-        if G.openGroup then G.recruit(G.openGroup, j.id) end
+        local open = G.openGroupId()
+        if open then G.recruit(open, j.id) end
         close()
     end
 end
 function gsReinfBackButton()
-    if G.openGroup then G.openGroup = nil else mnb2MenuDisplay = 0 end
+    if G.openGroupId() then mnb2MenuDisplay = G.GS_MENU else mnb2MenuDisplay = 0 end
     close()
 end
 
 -- added to the battle buttons right before the game's mouse-over pass (qm.toml), so
 -- the game shows their tooltips
 function G.reinfButtons()
-    if mnb2MenuDisplay ~= G.GS_MENU then G.openGroup = nil return end
+    if not G.inOurBar() then return end
     if not on() or type(buttons) ~= "table" then return end
     for i, item in ipairs(G.barItems()) do
         local x = FIRST_X - (i - 1) * STEP
@@ -353,7 +370,7 @@ local function picture(name, x, y)
 end
 
 function G.drawBar()
-    if mnb2MenuDisplay ~= G.GS_MENU or not on() then return end
+    if not G.inOurBar() or not on() then return end
     local lg = love.graphics
     local font = lg.getFont()
     lg.setFont(nonoFont or font)

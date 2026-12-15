@@ -54,9 +54,9 @@ function love.load()
     love.update(0.1)
     love.update(0.1)
     check(marshal.germRank == 11 and #maxed == 1 and maxed[1] == marshal, "Generalfeldmarschall at 250 XP: the ribbons, once")
-    -- with the Marschallstab (201) officers start one rank up
-    G.OFFICER_RIBS = { marschall = 201 }
-    G.hasOfficerRib = function(n) return n == 201 end
+    -- with the Marschallstab (301) officers start one rank up
+    G.OFFICER_RIBS = { marschall = 301 }
+    G.hasOfficerRib = function(n) return n == 301 end
     check(G.officerRankFor(0) == 2 and G.officerRankFor(25) == 3 and G.officerRankFor(225) == 11,
         "with the Marschallstab: Oberleutnant at 0 XP, the top at 225")
     local young = man("officer", 1000)

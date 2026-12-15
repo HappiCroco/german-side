@@ -128,6 +128,17 @@ function love.load()
     check(unlucky.gsEliteRolled and not unlucky.gsEliteKit, "anything but a 1: a plain rifleman")
     randNbr = realRoll
 
+    -- co-op Classic (mnb_coop): the team may field twice the crowd, so it counts as one share
+    seen = 30
+    check(G.crowdScale() == 1 and G.crowd() == 30, "no co-op: 30 seen count as 30")
+    mnbCoop = { coopClassicRules = function() return true end }
+    function coopSizeLimit() return 12 end
+    check(G.crowdScale() == 2 and G.crowd() == 15, "co-op Classic (size limit 12): 30 seen count as 15")
+    check(G.extraForCrowd(G.crowd()) == 1, "so the team's 30 men bring 1 more American a wave, not 6")
+    mnbCoop.coopClassicRules = function() return false end
+    check(G.crowdScale() == 1, "co-op mod on, but not a co-op Classic battle: no scaling")
+    mnbCoop, coopSizeLimit = nil, nil
+
     -- not on the US side, not in trench mode
     for _, case in ipairs({ { "us", 0 }, { "german", 8 } }) do
         player.gsSide, player.mnb2SubGame, player.deployedTroops = case[1], case[2], {}

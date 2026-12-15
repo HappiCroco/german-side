@@ -88,13 +88,25 @@ local PLANE_SOUNDS = {
     vetSave = "ironCrossSave", ironCrossSave = "vetSave",
 }
 
+-- Co-op (the mnb_coop mod) tells a teammate which sound the host played by the name of the
+-- global the game loaded it into. A sound made here has no such name, so it gets one of its
+-- own, the same on every machine with this mod (script_coop.lua). Teammates never swap voices:
+-- the game's own sounds then play under their own names on their window, as the host heard.
+local function coopName(src, name)
+    if src then
+        _G[name] = src
+        if G.nameSourceForCoop then G.nameSourceForCoop(src, name) end
+    end
+    return src
+end
+
 local silent -- one empty sound, cloned and played like any line
 local function silence()
     if not silent then
         local ok, src = pcall(function()
             return love.audio.newSource(love.sound.newSoundData(1, 22050, 16, 1), "static")
         end)
-        silent = ok and src or nil
+        silent = ok and coopName(src, "gsSilence") or nil
     end
     return silent
 end
@@ -259,10 +271,24 @@ function G.ownLines(bank, n)
         local ok, src = pcall(love.audio.newSource, datas[(i - 1) % #datas + 1], "static")
         if ok and src then
             src:setPitch(G.OWN_LINE_PITCHES[(i - 1) % #G.OWN_LINE_PITCHES + 1])
-            out[#out + 1] = src
+            out[#out + 1] = coopName(src, "gsVoice_" .. bank .. "_" .. i)
         end
     end
     return #out > 0 and out or nil
+end
+
+-- A teammate's window in a co-op battle (script_coop.lua; its own update doesn't run): the
+-- named sounds above exist there too, so the host's can be played under the same names.
+-- Made once; nothing is swapped.
+local coopVoicesMade = false
+function G.coopVoiceGlobals()
+    if coopVoicesMade then return end
+    coopVoicesMade = true
+    silence()
+    for us in pairs(OWN) do
+        local n = #lines(us)
+        if n > 0 then G.ownLines(us, n) end
+    end
 end
 
 local saved = nil -- global name -> the game's own sound, while swapped
