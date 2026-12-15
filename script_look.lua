@@ -44,6 +44,36 @@ local function rangerBadge()
     stroke("e7bc54", 0.75, 0, -2.5, 0, 2.5)
 end
 
+-- The elite who are not Rangers (owner, 2026-12-14: "an elite version of the unit, but
+-- it's not like an actual Ranger"): the Ranger's assault kit with his own division's patch.
+-- (sleeveBadge turns a badge either way along the arm from pose to pose, so both are
+-- drawn the same both ways.)
+-- The 29th Infantry Division, "Blue and Gray" (National Guard from Maryland and Virginia,
+-- sons of both sides of the Civil War): a circle of a blue and a gray half wound round
+-- each other.
+local function blueGrayBadge()
+    local r = 3.9
+    color(ink)
+    lg.circle("fill", 0, 0, r + 0.8)
+    color("8e9396")
+    lg.circle("fill", 0, 0, r)
+    color("26407a")
+    lg.arc("fill", 0, 0, r, 0, math.pi)
+    lg.circle("fill", -r / 2, 0, r / 2)
+    color("8e9396")
+    lg.circle("fill", r / 2, 0, r / 2)
+end
+
+-- The 1st Infantry Division, "the Big Red One" (Regular Army, veterans of North Africa and
+-- Sicily before Omaha): a red "1" on an olive drab shield, the 1 running down the arm.
+local function bigRedOneBadge()
+    color(ink)
+    lg.rectangle("fill", -4.4, -3.7, 8.8, 7.4, 2.2)
+    color("33361f") -- darker than the sleeve, or the shield vanishes into it
+    lg.rectangle("fill", -3.6, -2.9, 7.2, 5.8, 1.6)
+    stroke("d0342c", 1.6, -2.5, 0, 2.5, 0)
+end
+
 local function policeBadge()
     soldierRig.meshShape({ -4.35, -3.9, 3.65, -4.3, 4.65, -2.25, 4.6, 2.2,
         3.2, 4, -3.9, 3.65, -4.85, 1.6 }, { fill = "202322", edge = ink, edgeW = 0.85 })
@@ -253,10 +283,12 @@ end
 
 -- A kit into the engine, under the unit that wears it (G.UNIFORMS): the
 -- unit's poses are its fallbacks, its hover-card name comes with it.
-local function register(kit, runsLikeJager)
-    local tag, name
+local OURS = {} -- every kit registered here, by name
+local function register(kit, runsLikeJager, unitTag, unitName)
+    OURS[kit.name] = true
+    local tag, name = unitTag, unitName -- given for a kit worn by a mark, not a unit (G.COMMANDO)
     for unit, uniform in pairs(G.UNIFORMS) do
-        if uniform.kit == kit.name then tag, name = unit, uniform.name end
+        if not tag and uniform.kit == kit.name then tag, name = unit, uniform.name end
     end
     assert(tag, "germanSide: no unit wears " .. kit.name .. " (script_costume.lua G.UNIFORMS)")
     kits[kit.name] = kit
@@ -301,6 +333,18 @@ end
 ranger.body, ranger.proneBody, ranger.crouchBody = assaultVest(-15), assaultVest(-22), assaultVest(-24)
 ranger.dead.straps, ranger.dead.beltColor = "aa9569", "6d5c38"
 register(ranger)
+
+-- A rifleman's rare elite version (script_costume.lua G.ELITE_LOOKS): the Ranger's assault
+-- vest and gear, no orange diamond on the helmet, his division's patch on the sleeve.
+local function eliteKit(look, badge)
+    local kit = kits.copy(ranger)
+    kit.name = look.kit
+    kit.helmetMark = nil
+    kit.parts.leftBadge = { draw = badge }
+    register(kit, false, look.tag, look.name)
+end
+eliteKit(G.ELITE_LOOKS.us29th, blueGrayBadge)
+eliteKit(G.ELITE_LOOKS.usBigRedOne, bigRedOneBadge)
 
 -- MP: clean wool, an unobstructed white web belt and a small duty pouch.
 local police = alliedKit("usMP", "626749", "8a8d67", "454a34", "5c593b", "eee9d8")
@@ -475,6 +519,14 @@ officer.dead = { belt = "crew", boots = "gaiters", hair = "2a2420", straps = off
     beltColor = officer.colors.belt, edge = officer.colors.outline, dy = 4 }
 register(officer, true)
 
+-- The commandos a crowd of yours brings (script_crowd.lua): the engine's own commando kit
+-- (red beret, khaki rucksack), as it is; worn by a mark, not a unit (G.COMMANDO).
+if kits.commando and G.COMMANDO then
+    local commando = kits.copy(kits.commando)
+    commando.name = G.COMMANDO.kit
+    register(commando, false, G.COMMANDO.tag, G.COMMANDO.name)
+end
+
 -- Finish the front-view bodies in the shared dead rig's coordinate space.
 -- Keep the same uniforms and equipment when the soldier becomes a ground deco.
 local function fieldCollar(c, undershirt)
@@ -501,13 +553,15 @@ local function drawDeadPack(c)
         { fill = c.shovel, light = c.shovelLight, edge = ink, edgeW = 1.25 })
 end
 
-local deadDetails = {
-    usRanger = function(c)
-        diamond(33.2, 6.4) -- up on the dome's side, level with the crown
+-- the assault kit's body on the ground: the shoulder patch, the vest's pouches, and the
+-- Ranger's helmet diamond (the other elite looks have none)
+local function assaultDead(helmetDiamond, badge)
+    return function(c)
+        if helmetDiamond then diamond(33.2, 6.4) end -- up on the dome's side, level with the crown
         lg.push()
         lg.translate(65.5, 37.5)
         lg.rotate(math.pi / 2) -- on the shoulder seam, lying wide as in the photos
-        rangerBadge()
+        badge()
         lg.pop()
         soldierRig.meshShape({ 30.45, 38.4, 37.05, 36.8, 43.8, 40, 50.85, 40.3, 56.5, 37.6, 61.6, 39.4,
             62.05, 53.55, 57.05, 55.4, 35, 55.25, 29.3, 53.2 },
@@ -518,7 +572,13 @@ local deadDetails = {
             color(c.gearShade)
             lg.circle("fill", x, 46.7, 0.75)
         end
-    end,
+    end
+end
+
+local deadDetails = {
+    usRanger = assaultDead(true, rangerBadge),
+    us29th = assaultDead(false, blueGrayBadge),
+    usBigRedOne = assaultDead(false, bigRedOneBadge),
     usMP = function(c)
         lg.push()
         lg.translate(49.5, 8.55)
@@ -615,7 +675,7 @@ end
 if ms.variantFrame then
     local orig = ms.variantFrame
     function ms.variantFrame(soldier)
-        if soldier and deadDetails[soldier.modularVariant] then
+        if soldier and OURS[soldier.modularVariant] then
             local state = soldier.state
             if state == "deadBBQ" or (state and state:match("^buringMan%d+$")) then return end
         end

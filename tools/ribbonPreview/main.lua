@@ -60,11 +60,13 @@ function love.load(args)
     for i, id in ipairs(ids) do
         local x = 10 + ((i - 1) % COLS) * CELL_W
         local y = 34 + math.floor((i - 1) / COLS) * CELL_H
-        local game = image(src .. "/sprites/rib" .. id .. ".png")
+        -- (the officers' ribbons, 201 and up, are ours alone: the game has none to show)
+        local gamePath = src .. "/sprites/rib" .. id .. ".png"
+        local game = id < 200 and image(gamePath) or nil
         local mine = ours[id] or game
         mine:setFilter("nearest", "nearest")
         lg.setColor(1, 1, 1, 1)
-        lg.draw(game, x, y, 0, Z, Z)
+        if game then lg.draw(game, x, y, 0, Z, Z) else lg.print("(new)", x + 30, y + 30) end
         lg.draw(mine, x + 75 * Z + 12, y, 0, Z, Z)
         lg.setColor(1, 0.9, 0.4, 1)
         lg.print(id .. "  " .. (names[id] or "?"), x, y + 28 * Z + 4)

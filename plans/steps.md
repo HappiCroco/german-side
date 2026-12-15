@@ -453,6 +453,55 @@ engine.
       the field like the game's left-edge tacDraw (no body, no kill, no Beute).
     Numbers in G.SPOILS. In-game test pending: how often a rout is catchable at our men's speed.
 
+18. **Against Volkssturm spam** (2026-12-14, owner's first play: 50 Volkssturm overwhelm the Americans).
+    The math: per TP the Volkssturm were the best buy (3 rifles, strength ~45) and the SS the worst (0.67
+    rifles, ~28), and every miss drains American morale, so volume of fire won; the game's 6-man rule was
+    off on our side. Built with the owner's ideas:
+    - What the Americans see (script_crowd.lua, G.CROWD): your men in the open (squadSizer) above 12 bring
+      +1 American per 3 per wave (max +12); fire missions (the game's arty / WP / airburst, sized by the
+      crowd but capped at 60 men; strafe 20%) at (men-6)/3000 a second, x10 above 24, one a minute at most;
+      from 30 men a vehicle, from 35 a commando team (3, 4 from 50 men).
+    - Commandos (owner's idea): the engine's red-beret commando kit (G.COMMANDO, worn by mark gsUsCommando
+      on a Wehrmacht body), +60 health, +12 skill, Thompson / M3, endless grenades (none drop), pin resist
+      75, never break.
+    - Rangers (the game's SS): never break, permanent hold fast, mostly M1 Garand (+ BAR, Thompson).
+    - Fear by shooter (G.FEAR, owner: "screamer rounds"): a miss costs morale x0.5 Volkssturm ... x1.5 SS
+      and Brandenburger.
+    - The American officer's charge (owner's idea, G.CHARGE): 2+ broken men within 400 px -> everyone
+      within 400 px gets +50 morale, stops running, momentum 60 (pushes); "On your feet! Follow me!" and
+      the game's US rally voice; each officer every 60 s.
+    - SS: 3 men per squad (was 2), pin resist 25.
+    - Combat skill per group (owner's "combat level": "buying a more expensive unit makes more sense"):
+      the plain German is now ~15 (REVERSE.ownSkill 0.3 -> 0.48: the game's 31 -> 15), each group scaled
+      to its skillAt for a typical man: Volkssturm 10, Wehrmacht 15, Luftwaffe 13, Jäger 18 (ours),
+      Fallschirmjäger 22, Feldgendarmerie 10, SS 25 (ours), Brandenburger 30 ("carbon copies of the US
+      soldiers"). The roll and the job still show (a Brandenburger medic 14). Sarge 35.
+      Per man (sqrt(skill x health)): Volks 16, Wehr 27, Jäger 30, Luft 31, Feld 39, FJ 41, SS 49, Brand 50;
+      per TP the Luftwaffe (1 TP, 62) is now the best buy: watch for Luftwaffe spam.
+    - Ranks stay +5/+10/+15 (owner: "good for me"); the promotion text says "skill", not the game's "%".
+    - Elite looks (owner: "an elite version of the unit, but it's not like an actual Ranger", appearing
+      "like an officer"): the game's SS wave stays Rangers (diamond patch, orange helmet diamond: the 2nd
+      Battalion's, the black bar stands for its "2"). A plain rifleman rolls once, 1 in 200 (G.ELITE;
+      officers are 1 in 100; ~1-2 by wave 100, ~7 by wave 300): a 29th Division assault man (blue-and-gray
+      patch) or a Big Red One veteran (red 1 on a dark olive shield), in the Ranger's assault kit without
+      the helmet diamond (G.ELITE_LOOKS, worn by mark gsEliteKit), SS numbers on top, fighting as a
+      Ranger. History: the 29th's own 29th Ranger Battalion (1942-43). Preview: lovec
+      tools/elitePreview -> tools/iconPreview/out/elite_looks.png. History told to the owner: at Omaha the
+      29th (National Guard) were the green ones, the 1st the veterans; the Ranger patch was Rangers-only
+      (the "Sunoco patch"); replacements often had bare sleeves. Not done: division patches on the plain
+      riflemen (they wear the game's own pictures, so it would mean drawing them in a kit of ours).
+    - The officers' ribbons (owner: "reaching rank 11 on an officer, especially a Volksturm, should be its
+      own ribbon"; script_ribbons.lua G.OFFICER_RIBS). An officer reaches Generalfeldmarschall at 250 XP
+      (~10,000 damage dealt himself: XP = damage / 10 / his game level, level 5 from 100 XP on).
+      201 Marschallstab (any officer): officers start as Oberleutnant. 202 Marschallstab des
+      Volkssturms (a Volkssturm officer): Volkssturm morale not halved, 70% better guns, and a free
+      Volkssturm officer + 2 men every game (not deploys). Pictures: a red velvet baton with gold caps
+      on the generals' red / gold / field grey; 202 on dark field grey with the game's Kar98k behind it.
+      Kept out of player.ribs (the game draws and names every number there; with the mod off an unknown
+      one would crash it): player.gsOfficerRibs, traded like the Classic numbers (G.MIRROR), handed to
+      the menu profile with storeRibs / saveRibs, and added to player.ribs only while the Career page
+      (menuPage 2: drawState1, buttonUpdateMenu) is drawn.
+
 ## Later
 - US-style enemy waves and support (the "brains" where the feel needs them).
 - Blitz Challenge in the middle of the map: happiTweaks/DESIGN.md. Then Round 2.

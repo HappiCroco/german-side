@@ -427,7 +427,73 @@ local function warMeritCross(n)
     end
 end
 
+-- The field marshal's baton (Marschallstab): a short staff of red velvet strewn with gold
+-- (the Heer's: small Iron Crosses and eagles, here gold dots), gold caps at both ends.
+local VELVET = { 0.60, 0.07, 0.09 }
+local function marshalBaton(cx, cy, len, angle)
+    turned(cx, cy, angle, function()
+        local h = len / 2
+        bar(-h, 0, h, 0, 4.6 * S, VELVET)
+        lg.setLineWidth(1.1 * S)
+        color(lighter(VELVET, 0.3))
+        lg.line(-h + 2 * S, -1.2 * S, h - 2 * S, -1.2 * S)
+        lg.setLineWidth(1)
+        for i = -2, 2 do
+            color(GOLD)
+            lg.circle("fill", i * len / 6.2, 0.3 * S, 0.8 * S)
+        end
+        for _, x in ipairs({ -h, h }) do
+            color(darker(GOLD, 0.35))
+            lg.rectangle("fill", x - 2.7 * S, -3.5 * S, 5.4 * S, 7 * S, 1.2 * S)
+            color(GOLD)
+            lg.rectangle("fill", x - 2.1 * S, -2.9 * S, 4.2 * S, 5.8 * S, 1 * S)
+            color(lighter(GOLD, 0.5))
+            lg.rectangle("fill", x - 1.7 * S, -2.6 * S, 3.4 * S, 1.2 * S, 0.5 * S)
+        end
+    end)
+end
+-- the generals' colours: their red collar patches with the gold embroidery, on field grey
+local GENERALS = { { RED, 4 }, { GOLD, 2 }, { FIELD_GREY, 16 }, { GOLD, 2 }, { RED, 4 } }
+
+-- one of the game's Kar98ks, pale with a dark outline (ribbon 82's), centred, turned by angle
+local function paleRifle(cx, cy, k, angle)
+    local gun = paleK98()
+    if not gun then
+        turned(cx, cy, angle, function() kar98k(60 * S, RIFLE_LIGHT, RIFLE_SHADE) end)
+        return
+    end
+    local w, h = gun.fill:getDimensions()
+    local function put(img, dx, dy)
+        lg.push()
+        lg.translate(cx + dx, cy + dy)
+        lg.rotate(angle)
+        lg.scale(k, k)
+        lg.draw(img, 0, 0, 0, 1, 1, w / 2, h / 2)
+        lg.pop()
+    end
+    lg.setColor(1, 1, 1, 1)
+    for _, d in ipairs({ { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 }, { -1, -1 }, { 1, 1 }, { -1, 1 }, { 1, -1 } }) do
+        put(gun.shape, d[1] * 0.8 * S, d[2] * 0.8 * S)
+    end
+    put(gun.fill, 0, 0)
+end
+
 G.RIBBONS = {
+    -- The officers' two ribbons (owner, 2026-12-14): not the game's, kept out of player.ribs
+    -- (see "the officers' ribbons" below), numbered past the game's own.
+    [201] = { name = "Marschallstab", madeUp = true,
+        desc = "\n Raise an officer to Generalfeldmarschall\n in one game. Your officers start as Oberleutnant.",
+        draw = function()
+            cloth(GENERALS)
+            marshalBaton(CX, CY, 46 * S, -0.32)
+        end },
+    [202] = { name = "Marschallstab des Volkssturms", madeUp = true,
+        desc = "\n Raise a Volkssturm officer to Generalfeldmarschall.\n Volkssturm morale no longer halved, 70% for a better\n gun, and every game starts with a Volkssturm\n officer and 2 men.",
+        draw = function()
+            cloth(DARK_FIELD)
+            paleRifle(CX, CY, 0.62 * S, 0.3) -- the old men's old rifle
+            marshalBaton(CX, CY, 42 * S, -0.32)
+        end },
     [61] = { name = "Kriegsverdienstmedaille", draw = function()
         cloth(WAR_MERIT)
         disc(CX, CY, 5 * S, BRONZE)
@@ -722,6 +788,8 @@ function preMNB2Admin(...)
         player.gsPaceBroken = nil
         player.gsOakSeen = deployed()
         player.gsOakGameCounted = nil
+        -- the Volkssturm marshal's free start (G.volksStart, the first frame of the game)
+        if germanClassic() and G.hasOfficerRib and G.hasOfficerRib(G.OFFICER_RIBS.volks) then player.gsVolksStart = true end
     end
     return unpack(results)
 end
@@ -783,11 +851,113 @@ function checkRibCondition(nbr, ...)
     return vanillaCheckRib(nbr, ...)
 end
 
+-- ---------------------------------------------------------------- the officers' ribbons
+-- (owner, 2026-12-14: "reaching rank 11 on an officer, especially a Volksturm, should be its
+-- own ribbon")
+--   201 Marschallstab: one of your officers reaches Generalfeldmarschall (script_ranks.lua) in a
+--       game. Reward: your officers start as Oberleutnant (script_ranks.lua officerRankFor).
+--   202 Marschallstab des Volkssturms: a Volkssturm officer does. Rewards: Volkssturm morale no
+--       longer halved and 70% for a better gun (script_reinforcements.lua), and every game starts
+--       with a free Volkssturm officer and two Volkssturm (OFFICER_RIBS.startMen; not deploys).
+-- They are not the game's ribbons, so they never go into player.ribs, where the game would draw
+-- and name every number it finds even with this mod off (a crash for one it doesn't know).
+-- They live in player.gsOfficerRibs (the career's own save, and the menu profile's copy, traded
+-- between the sides like the Classic numbers: script_side.lua G.MIRROR), and join player.ribs only
+-- while the main menu's Career page is drawn and its tooltips made.
+G.OFFICER_RIBS = { marschall = 201, volks = 202, startMen = 2 }
+
+local function officerRibs(p)
+    p = p or player
+    if type(p) ~= "table" then return nil end
+    if type(p.gsOfficerRibs) ~= "table" then p.gsOfficerRibs = {} end
+    return p.gsOfficerRibs
+end
+
+function G.hasOfficerRib(n)
+    local list = type(player) == "table" and player.gsOfficerRibs
+    if type(list) ~= "table" then return false end
+    for _, r in ipairs(list) do if r == n then return true end end
+    return false
+end
+
+local function giveOfficerRib(n)
+    if G.hasOfficerRib(n) then return false end
+    local list = officerRibs()
+    list[#list + 1] = n
+    if announceRibbon then announceRibbon(n) end
+    return true
+end
+
+-- an officer of yours just reached the top rank (script_ranks.lua promote)
+function G.officerMaxed(officer)
+    if not germanClassic() then return end
+    giveOfficerRib(G.OFFICER_RIBS.marschall)
+    if type(officer) == "table" and officer.gsGroup == "volks" then giveOfficerRib(G.OFFICER_RIBS.volks) end
+end
+
+-- the 202's free start: a Volkssturm officer and his men, once the fresh game is under way
+function G.volksStart()
+    if not (germanClassic() and player.gsVolksStart and G.enlistFree) then return 0 end
+    player.gsVolksStart = nil
+    local made = 0
+    if G.enlistFree("volks", "officer") then made = made + 1 end
+    for _ = 1, G.OFFICER_RIBS.startMen do
+        if G.enlistFree("volks", "rifle") then made = made + 1 end
+    end
+    return made
+end
+
+-- the Career page (main menu page 2): ours join the game's for the draw and the tooltips
+local function withOfficerRibs(fn, ...)
+    local list = type(player) == "table" and menuPage == 2 and G.ribbonsGerman() and type(player.ribs) == "table"
+        and player.gsOfficerRibs
+    if type(list) ~= "table" or #list == 0 then return fn(...) end
+    local before = #player.ribs
+    for _, r in ipairs(list) do player.ribs[#player.ribs + 1] = r end
+    local results = { pcall(fn, ...) }
+    for i = #player.ribs, before + 1, -1 do player.ribs[i] = nil end -- always out again, even on an error
+    if not results[1] then error(results[2], 0) end
+    return unpack(results, 2)
+end
+
+local vanillaDrawState1 = drawState1
+function drawState1(...) return withOfficerRibs(vanillaDrawState1, ...) end
+
+local vanillaButtonUpdateMenu = buttonUpdateMenu
+function buttonUpdateMenu(...) return withOfficerRibs(vanillaButtonUpdateMenu, ...) end
+
+-- Leaving Classic, the game hands the Classic save's ribbons to the menu profile (storeRibs,
+-- then saveRibs once the profile is loaded): ours go along.
+local carried = nil
+local vanillaStoreRibs = storeRibs
+function storeRibs(...)
+    carried = nil
+    if type(player) == "table" and player.gameType == 1 and player.gsSide == "german"
+        and type(player.gsOfficerRibs) == "table" then
+        carried = {}
+        for i, r in ipairs(player.gsOfficerRibs) do carried[i] = r end
+    end
+    return vanillaStoreRibs(...)
+end
+
+local vanillaSaveRibs = saveRibs
+function saveRibs(...)
+    local results = { vanillaSaveRibs(...) }
+    if carried and type(player) == "table" and player.gsWantSide == "german" then
+        for _, r in ipairs(carried) do
+            if not G.hasOfficerRib(r) then table.insert(officerRibs(), r) end
+        end
+    end
+    carried = nil
+    return unpack(results)
+end
+
 local vanillaUpdate = love.update
 function love.update(...)
     local results = { vanillaUpdate(...) }
     G.applyRibbons(G.ribbonsGerman())
     G.watchLadder()
+    G.volksStart()
     return unpack(results)
 end
 

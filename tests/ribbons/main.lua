@@ -39,6 +39,13 @@ function love.load()
     function anounceStuff(t) said[#said + 1] = t end
     local roll = 1
     function randNbr(n) return math.min(n, roll) end
+    -- the main menu's Career page (drawState1, buttonUpdateMenu: what ribbons they see) and the
+    -- game's ribbon hand-over from Classic to the menu profile (storeRibs, saveRibs)
+    local seenRibs
+    function drawState1() seenRibs = { unpack(player.ribs) } end
+    function buttonUpdateMenu() seenRibs = { unpack(player.ribs) } end
+    function storeRibs() end
+    function saveRibs() end
     germanSide = {
         active = function() return player.gameType == 1 and player.gsSide == "german" end,
         -- script_hardMode.lua's: a man of yours to German numbers, once
@@ -211,6 +218,59 @@ function love.load()
     checkRibCondition(107)
     check(#gameChecked == before + 2 and gameChecked[#gameChecked - 1] == 83 and gameChecked[#gameChecked] == 107,
         "the U.S. Army side keeps the game's 83 and VC rules")
+
+    -- the officers' ribbons: 201 any officer at Generalfeldmarschall, 202 a Volkssturm one
+    check(G.RIBBONS[201].name == "Marschallstab" and G.RIBBONS[202].name:find("Volkssturm"), "the officers' ribbons' names")
+    player = { gameType = 1, gsSide = "german", ribs = { 63 }, mnb2vcDeploy = 0, ui_gameStarted = 1, currentWave = 5 }
+    local heard = #announced
+    G.officerMaxed({ gsGroup = "wehr" })
+    check(G.hasOfficerRib(201) and not G.hasOfficerRib(202) and announced[#announced] == 201,
+        "a Wehrmacht officer at the top: the Marschallstab, announced")
+    check(#player.ribs == 1 and player.ribs[1] == 63, "never in the game's own ribbon list")
+    G.officerMaxed({ gsGroup = "wehr" })
+    check(#announced == heard + 1, "earned once")
+    G.officerMaxed({ gsGroup = "volks" })
+    check(G.hasOfficerRib(202) and #announced == heard + 2 and announced[#announced] == 202,
+        "a Volkssturm officer at the top: the Volkssturm one (the Marschallstab not again)")
+    player = { gameType = 1, gsSide = "us", ribs = {} }
+    G.officerMaxed({ gsGroup = "volks" })
+    check(not G.hasOfficerRib(201), "not on the U.S. Army side")
+
+    -- the Career page shows them, only while it is drawn
+    player = { gameType = 0, gsWantSide = "german", ribs = { 63 }, gsOfficerRibs = { 201, 202 } }
+    menuPage = 2
+    drawState1()
+    check(#seenRibs == 3 and seenRibs[2] == 201 and seenRibs[3] == 202, "the Career page draws them with the others")
+    check(#player.ribs == 1, "and they are out again after the draw")
+    buttonUpdateMenu()
+    check(#seenRibs == 3 and #player.ribs == 1, "their tooltips too")
+    menuPage = 1
+    drawState1()
+    check(#seenRibs == 1, "not on other menu pages")
+    menuPage, player.gsWantSide = 2, "us"
+    drawState1()
+    check(#seenRibs == 1, "not on the U.S. Army career")
+
+    -- leaving Classic, they go to the menu profile
+    player = { gameType = 1, gsSide = "german", ribs = {}, gsOfficerRibs = { 201 } }
+    storeRibs()
+    player = { gameType = 0, gsWantSide = "german", ribs = {}, gsOfficerRibs = { 202 } }
+    saveRibs()
+    check(#player.gsOfficerRibs == 2 and G.hasOfficerRib(201) and G.hasOfficerRib(202), "carried to the menu profile, no doubles")
+
+    -- the Volkssturm marshal's free start: an officer and two men, once, at a fresh game
+    local enlisted = {}
+    G.enlistFree = function(group, job) enlisted[#enlisted + 1] = group .. " " .. job; return {} end
+    player = { gameType = 1, gsSide = "german", ui_gameStarted = 0, mnb2vcDeploy = 0, ribs = {}, gsOfficerRibs = { 202 } }
+    preMNB2Admin()
+    love.update(0.1)
+    check(#enlisted == 3 and enlisted[1] == "volks officer" and enlisted[3] == "volks rifle", "a Volkssturm officer and 2 men")
+    love.update(0.1)
+    check(#enlisted == 3, "once a game")
+    player = { gameType = 1, gsSide = "german", ui_gameStarted = 0, mnb2vcDeploy = 0, ribs = {}, gsOfficerRibs = { 201 } }
+    preMNB2Admin()
+    love.update(0.1)
+    check(#enlisted == 3, "not without the Volkssturm ribbon")
 
     print(ok and "ribbons: all checks pass" or "ribbons: FAILED")
     love.event.quit(ok and 0 or 1)

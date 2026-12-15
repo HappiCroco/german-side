@@ -38,10 +38,12 @@
 # pictures (script_ribbons.lua, tools/ribbonPreview).
 # More TP: dead Americans may drop Beute (captured supplies, +1 TP to pick up) and a broken
 # American your man reaches gives himself up for +1 TP (script_spoils.lua).
+# What the Americans see: a crowd of yours brings bigger waves, fire missions, vehicles and
+# commandos; Rangers never break (script_crowd.lua; the morale side in script_morale.lua).
 # Needs no other mod. The mod.json id is german-side (the registry wants lowercase ids);
 # the Lua global and the module names stay germanSide.
 [manifest]
-version = "0.12.0"
+version = "0.13.0"
 priority = 25
 
 [publish]
@@ -163,6 +165,12 @@ name = "includes/mods/germanSide/ribbons"
 source = "script_spoils.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/spoils"
+
+[[patches]]
+[patches.module]
+source = "script_crowd.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/crowd"
 
 # ranks: the hover card shows your officer's own German board (germRank1-11), not the
 # game's officer picture for his level (rank + 4).
@@ -323,4 +331,5 @@ require("includes/mods/germanSide/morale")
 require("includes/mods/germanSide/ranks")
 require("includes/mods/germanSide/ribbons")
 require("includes/mods/germanSide/spoils")
+require("includes/mods/germanSide/crowd")
 '''

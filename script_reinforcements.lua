@@ -33,29 +33,37 @@ G.GS_MENU = 44 -- mnb2MenuDisplay value of our bar (classicSpecialists uses 41 a
 -- MGs come with the MG job), the Jäger's widened by the owner with the MP 40 and FG 42.
 -- Prices: the owner's first test (2026-11-27) found the first ones far too dear for men
 -- this weak, so a plain German is 1 TP (the game's rifleman, three times his worth, is 3).
+-- skillAt: the group's combat skill for a typical man (owner, 2026-12-14: "buying a more
+-- expensive unit makes more sense"; Volkssturm ~10, Wehrmacht ~15, Luftwaffe ~13, Feld ~10,
+-- Fallschirmjäger 20-25, Brandenburger ~30, "carbon copies of the US soldiers"; the Jäger's
+-- and the SS's are ours). His German skill (the plain man's, G.PLAIN_SKILL) is scaled to it,
+-- so his own roll and his job (medic lower, sniper higher) still show.
+G.PLAIN_SKILL = 15
 G.GROUPS = {
-    { id = "volks", name = "Volkssturm", cost = 1, men = 3, look = "volks", healthX = 0.5, moraleX = 0.5,
+    { id = "volks", name = "Volkssturm", cost = 1, men = 3, look = "volks", healthX = 0.5, moraleX = 0.5, skillAt = 10,
       guns = { chance = 40, "g98", "g98", "g98", "vg15", "vg15", "mp40", "m38", "g43", "stg44" },
-      tip = "old men and boys: half health and morale" },
-    { id = "wehr", name = "Wehrmacht", cost = 1, men = 2, tip = "the plain German soldier" },
-    { id = "luft", name = "Luftwaffe", cost = 1, men = 2, look = "luft", health = 25, skillX = 0.85, holdFast = true,
+      tip = "old men and boys: half health and morale, poor shots" },
+    { id = "wehr", name = "Wehrmacht", cost = 1, men = 2, skillAt = 15, tip = "the plain German soldier" },
+    { id = "luft", name = "Luftwaffe", cost = 1, men = 2, look = "luft", health = 25, skillAt = 13, holdFast = true,
       guns = { chance = 100, "mp40", "mp40", "mp40", "m38", "g43", "g43", "stg44", "stg44" },
       tip = "airmen on foot: tougher, poorer shots, they hold fast" },
-    { id = "jager", name = "Jäger", cost = 2, men = 3, look = "jager", speed = 10, detectX = 2,
+    { id = "jager", name = "Jäger", cost = 2, men = 3, look = "jager", speed = 10, detectX = 2, skillAt = 18,
       guns = { chance = 100, "g33", "g33", "g33", "mp40", "mp40", "fg42" }, tip = "light infantry: quick, sharp-eyed" },
-    { id = "fj", name = "Fallschirmjäger", cost = 2, men = 2, look = "fj", health = 25, skill = 5, morale = 25,
+    { id = "fj", name = "Fallschirmjäger", cost = 2, men = 2, look = "fj", health = 25, skillAt = 22, morale = 25,
       guns = { chance = 100, "mp40", "mp40", "mp40", "m38", "g43", "g43", "stg44", "stg44", "fg42", "fg42", "fg42", "fg42" },
       tip = "paratroopers: tougher, better shots and guns" },
-    { id = "feld", name = "Feldgendarmerie", cost = 2, men = 2, look = "feld", health = 100, morale = 25,
+    { id = "feld", name = "Feldgendarmerie", cost = 2, men = 2, look = "feld", health = 100, morale = 25, skillAt = 10,
       guns = { chance = 100, "mp41", "mp41", "mp41", "mp40", "mp40", "m38", "g43", "stg44", "g33" },
-      tip = "military police: very tough" },
-    { id = "ss", name = "SS", cost = 3, men = 2, look = "ss", health = 45, skill = 10, morale = 45,
+      tip = "military police: very tough, poor shots" },
+    -- SS: 3 men since 2026-12-14 (owner: "pretty weak"; at 2 they were the worst buy per TP),
+    -- harder to pin, and their fire scares the Americans more (script_morale.lua G.FEAR)
+    { id = "ss", name = "SS", cost = 3, men = 3, look = "ss", health = 45, skillAt = 25, morale = 45, pinResist = 25,
       guns = { chance = 100, "mp40", "mp40", "mp40", "m38", "g43", "g43", "stg44", "stg44", "stg44", "stg44" },
-      tip = "tough, good shots, better guns" },
+      tip = "tough, good shots, better guns, feared" },
     -- pinResist: the game rolls it twice before a miss can pin a man, so 50 pins him a
     -- quarter as often (no German panics on this side, so that is their edge instead).
     -- Guns: the game's commando carries an SMG (the M3, the Beretta 38 here)
-    { id = "brand", name = "Brandenburger", cost = 4, men = 2, look = "frie", health = 35, skill = 12, morale = 30,
+    { id = "brand", name = "Brandenburger", cost = 4, men = 2, look = "frie", health = 35, skillAt = 30, morale = 30,
       endlessFrags = true, pinResist = 50, guns = { chance = 100, "mp40", "mp40", "m38", "stg44", "stg44" },
       tip = "commandos: endless grenades, hard to pin down" },
 }
@@ -94,16 +102,26 @@ G.ownReinforcements = on
 
 -- ---------------------------------------------------------------- the soldier
 -- The group's changes on a soldier who already has German numbers.
+-- the Marschallstab des Volkssturms' rewards (script_ribbons.lua, ribbon 202): their morale
+-- no longer halved, and this chance (%) of a better gun
+G.VOLKS_MARSCHALL = { gunChance = 70 }
+
+local function volksMarschall(g)
+    return g.id == "volks" and G.hasOfficerRib and G.OFFICER_RIBS and G.hasOfficerRib(G.OFFICER_RIBS.volks)
+end
+
 function G.applyGroup(d, g, jobId)
     d.gsGroup = g.id
+    local marschall = volksMarschall(g)
     if g.healthX then
         d.maxHealth = math.max(1, math.floor(d.maxHealth * g.healthX + 0.5))
         d.health = math.max(1, math.floor(d.health * g.healthX + 0.5))
     end
     if g.health then d.maxHealth = d.maxHealth + g.health; d.health = d.health + g.health end
+    if g.skillAt then d.skill = math.max(1, math.floor(d.skill * g.skillAt / G.PLAIN_SKILL + 0.5)) end
     if g.skillX then d.skill = math.max(1, math.floor(d.skill * g.skillX)) end
     if g.skill then d.skill = d.skill + g.skill end
-    if g.moraleX then d.morale = math.max(1, math.floor(d.morale * g.moraleX)) end
+    if g.moraleX and not marschall then d.morale = math.max(1, math.floor(d.morale * g.moraleX)) end
     if g.morale then d.morale = math.min(d.maxMorale or 100, d.morale + g.morale) end
     if g.speed and type(d.speed) == "number" then d.speed = d.speed + g.speed end
     if g.detectX and type(d.detectRange) == "number" then d.detectRange = d.detectRange * g.detectX end
@@ -115,7 +133,7 @@ function G.applyGroup(d, g, jobId)
     end
     local guns = g.guns
     if not G.KEEPS_OWN_GUN[jobId] and guns and #guns > 0 and type(weaponCreator) == "function"
-        and type(d.weapon) == "table" and randNbr(100) <= guns.chance then
+        and type(d.weapon) == "table" and randNbr(100) <= (marschall and G.VOLKS_MARSCHALL.gunChance or guns.chance) then
         weaponCreator(d.weapon, guns[randNbr(#guns)])
     end
 end

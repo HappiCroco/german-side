@@ -88,7 +88,66 @@ function love.load()
     G.enemyBreaks(yours)
     check(yours.targetx == tx and not yours.gsRout, "never sends your men back")
 
+    -- fear by who is shooting: Volkssturm half, SS 1.5x (rounded, at least 1)
+    local target = man(7, "axis", 2000)
+    local volks, ss = man(8, "allied", 1000), man(9, "allied", 1000)
+    volks.gsGroup, ss.gsGroup = "volks", "ss"
+    player.deployedTroops = { target, volks, ss }
+    soldierMissed(8, 7)
+    check(target.morale == 29, "a Volkssturm miss costs 1, not 2")
+    soldierMissed(9, 7)
+    check(target.morale == 26, "an SS miss costs 3")
+    ss.weapon.class = "lmg"
+    soldierMissed(9, 7)
+    check(target.morale == 20, "an SS machine gun's miss costs 6")
+
+    -- commandos and Rangers never break
+    local commando, ranger = man(10, "axis", 2000), man(11, "axis", 2000)
+    commando.gsNoBreak, ranger.tag = true, "ss"
+    commando.morale, ranger.morale = 0, 0
+    check(not panicLine(commando) and not panicLine(ranger), "a commando or a Ranger at morale 0 doesn't break")
+    moraleHit(ranger, 5)
+    check(ranger.morale == -5, "but they still lose morale (easier to pin)")
+
+    -- the officer's charge: two broken men near him -> everyone near gets 50 morale, stops running, pushes
+    local shouts = {}
+    function floatyText(who, text) shouts[#shouts + 1] = text end
+    local rallied = 0
+    for i = 1, 10 do _G["rally" .. i] = { clone = function() return { play = function() rallied = rallied + 1 end, setVolume = function() end } end } end
+    local officer = man(12, "axis", 3000); officer.tag = "officer"
+    local r1, r2, steady, faraway = man(13, "axis", 3100), man(14, "axis", 3200), man(15, "axis", 3050), man(16, "axis", 4000)
+    r1.morale, r1.speed, r1.retreating = 0, 50, 10
+    G.enemyBreaks(r1)
+    r2.gsBroken, r2.momentum, r2.morale = true, -40, 5
+    faraway.morale, faraway.speed, faraway.retreating = 0, 50, 10
+    G.enemyBreaks(faraway)
+    player.deployedTroops = { officer, r1, r2, steady, faraway }
+    love.update(0.1)
+    check(r1.gsRout == nil and r1.speed == 50 and r1.morale == 50 and r1.momentum == 60, "the routing man stops, 50 morale, pushes")
+    check(r2.gsBroken == nil and r2.morale == 55 and r2.momentum == 60, "the man in cover too")
+    check(steady.morale == 80, "a steady man near him gets it as well")
+    check(faraway.gsRout ~= nil, "not one out of reach")
+    check(rallied == 1 and shouts[#shouts]:find("Follow me"), "the US rally voice and a shout, so you hear it")
+    r1.morale, r1.speed, r1.retreating = 0, 50, 10
+    G.enemyBreaks(r1)
+    r2.gsBroken, r2.momentum = true, -40
+    love.update(1)
+    check(rallied == 1 and r1.gsRout ~= nil, "then he waits before charging again")
+    love.update(60) -- (r1's rout runs out meanwhile)
+    r1.morale, r1.speed, r1.retreating = 0, 50, 10
+    G.enemyBreaks(r1)
+    love.update(1)
+    check(rallied == 2 and r1.gsRout == nil, "after the wait he can charge again")
+    local lone = man(17, "axis", 3000); lone.tag = "officer"
+    local one = man(18, "axis", 3100)
+    one.morale, one.speed, one.retreating = 0, 50, 10
+    G.enemyBreaks(one)
+    player.deployedTroops = { lone, one }
+    love.update(1)
+    check(one.gsRout ~= nil and rallied == 2, "one broken man is not enough")
+
     -- the US side and trench mode keep the game's rules
+    player.deployedTroops = { yours, mg, yank, buddy, far }
     player.gsSide = "us"
     yours.morale, yank.morale = 0, 0
     check(panicLine(yours) and not panicLine(yank), "US side: the game's rule")

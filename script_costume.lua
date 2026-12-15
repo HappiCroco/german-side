@@ -123,12 +123,27 @@ G.GROUP_DRAW = {
 -- name on his hover card. Wehrmacht, Fallschirmjäger and Volkssturm have no
 -- kit: they wear the game's US pictures (DRAW_AS).
 G.UNIFORMS = {
+    -- the game's SS wave: Rangers. (A rifleman's own elite, the 29th's or the Big Red One's,
+    -- is rolled like an officer: script_crowd.lua G.ELITE, worn by mark below.)
     ss = { kit = "usRanger", name = "Ranger" },
     feld = { kit = "usMP", name = "Military Police" },
     vg = { kit = "usReplacement", name = "Replacement rifleman" },
     jager = { kit = "usScout", name = "Scout" },
     luft = { kit = "usAirCorps", name = "Air Corps soldier" },
     officer = { kit = "usOfficer", name = "US Army officer" },
+}
+
+-- The commandos the Americans send against a crowd (script_crowd.lua): the Modular
+-- Soldiers engine's own commando kit (red beret, rucksack). They are the game's Wehrmacht
+-- underneath (tag "axis"), so they are found by their mark (gsUsCommando), not their tag.
+G.COMMANDO = { kit = "usCommando", tag = "axis", name = "Commando" }
+
+-- A rifleman's rare elite version (script_crowd.lua G.ELITE; owner, 2026-12-14: "their Ranger
+-- variant appear like an officer"): the Ranger's assault kit with his division's patch,
+-- worn by mark (gsEliteKit); still the game's Wehrmacht underneath.
+G.ELITE_LOOKS = {
+    us29th = { kit = "us29th", tag = "axis", name = "29th assault infantry" },
+    usBigRedOne = { kit = "usBigRedOne", tag = "axis", name = "Big Red One veteran" },
 }
 
 -- Step 3: every attacker of those units not yet in a kit gets his. A soldier
@@ -139,7 +154,8 @@ function G.dressAttackers()
     local troops = type(player) == "table" and player.deployedTroops
     if not (ms and ms.setVariant and type(troops) == "table") then return end
     for _, soldier in ipairs(troops) do
-        local uniform = soldier.faction == "axis" and not soldier.modularVariant and G.UNIFORMS[soldier.tag]
+        local uniform = soldier.faction == "axis" and not soldier.modularVariant
+            and (soldier.gsUsCommando and G.COMMANDO or G.ELITE_LOOKS[soldier.gsEliteKit] or G.UNIFORMS[soldier.tag])
         if uniform then ms.setVariant(soldier, uniform.kit) end
     end
 end

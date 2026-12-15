@@ -247,10 +247,11 @@ function floatyText(dude, text, ...)
     return vanillaFloatyText(dude, text, ...)
 end
 
--- the promotion buttons' tooltips (rankTextSelector names a global: rankText_1-3)
-germanSide_rankText_1 = "Promote to Gefreiter, soldier gains +5% to his combat skill"
-germanSide_rankText_2 = "Promote to Unteroffizier, soldier gains +10% to his combat skill"
-germanSide_rankText_3 = "Promote to Feldwebel, soldier gains +15% to his combat skill"
+-- the promotion buttons' tooltips (rankTextSelector names a global: rankText_1-3). The game
+-- adds flat points (promoSelectButton: +5, +10, +15), not the "%" its own text says.
+germanSide_rankText_1 = "Promote to Gefreiter, soldier gains +5 combat skill"
+germanSide_rankText_2 = "Promote to Unteroffizier, soldier gains +10 combat skill"
+germanSide_rankText_3 = "Promote to Feldwebel, soldier gains +15 combat skill"
 
 local vanillaRankTextSelector = rankTextSelector
 function rankTextSelector(...)

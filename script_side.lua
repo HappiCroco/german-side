@@ -34,6 +34,7 @@ G.MIRROR = {
     trenchShowReward = 0, trenchKillCard = 0, trenchAttrition = 0, trenchEnemyControl = 0,
     trenchPlayerControl = 0, trenchIdCounter = 0, showAttrition = 0,
     abilityPreShop = "table", trenchSkill = "copy",
+    gsOfficerRibs = "table", -- the officers' ribbons (script_ribbons.lua): a side's own
 }
 
 local function deepCopy(v, seen)

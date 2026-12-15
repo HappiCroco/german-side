@@ -2,21 +2,24 @@
 -- germanSide: the numbers reversed (step 13b)
 -- On the German side the two armies swap the game's numbers, not only their looks:
 --   your men get the German soldier's (vanilla Classic: 50 health, skill 6, morale 50):
---     health x0.5 and skill x0.3 of what the game gives them, so a medic stays below a
---     rifleman and a commando above; morale +20 (the game's 30 becomes the German 50);
+--     health x0.5 and skill x0.48 of what the game gives them (the game's rifleman, about
+--     31, becomes about 15: the Wehrmacht's level, owner 2026-12-14; it was x0.3, about 9,
+--     until then), so a medic stays below a rifleman and a commando above; each group then
+--     has its own level (script_reinforcements.lua skillAt); morale +20 (30 becomes 50);
 --   the attackers get your soldiers' (100 health, skill 20 + an exploding d10, morale
 --     30): +50 health, skill 6 swapped for that roll, morale -20. The game's wave bonus
 --     (skillCreep: more health, morale and aim each wave) still comes on top, and their
 --     specials (SS, paratroopers, Volkssturm...) still change these numbers after.
 -- and the 6-man rule (sizeControl: punishment waves when more than 6 of your units
--- are seen) is off: a German squad is many weak men.
+-- are seen) is off: a German squad is many weak men. (Since 2026-12-14 a crowd has its own
+-- answer, scaled for this side: script_crowd.lua.)
 -- Not in trench mode (mnb2SubGame 8), which has its own numbers for both sides.
 -- =========================================================
 germanSide = germanSide or {}
 local G = germanSide
 
 G.REVERSE = {
-    ownHealth = 0.5, ownSkill = 0.3, ownMorale = 20,
+    ownHealth = 0.5, ownSkill = 0.48, ownMorale = 20,
     enemyHealth = 50, enemySkillBase = 20, enemyMorale = -20,
 }
 

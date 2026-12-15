@@ -22,7 +22,7 @@ career (stats and ribbons), so switching never touches your American one. On the
   | Jäger | 2 | 3 | light infantry: quick, sharp-eyed |
   | Fallschirmjäger | 2 | 2 | paratroopers: tougher, better shots and guns |
   | Feldgendarmerie | 2 | 2 | military police: very tough |
-  | SS | 3 | 2 | tough, good shots, better guns |
+  | SS | 3 | 3 | tough, good shots, better guns, feared |
   | Brandenburger | 4 | 2 | commandos: endless grenades, hard to pin down |
 
   Jobs: rifleman, medic, pioneer, radio man, crew (+0 TP); Panzerschreck, MG gunner, sniper, mortar, officer (+1 TP).
@@ -35,8 +35,13 @@ career (stats and ribbons), so switching never touches your American one. On the
   and guns for the rest.
 - **Air support:** Stukas, Me 262s and Ju 52s.
 - **Guns:** your men carry German guns and the gun menu sells them.
-- **Ribbons:** the Classic ribbons become German decorations, with their own pictures.
-- **The attackers** are Americans, with six specialist uniforms, US guns, vehicles and planes.
+- **Ribbons:** the Classic ribbons become German decorations, with their own pictures, and the German side has
+  two of its own for raising an officer all the way to Generalfeldmarschall.
+- **The attackers** are Americans, with six specialist uniforms, US guns, vehicles and planes. They react to what
+  they see: a big crowd of your men in the open brings bigger waves, artillery, vehicles and red-beret commandos who
+  never break (cam nets hide your men). Their elite never break either: Rangers, and the rare 29th or Big Red One
+  assault man with his division's patch, and an American officer who sees his men running
+  rallies them back into the line. Your elite troops' fire scares them more than the Volkssturm's.
 
 ## Install
 

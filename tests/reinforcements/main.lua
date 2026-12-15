@@ -70,12 +70,13 @@ function love.load()
     press("gsReinfGroup_ss")
     labels = bar()
     check(G.openGroup == "ss" and #labels == #G.JOBS + 2, "SS opens the job bar")
-    check(buttons[3].tip:find("SS Pionier") and buttons[3].tip:find("1 more") and buttons[3].tip:find("3 TP"),
+    check(buttons[3].tip:find("SS Pionier") and buttons[3].tip:find("2 more") and buttons[3].tip:find("3 TP"),
         "the job's tooltip names the squad and the price: " .. buttons[3].tip)
     press("gsReinfJob_engy")
     local d = player.deployedTroops[1]
-    check(#player.deployedTroops == 2 and d.spec == "engy" and d.gsGroup == "ss" and player.tp == 17, "an SS pioneer and one more SS for 3 TP")
-    check(d.maxHealth == 95 and d.skill == 19 and d.morale == 95, "SS numbers on the German ones: 95 health, skill 19, morale 95")
+    check(#player.deployedTroops == 3 and d.spec == "engy" and d.gsGroup == "ss" and player.tp == 17, "an SS pioneer and two more SS for 3 TP")
+    check(d.pinResist == 25, "SS are harder to pin (25)")
+    check(d.maxHealth == 95 and d.skill == 25 and d.morale == 95, "SS numbers on the German ones: 95 health, skill 25, morale 95")
     check(d.gsReversed and G.openGroup == nil and mnb2MenuDisplay == 0, "turned once, bar closed")
     local extra = player.deployedTroops[2]
     check(extra.gsGroup == "ss" and extra.gsReversed and extra.maxHealth == 95 and extra.y ~= d.y, "the other man: SS too, beside him")
@@ -125,6 +126,37 @@ function love.load()
         "Jäger: mostly G33/40, some MP 40, a few FG 42, never the plain rifle")
     check(player.mnb2vcDeploy == 56, "56 squads, 56 deploys")
 
+    -- each group's skill level for the game's typical rifleman (31 -> the plain German 15)
+    local want = { volks = 10, wehr = 15, luft = 13, jager = 18, fj = 22, feld = 10, ss = 25, brand = 30 }
+    for id, level in pairs(want) do
+        local s = { weapon = { tag = "m1" }, maxHealth = 50, health = 50, skill = 15, morale = 50, maxMorale = 100,
+            speed = 85, detectRange = 1000, buff = {} }
+        G.applyGroup(s, G.GROUP[id], "rifle")
+        check(s.skill == level, id .. " rifleman: skill " .. level .. ", got " .. s.skill)
+    end
+    local medic = { weapon = { tag = "m1" }, maxHealth = 50, health = 50, skill = 7, morale = 50, maxMorale = 100, buff = {} }
+    G.applyGroup(medic, G.GROUP.brand, "medic")
+    check(medic.skill == 14, "a Brandenburger medic: twice the plain medic's 7, still below his riflemen")
+
+    -- the Marschallstab des Volkssturms (ribbon 202): morale no longer halved, 70% for a better gun
+    local function volksGuns()
+        local better, morale = 0, nil
+        for _ = 1, 2000 do
+            local v = { weapon = { tag = "m1" }, maxHealth = 50, health = 50, skill = 15, morale = 50, maxMorale = 100, buff = {} }
+            G.applyGroup(v, G.GROUP.volks, "rifle")
+            if v.weapon.tag ~= "m1" then better = better + 1 end
+            morale = v.morale
+        end
+        return better / 2000, morale
+    end
+    local share, morale = volksGuns()
+    check(share > 0.35 and share < 0.45 and morale == 25, "Volkssturm: 40% better guns, morale halved: " .. share)
+    G.OFFICER_RIBS = { volks = 202 }
+    G.hasOfficerRib = function(n) return n == 202 end
+    share, morale = volksGuns()
+    check(share > 0.65 and share < 0.75 and morale == 50, "with the Volkssturm marshal's ribbon: 70%, morale whole: " .. share)
+    G.OFFICER_RIBS, G.hasOfficerRib = nil, nil
+
     -- the extras' jobs, over many rolls: mostly riflemen
     local counts = {}
     for _ = 1, 2000 do local j = G.extraJob(); counts[j] = (counts[j] or 0) + 1 end
@@ -168,7 +200,7 @@ function love.load()
         maxHealth = 125, health = 125, skill = 35, morale = 30, maxMorale = 100, speed = 85, detectRange = 1000, buff = {}, weapon = { tag = "tommy" } })
     love.update(0.1); love.update(0.1)
     d = last()
-    check(d.maxHealth == 103 and d.skill == 26 and d.speed == 95 and d.detectRange == 2000 and d.weapon.tag == "tommy",
+    check(d.maxHealth == 103 and d.skill == 35 and d.speed == 95 and d.detectRange == 2000 and d.weapon.tag == "tommy",
         "the Sarge: German numbers, then the Jäger's and more, once")
 
     -- the US side keeps the game's bar

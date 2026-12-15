@@ -11,6 +11,8 @@
 -- 2. Your officer climbs the German officer's ladder: his rank (germRank, the field the
 --    game already reads: his Tactical order reaches 200 + 50 x rank, massTactical)
 --    is 1 + XP/25, Leutnant up to Generalfeldmarschall (11); a promotion is announced.
+--    Reaching Generalfeldmarschall earns the officers' ribbons (script_ribbons.lua 201, 202);
+--    with the 201 your officers start as Oberleutnant.
 --    Higher rank, shorter waits for his Rally and Tactical (cooldown x OFFICER.cooldown).
 -- 3. He gives orders like the game's German officers do (urb_engine ~42395): when one of
 --    your men dies within 335 + 50 x rank of him, in his sight, he may (d10 < rank + 5,
@@ -135,21 +137,30 @@ function drawState0(...)
 end
 
 -- ---------------------------------------------------------------- 2. officer ranks
+-- the rank an officer starts at: Leutnant, or Oberleutnant with the Marschallstab
+-- (script_ribbons.lua, ribbon 201), and one rank up per OFFICER.xpPerRank XP from there
+function G.officerStartRank()
+    local R = G.OFFICER_RIBS
+    return (R and G.hasOfficerRib and G.hasOfficerRib(R.marschall)) and 2 or 1
+end
+
 function G.officerRankFor(xp)
     local O = G.OFFICER
-    return math.max(1, math.min(O.maxRank, 1 + math.floor((tonumber(xp) or 0) / O.xpPerRank)))
+    return math.max(1, math.min(O.maxRank, G.officerStartRank() + math.floor((tonumber(xp) or 0) / O.xpPerRank)))
 end
 
 local function promote(d)
     local want = G.officerRankFor(d.xp)
     local had = tonumber(d.germRank) or 0
-    if want == had then return end
+    if want <= had then return end -- (never down: a rank, once had, stays)
     d.germRank = want
-    if had >= 1 and want > had then
+    if had >= 1 then
         if floatyText then floatyText(d, "Befördert: " .. G.OWN_OFFICER_RANKS[want]) end
         local s = rawget(_G, "playerPromo")
         if s and s.clone then s:clone():play() end
     end
+    -- the top: the officers' ribbons (script_ribbons.lua)
+    if want >= G.OFFICER.maxRank and G.officerMaxed then G.officerMaxed(d) end
 end
 
 -- a fresh Rally / Tactical wait, shortened by his rank (seen as the timer jumping up)

@@ -31,13 +31,13 @@ function love.load()
     player = { gameType = 1, gsSide = "german", mnb2SubGame = 0, deployedTroops = squad() }
     love.update(0.1)
     local rifle, medic, cdo, npc = unpack(player.deployedTroops)
-    check(rifle.maxHealth == 50 and rifle.health == 50 and rifle.skill == 9 and rifle.morale == 50,
-        "your rifleman: 50 health, skill 9, morale 50")
-    check(medic.skill == 5 and medic.skill < rifle.skill, "your medic stays below the rifleman")
-    check(cdo.maxHealth == 60 and cdo.skill == 12 and cdo.morale == 80, "your commando stays above")
+    check(rifle.maxHealth == 50 and rifle.health == 50 and rifle.skill == 15 and rifle.morale == 50,
+        "your rifleman: 50 health, skill 15 (the Wehrmacht's level), morale 50")
+    check(medic.skill == 7 and medic.skill < rifle.skill, "your medic stays below the rifleman")
+    check(cdo.maxHealth == 60 and cdo.skill == 19 and cdo.morale == 80, "your commando stays above")
     check(npc.maxHealth == 75 and npc.skill == 15, "soldiers you don't control keep their numbers")
     love.update(0.1)
-    check(rifle.maxHealth == 50 and rifle.skill == 9, "turned once, not every frame")
+    check(rifle.maxHealth == 50 and rifle.skill == 15, "turned once, not every frame")
 
     spawnAxisTroops(1000, 300, "")
     local gi = player.deployedTroops[#player.deployedTroops]

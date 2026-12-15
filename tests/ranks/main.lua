@@ -41,6 +41,33 @@ function love.load()
     check(officer.germRank == 3 and floaties[1] == "Befördert: Hauptmann", "promoted to Hauptmann at 60 XP, announced")
     check(G.officerBoard(officer) == nil or true, "board lookup runs")
 
+    -- the top rank earns the officers' ribbons (script_ribbons.lua G.officerMaxed), once
+    local maxed = {}
+    local shoutsBefore = #floaties
+    G.officerMaxed = function(o) maxed[#maxed + 1] = o end
+    local marshal = man("officer", 1000)
+    marshal.xp = 249
+    player.deployedTroops = { marshal }
+    love.update(0.1)
+    check(marshal.germRank == 10 and #maxed == 0, "Generaloberst at 249 XP: no ribbon yet")
+    marshal.xp = 250
+    love.update(0.1)
+    love.update(0.1)
+    check(marshal.germRank == 11 and #maxed == 1 and maxed[1] == marshal, "Generalfeldmarschall at 250 XP: the ribbons, once")
+    -- with the Marschallstab (201) officers start one rank up
+    G.OFFICER_RIBS = { marschall = 201 }
+    G.hasOfficerRib = function(n) return n == 201 end
+    check(G.officerRankFor(0) == 2 and G.officerRankFor(25) == 3 and G.officerRankFor(225) == 11,
+        "with the Marschallstab: Oberleutnant at 0 XP, the top at 225")
+    local young = man("officer", 1000)
+    player.deployedTroops = { young }
+    local said = #floaties
+    love.update(0.1)
+    check(young.germRank == 2 and #floaties == said, "a new officer starts as Oberleutnant, quietly")
+    G.hasOfficerRib, G.OFFICER_RIBS, G.officerMaxed = nil, nil, nil
+    player.deployedTroops = { officer, rifle }
+    for i = #floaties, shoutsBefore + 1, -1 do floaties[i] = nil end -- (the orders below count shouts)
+
     -- his Rally wait is shorter for his rank (Hauptmann: x0.9)
     officer.skill1Timer = 180
     love.update(0.1)

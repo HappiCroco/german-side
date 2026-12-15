@@ -18,6 +18,9 @@
 --   below 0) and come again. Their officers' rally order (massUnpin) sets morale to 25;
 --   your men keep their morale, the German way: no loss from fire or from friends dying,
 --   no panic (blasts still shake them, as they do the game's Germans).
+-- 2026-12-14: a miss scares them by who fired it (G.FEAR: Volkssturm half, SS 1.5x);
+-- commandos and Rangers never break (G.unbreakable); an American officer who sees his men
+-- broken charges: +50 morale, back into the line, a US rally shout (G.CHARGE).
 -- Not in trench mode, which has its own rules for both sides.
 -- =========================================================
 germanSide = germanSide or {}
@@ -36,10 +39,28 @@ local function on()
 end
 G.moraleFlipped = on
 
+-- Fear by who is shooting (owner, 2026-12-14: "as if they have screamer rounds and the
+-- Volkssturm doesn't"): a miss costs the Americans MORALE.miss (mgMiss) times the
+-- shooter's group's number; men bought without a group (the starting riflemen, the Sarge) 1.
+G.FEAR = { volks = 0.5, wehr = 1, luft = 1, jager = 1, fj = 1.25, feld = 1.25, ss = 1.5, brand = 1.5 }
+
+function G.fearOf(shooter, hit)
+    local scaled = hit * (G.FEAR[shooter and shooter.gsGroup] or 1)
+    return math.max(1, math.floor(scaled + 0.5))
+end
+
+-- Americans who never break (owner: commandos "don't retreat", Rangers "could also have
+-- that ability"): the commandos the crowd brings (script_crowd.lua, gsNoBreak) and the
+-- Rangers (the game's SS underneath, tag "ss"). They still lose morale, which makes
+-- them easier to pin, but never rout.
+function G.unbreakable(soldier)
+    return soldier.gsNoBreak == true or soldier.tag == "ss"
+end
+
 -- who panics at morale 0 (a line patched into soldierAI); a man already routing doesn't
 -- panic again (it fired twice in a row: the hits kept coming while he ran)
 function G.panics(soldier)
-    if on() then return soldier.faction == "axis" and not soldier.gsRout end
+    if on() then return soldier.faction == "axis" and not soldier.gsRout and not G.unbreakable(soldier) end
     return soldier.playerControlled == 1 or player.mnb2SubGame == 8
 end
 
@@ -96,10 +117,68 @@ function G.updateRouts(dt)
     end
 end
 
+-- ---------------------------------------------------------------- the officer's charge
+-- (owner, 2026-12-14): an American officer who sees CHARGE.broken of his men broken near
+-- him (routing, or still keeping to cover after it) rallies them: "On your feet! Follow
+-- me!" and the game's own US rally voice, so you hear it coming. Every American within
+-- CHARGE.range gets CHARGE.morale back, stops running and pushes back into the line
+-- (momentum: the % chance a German-AI soldier advances, 0-100). Each officer every CHARGE.wait s.
+G.CHARGE = { range = 400, morale = 50, broken = 2, wait = 60, momentum = 60, check = 1 }
+
+local function isBroken(d)
+    return d.gsRout ~= nil or (d.gsBroken == true and (tonumber(d.momentum) or 0) < 0)
+end
+
+function G.officerCharge(officer)
+    local C = G.CHARGE
+    officer.gsChargeWait = C.wait
+    if floatyText then floatyText(officer, "On your feet! Follow me!") end
+    local n = randNbr(10)
+    local voice = G.originalSound and G.originalSound("rally" .. n) or rawget(_G, "rally" .. n)
+    if voice and voice.clone then
+        local s = voice:clone()
+        if s.setVolume and stepScale then s:setVolume(stepScale(officer)) end
+        s:play()
+    end
+    for _, d in ipairs(player.deployedTroops) do
+        if d.faction == "axis" and d.dead == 0 and (tonumber(d.health) or 0) > 10 and not d.gsCaptured
+            and distanceCheck2(officer, d) < C.range then
+            if d.gsRout then endRout(d) end
+            d.gsBroken = nil
+            if type(d.morale) == "number" then
+                d.morale = math.min(tonumber(d.maxMorale) or 100, math.max(d.morale, 0) + C.morale)
+            end
+            d.momentum = C.momentum
+        end
+    end
+end
+
+function G.updateCharges(dt)
+    if not on() or type(player.deployedTroops) ~= "table" then return end
+    local C = G.CHARGE
+    for _, o in ipairs(player.deployedTroops) do
+        if o.faction == "axis" and o.tag == "officer" and o.dead == 0 and (tonumber(o.health) or 0) > 10 and not o.gsRout then
+            o.gsChargeWait = (o.gsChargeWait or 0) - (dt or 0)
+            o.gsChargeCheck = (o.gsChargeCheck or 0) - (dt or 0)
+            if o.gsChargeWait <= 0 and o.gsChargeCheck <= 0 then
+                o.gsChargeCheck = C.check
+                local broken = 0
+                for _, d in ipairs(player.deployedTroops) do
+                    if d ~= o and d.faction == "axis" and d.dead == 0 and isBroken(d) and distanceCheck2(o, d) < C.range then
+                        broken = broken + 1
+                    end
+                end
+                if broken >= C.broken then G.officerCharge(o) end
+            end
+        end
+    end
+end
+
 local vanillaUpdate = love.update
 function love.update(dt, ...)
     local results = { vanillaUpdate(dt, ...) }
     G.updateRouts(dt)
+    G.updateCharges(dt)
     return unpack(results)
 end
 
@@ -132,7 +211,7 @@ function soldierMissed(arg1, arg2, ...)
         local shooter, target = soldierById(arg1), soldierById(arg2)
         if shooter and target and shooter.faction == "allied" and target.faction == "axis" and target.dead == 0 then
             local mg = type(shooter.weapon) == "table" and shooter.weapon.class == "lmg"
-            moraleHit(target, mg and G.MORALE.mgMiss or G.MORALE.miss)
+            moraleHit(target, G.fearOf(shooter, mg and G.MORALE.mgMiss or G.MORALE.miss))
         end
     end
     return unpack(results)
