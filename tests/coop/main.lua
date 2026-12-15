@@ -28,6 +28,9 @@ function love.load()
     check(kind("gsReinfGroup_ss") == "local" and kind("gsReinfBack") == "local", "group and Back pages: the clicking player's own window")
     check(kind("gsReinfJob_rifle") == "host" and kind("gsReinfJob_officer") == "host", "job buttons: bought on the host")
     check(kind("gsReinfJobs") == nil and kind("mnb2Reinf") == nil, "nothing else of ours or the game's")
+    -- the bar's pages, so the host replays a teammate's job click on the page they had open
+    local pages = ext.hudMenus and ext.hudMenus[#ext.hudMenus]
+    check(pages and pages[1] == 44 and pages[2] == 52, "pages 44-52 listed (without them the host refused every teammate's purchase)")
 
     -- a teammate's frame: the looks only, and only on the German side
     check(#ext.watchFrame == 1, "one teammate-frame function")

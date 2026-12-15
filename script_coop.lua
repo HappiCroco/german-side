@@ -8,6 +8,7 @@
 -- routs, charges, ribbons earned) stays on the host, where the battle is.
 -- What the co-op is told, through its extension table (mnbCoopExtensions, which the co-op
 -- reads when it needs it, so the load order doesn't matter):
+--   hudMenus: the bar's menu pages (44-52), so the host replays a click made on one.
 --   hudLabels: the reinforcement bar's buttons. The group and Back buttons only open and
 --     close pages on the clicking player's own window (the open page is the menu number,
 --     script_reinforcements.lua G.GS_MENU); a job button buys on the host, with that
@@ -35,6 +36,11 @@ local labels = ext.hudLabels
 labels[#labels + 1] = { pattern = "^gsReinfGroup_[%w_]+$", isLocal = true }
 labels[#labels + 1] = { pattern = "^gsReinfBack$", isLocal = true }
 labels[#labels + 1] = { pattern = "^gsReinfJob_[%w_]+$", isLocal = false }
+
+-- the bar's menu pages (the groups, then each group's jobs): the host only replays a
+-- teammate's click on a page it knows (co-op 1.3.1; 1.3.0 knew the game's 0-8 only)
+ext.hudMenus = ext.hudMenus or {}
+ext.hudMenus[#ext.hudMenus + 1] = { G.GS_MENU or 44, (G.GS_MENU or 44) + (G.GROUPS and #G.GROUPS or 8) }
 
 -- a sound this mod made, by the global name it is also kept under on every machine
 function G.nameSourceForCoop(src, name)

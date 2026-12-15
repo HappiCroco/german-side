@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "german-side",
   "name": "German Side",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "description": "Play Classic as the Germans: a U.S. Army / Wehrmacht switch on the main menu, each side with its own Classic career. Your men wear German uniforms, names, ranks and voices and carry German guns; you buy squads by group (Volkssturm to Brandenburger) and job; your officer climbs from Leutnant to Generalfeldmarschall; your tanks are a Panzer IV, StuG III, Panther and Tiger, your planes Stukas, Me 262s and Ju 52s; your ribbons are German decorations. The attackers are Americans with US uniforms, guns, vehicles and planes. Needs no other mod.",
   "category": "Gameplay",
   "tags": ["classic", "germans", "overhaul", "units"],
