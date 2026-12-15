@@ -163,6 +163,14 @@ function G.updateGunTexts()
     end
 end
 
+-- What the update below makes for the looks, on a co-op teammate's window (script_coop.lua;
+-- their update doesn't run): the gun menu's German names, and the scoped G43 and G33/40
+-- pictures with their texts (their game would crash drawing a sniper who carries one).
+function G.gunLooks()
+    G.updateGunTexts()
+    if G.makeGunPictures and G.makeGunPictures() then fillGunTexts() end
+end
+
 -- Its pictures: displayMNB2 draws each button with side_<US tag> (mnb2.lua ~1400-1446);
 -- the German gun stands in while that menu draws (those globals are the attackers' guns
 -- everywhere else now).

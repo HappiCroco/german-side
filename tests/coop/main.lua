@@ -14,6 +14,9 @@ function love.load()
         applyRibbons = function(german) calls[#calls + 1] = "ribbons " .. tostring(german) end,
         ribbonsGerman = function() return true end,
         coopVoiceGlobals = function() calls[#calls + 1] = "voices" end,
+        spoilsLooks = function() calls[#calls + 1] = "beute" end,
+        gunLooks = function() calls[#calls + 1] = "guns" end,
+        updateVehicleButtons = function() calls[#calls + 1] = "vehicles" end,
     }
     assert(loadfile(BASE .. "script_coop.lua"))()
     local G = germanSide
@@ -41,6 +44,15 @@ function love.load()
     love.graphics = love.graphics or { newCanvas = function() end } -- (no graphics in this test)
     ext.watchFrame[1](0.1)
     check(calls[1] == "ranks" and calls[2] == "ribbons true" and calls[3] == "voices", "German side: rank and ribbon pictures, sound names")
+    check(calls[4] == "beute" and calls[5] == "guns" and calls[6] == "vehicles",
+        "and the Beute crate, the scoped rifles and the menu names (a teammate's game crashed drawing a crate)")
+
+    -- the real spoils file on a teammate's window: its update never ran, the frame makes the picture
+    loot_ration = { picture = "K-ration" }
+    assert(loadfile(BASE .. "script_spoils.lua"))()
+    check(rawget(_G, "loot_Beute") == nil, "(nothing made at load)")
+    germanSide.spoilsLooks()
+    check(loot_Beute == loot_ration and type(lootText_Beute) == "string", "the crate's picture and hover line exist")
 
     -- this mod's own sounds, by their own names
     local src = {}

@@ -48,11 +48,18 @@ function G.nameSourceForCoop(src, name)
 end
 
 -- a teammate's window, every frame while they watch a co-op battle
+-- Everything this mod's update makes that a drawing or a tooltip reads by name. A global the
+-- host makes in its update and a teammate's never does is drawn as nothing at best and crashes
+-- their game at worst (0.14.1, friend's game: the Beute crate, loot_Beute; the scoped G43 and
+-- G33/40 too). So every such thing is made here as well, looks only.
 function G.coopWatchFrame()
     if not (G.active and G.active()) then return end
     if G.rankPictures and love.graphics and love.graphics.newCanvas then G.rankPictures() end
     if G.applyRibbons and G.ribbonsGerman then G.applyRibbons(G.ribbonsGerman()) end
     if G.coopVoiceGlobals then G.coopVoiceGlobals() end
+    if G.spoilsLooks then G.spoilsLooks() end -- the Beute crate's picture and hover line
+    if G.gunLooks then G.gunLooks() end -- the scoped rifles' pictures, the gun menu's names
+    if G.updateVehicleButtons then G.updateVehicleButtons() end -- the vehicle menu's names
 end
 ext.watchFrame[#ext.watchFrame + 1] = G.coopWatchFrame
 

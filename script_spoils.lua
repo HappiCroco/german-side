@@ -52,6 +52,10 @@ local function ready()
     return true
 end
 
+-- the crate's picture and hover line on a co-op teammate's window (script_coop.lua): the host
+-- makes them when it drops the first crate, and their game would draw a crate it has no picture for
+G.spoilsLooks = ready
+
 function G.dropBeute(dude)
     if type(player.lootables) ~= "table" or not ready() then return nil end
     local crate = {
