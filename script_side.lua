@@ -101,6 +101,7 @@ end
 function G.choose(side)
     if not G.SIDES[side] or type(player) ~= "table" or player.gameType == 1 then return end
     click()
+    G.menuSide = side
     if G.chosenSide() == side then return end
     G.tradeMirror(player)
     player.gsWantSide = side
@@ -163,6 +164,7 @@ function G.drawMenu()
     if menuPage ~= 1 or type(player) ~= "table" then return end
     local a = uiFade or 255
     local chosen = G.chosenSide()
+    G.menuSide = chosen -- (what CO-OP CLASSIC puts on the co-op's profile, menu_classicButton below)
     local mx, my = love.mouse.getPosition()
     local font = love.graphics.getFont()
     love.graphics.setFont(nonoFont or font)
@@ -199,7 +201,23 @@ end
 -- Opening Classic: remember the menu's choice, the game then swaps the menu profile
 -- for the Classic save.
 local vanillaClassicButton = menu_classicButton
+
+-- The co-op mod's CO-OP CLASSIC (mnb_coop) puts its own profile in place of yours before it
+-- opens Classic (coop_campaign.lua classic.enter), and that profile never saw the switch above.
+-- So the side last shown on the main menu (G.menuSide, your own profile's) is put on it, its
+-- Classic numbers traded the way the switch trades them: the host picks the side for the team
+-- on the main menu, as for a game alone. (Teammates follow the host's battle, whatever theirs.)
+local function coopClassicOpening()
+    local c = rawget(_G, "mnbCoop")
+    local classic = type(c) == "table" and type(c.campaign) == "table" and c.campaign.classic
+    return type(classic) == "table" and classic.active == true
+end
+
 function menu_classicButton(...)
+    if coopClassicOpening() and type(player) == "table" and G.menuSide and G.chosenSide() ~= G.menuSide then
+        G.tradeMirror(player)
+        player.gsWantSide = G.menuSide
+    end
     G.pendingSide = G.chosenSide()
     return vanillaClassicButton(...)
 end
