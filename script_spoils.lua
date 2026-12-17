@@ -140,3 +140,12 @@ function love.update(dt, ...)
     G.checkCaptures()
     return unpack(results)
 end
+
+-- A crate can be on the ground before one drops this session: a battle loaded from a save
+-- (crash 2026-12-17: drawFiles.lua:210 drawing loot_Beute, whose picture is made at the first
+-- drop). So the picture is made before every battle draw, on either side.
+local vanillaDrawState0 = drawState0
+function drawState0(...)
+    if rawget(_G, "loot_" .. G.BEUTE) == nil then ready() end
+    return vanillaDrawState0(...)
+end

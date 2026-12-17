@@ -31,13 +31,30 @@ function love.load()
     player = { gameType = 1, gsSide = "german", mnb2SubGame = 0, deployedTroops = squad() }
     love.update(0.1)
     local rifle, medic, cdo, npc = unpack(player.deployedTroops)
-    check(rifle.maxHealth == 50 and rifle.health == 50 and rifle.skill == 15 and rifle.morale == 50,
-        "your rifleman: 50 health, skill 15 (the Wehrmacht's level), morale 50")
-    check(medic.skill == 7 and medic.skill < rifle.skill, "your medic stays below the rifleman")
-    check(cdo.maxHealth == 60 and cdo.skill == 19 and cdo.morale == 80, "your commando stays above")
+    check(rifle.maxHealth == 50 and rifle.health == 50 and rifle.skill >= 12 and rifle.skill <= 18 and rifle.morale == 50,
+        "your rifleman: 50 health, skill 12-18 (the Wehrmacht's), morale 50: " .. rifle.skill)
+    check(medic.skill >= 6 and medic.skill <= 9, "your medic shoots at half: " .. medic.skill)
+    check(cdo.maxHealth == 60 and cdo.skill >= 17 and cdo.skill <= 23 and cdo.morale == 80, "your commando: +5")
     check(npc.maxHealth == 75 and npc.skill == 15, "soldiers you don't control keep their numbers")
+    local skillNow = rifle.skill
     love.update(0.1)
-    check(rifle.maxHealth == 50 and rifle.skill == 15, "turned once, not every frame")
+    check(rifle.maxHealth == 50 and rifle.skill == skillNow, "turned once, not every frame")
+    -- a plain number: every value of the range comes, nothing outside it
+    local seen, outside = {}, 0
+    for _ = 1, 3000 do
+        local s = G.rollSkill(nil, "rifle")
+        seen[s] = true
+        if s < 12 or s > 18 then outside = outside + 1 end
+    end
+    local all = true
+    for s = 12, 18 do all = all and seen[s] == true end
+    check(outside == 0 and all, "the plain German's skill: 12 to 18, every one of them, nothing else")
+    local officerMin, officerMax = 99, 0
+    for _ = 1, 3000 do
+        local s = G.rollSkill({ 22, 28 }, "officer")
+        officerMin, officerMax = math.min(officerMin, s), math.max(officerMax, s)
+    end
+    check(officerMin == 27 and officerMax == 33, "an SS officer: the SS's 22-28, +5")
 
     spawnAxisTroops(1000, 300, "")
     local gi = player.deployedTroops[#player.deployedTroops]

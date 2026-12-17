@@ -30,12 +30,15 @@ local MENUS = {
         { "sprites/comms_skill_2.png", "goliath" }, { "sprites/comms_skill_3.png", "leFHStrike" },
         { "ui/airSuperiority.png", "faustDrop" }, { "ui/sitRepIcon.png", "lagebericht" },
         { "ui/playerSkillIcon23.png", "me262" }, { "ui/groundAttack.png", "stuka" } } },
+    -- the command menu's Ranger training, Sturmausbildung here (script_vehicles.lua MATCH_PICTURES)
+    { title = "command", buttons = { { "ui/rangerTraining.png", "jaeger" } } },
 }
 
 function love.load()
     os.execute('mkdir "' .. (HERE .. "/out"):gsub("/", "\\") .. '" 2>nul')
     whiteCircle = readImage(SRC .. "/sprites/whiteCircle.png")
     sitRepIcon = readImage(SRC .. "/ui/sitRepIcon.png") -- the Lagebericht icon is the game's, recoloured
+    k98 = readImage(SRC .. "/sprites/k98.png") -- the Sturmausbildung's rifle (the game loads it by path)
     germanSide = {}
     assert(loadfile(BASE .. "script_icons.lua"))()
     assert(loadfile(BASE .. "script_menuIcons.lua"))()

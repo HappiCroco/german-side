@@ -127,26 +127,88 @@ end
 -- ---------------------------------------------------------------- the gun menu
 -- Its buttons' texts (read when the buttons are made each frame, urb_engine ~44664), swapped
 -- while a Classic match is on; the clicks still buy the US gun, re-armed right after.
-local TEXTS = {
-    mnb2Gearbar = "ZB vz. 26 light machine gun (tier 1 LMG) [3tp]",
-    mnb2Gearsten = "MP 40 sub machine gun (tier 1 SMG) [1tp]",
-    mnb2Gearm3 = "Beretta 38 (tier 2 SMG) [3tp]",
-    mnb2Geartommy = "MP 41 (tier 3 SMG) [4tp]",
-    mnb2Gearm1Carbine = "SVT-40, captured (tier 1 carbine) [3tp]",
-    mnb2Gearm2Carbine = "VG 1-5 (tier 2 carbine) [4tp]",
-    mnb2Gearm2CarbineA1 = "StG 44 (tier 3 auto carbine) [5tp]",
-    mnb2Gearm1 = "Kar98k (tier 1 rifle) [3tp]",
-    mnb2Gearm1941 = "Gewehr 43 (tier 2 semi rifle) [4tp]",
-    mnb2Geart20 = "FG 42 (tier 3 semi rifle) [5tp]",
-    mnb2Gearbren = "MG 15 machine gun (tier 1 machine gun) [3tp]",
-    mnb2Gearm1919 = "MG 34 machine gun (tier 2 machine gun) [5tp]",
-    mnb2Gearvicker = "MG 42 machine gun (tier 3 machine gun) [7tp]",
-    mnb2GearscopedGarand = "Scoped G43 (Tier 1 Sniper rifle) [3tp]",
-    mnb2GearscopedSpringfield = "Scoped Kar98k (Tier 2 Sniper rifle) [4tp]",
-    mnb2GearscopedEnfield = "Scoped G33/40 (Tier 3 Sniper rifle) [5tp]",
-    mnb2Gearspringfield = "Gewehr 98 (long range little marvel) [2tp]",
+-- Prices (owner, 2026-12-17: "the weapons need to be toned down", 7 for an MG 42 "is not worth"
+-- with how long these men live; "not 3, but not 7"): about half the game's, rounded up.
+-- The game asks its price twice, in the button (mnb2.lua ~1493-1928: player.tp >= N) and when
+-- the soldier is clicked (troopClick, urb_engine.lua:3069-3394: the check and player.tp - N, or
+-- free on ribbon 69's 1-in-10), keyed by mousePrompt. Both calls get the difference lent to
+-- player.tp for their length and taken back after, so you pay ours, the ribbon still works,
+-- and nothing of the game's is copied.
+G.GUN_SHOP = {
+    { button = "mnb2Gearsten", prompt = 44, game = 1, tp = 1, text = "MP 40 sub machine gun (tier 1 SMG)" },
+    { button = "mnb2Gearm3", prompt = 45, game = 3, tp = 2, text = "Beretta 38 (tier 2 SMG)" },
+    { button = "mnb2Geartommy", prompt = 46, game = 4, tp = 2, text = "MP 41 (tier 3 SMG)" },
+    { button = "mnb2Gearm1Carbine", prompt = 47, game = 3, tp = 2, text = "SVT-40, captured (tier 1 carbine)" },
+    { button = "mnb2Gearm2Carbine", prompt = 48, game = 4, tp = 2, text = "VG 1-5 (tier 2 carbine)" },
+    { button = "mnb2Gearm2CarbineA1", prompt = 49, game = 5, tp = 3, text = "StG 44 (tier 3 auto carbine)" },
+    { button = "mnb2Gearm1", prompt = 50, game = 3, tp = 2, text = "Kar98k (tier 1 rifle)" },
+    { button = "mnb2Gearm1941", prompt = 51, game = 4, tp = 2, text = "Gewehr 43 (tier 2 semi rifle)" },
+    { button = "mnb2Geart20", prompt = 52, game = 5, tp = 3, text = "FG 42 (tier 3 semi rifle)" },
+    { button = "mnb2Gearbren", prompt = 53, game = 3, tp = 2, text = "MG 15 machine gun (tier 1 machine gun)" },
+    { button = "mnb2Gearm1919", prompt = 54, game = 5, tp = 3, text = "MG 34 machine gun (tier 2 machine gun)" },
+    { button = "mnb2Gearvicker", prompt = 56, game = 7, tp = 4, text = "MG 42 machine gun (tier 3 machine gun)" },
+    { button = "mnb2GearscopedGarand", prompt = 57, game = 3, tp = 2, text = "Scoped G43 (Tier 1 Sniper rifle)" },
+    { button = "mnb2GearscopedSpringfield", prompt = 58, game = 4, tp = 2, text = "Scoped Kar98k (Tier 2 Sniper rifle)" },
+    { button = "mnb2GearscopedEnfield", prompt = 59, game = 5, tp = 3, text = "Scoped G33/40 (Tier 3 Sniper rifle)" },
+    { button = "mnb2Gearbar", prompt = 106, game = 3, tp = 2, text = "ZB vz. 26 light machine gun (tier 1 LMG)" },
+    { button = "mnb2Gearspringfield", prompt = 99, game = 2, tp = 1, text = "Gewehr 98 (long range little marvel)" },
+    { button = "mnb2Gearshotgun", prompt = 76, game = 2, tp = 1, text = "Shotgun (close range little marvel)" },
 }
+local TEXTS = {}
+local SHOP_BY_PROMPT, SHOP_BY_BUTTON = {}, {}
+for _, s in ipairs(G.GUN_SHOP) do
+    if s.text then TEXTS[s.button] = s.text .. " [" .. s.tp .. "tp]" end
+    SHOP_BY_PROMPT[s.prompt], SHOP_BY_BUTTON[s.button] = s, s
+end
 G.GUN_MENU_TEXTS = TEXTS
+
+-- run fn with the difference lent: player.tp + (game - ours) during the call. If the game
+-- charged its price, the lent part was in it (you paid ours); if it charged nothing (only the
+-- button, no TP, ribbon 69's free gun), the loan comes back.
+local function atOurPrice(s, fn, ...)
+    local lend = (active() and s and type(player) == "table" and type(player.tp) == "number") and (s.game - s.tp) or 0
+    if lend <= 0 then return fn(...) end
+    local lent = player.tp + lend
+    player.tp = lent
+    local results = { pcall(fn, ...) }
+    if type(player.tp) == "number" and lent - player.tp <= 0 then player.tp = player.tp - lend end
+    if not results[1] then error(results[2], 0) end
+    return unpack(results, 2)
+end
+
+for _, s in ipairs(G.GUN_SHOP) do
+    local name = s.button .. "Button"
+    local vanillaGear = rawget(_G, name)
+    if type(vanillaGear) == "function" then
+        _G[name] = function(...) return atOurPrice(s, vanillaGear, ...) end
+    end
+end
+
+-- Sturmausbildung, the game's Ranger training (mousePrompt 27, troopClick urb_engine.lua:2982):
+-- once a man, +5 skill and max health, and the Garand (here a Kar98k) for anyone but MG gunners,
+-- snipers and commandos. Most groups here carry better guns than the rifle, so (owner,
+-- 2026-12-17) the training only replaces these; anyone else keeps the gun he had.
+G.TRAINING_SWAPS = { g98 = true, springfield = true, vg15 = true, m2Carbine = true }
+
+local vanillaTroopClick = troopClick
+function troopClick(idz, ...)
+    local trainee, gun
+    if active() and tonumber(mousePrompt) == 27 and type(convertedId) == "function" and type(player) == "table" then
+        local i = convertedId(idz)
+        local d = type(i) == "number" and player.deployedTroops[i]
+        if type(d) == "table" and d.ranger ~= 1 and type(d.weapon) == "table" then
+            trainee, gun = d, {}
+            for k, v in pairs(d.weapon) do gun[k] = v end
+        end
+    end
+    local results = { atOurPrice(SHOP_BY_PROMPT[tonumber(mousePrompt)], vanillaTroopClick, idz, ...) }
+    if trainee and trainee.ranger == 1 and not G.TRAINING_SWAPS[gun.tag] and trainee.weapon.tag ~= gun.tag then
+        local w = trainee.weapon
+        for k in pairs(w) do w[k] = nil end
+        for k, v in pairs(gun) do w[k] = v end
+    end
+    return unpack(results)
+end
 
 local saved = nil
 function G.updateGunTexts()

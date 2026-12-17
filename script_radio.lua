@@ -274,10 +274,33 @@ function G.orderMenuButtons(menu)
 end
 function G.orderRadioButtons() return G.orderMenuButtons(3) end
 
+-- The game picks the hovered button (its description, mnb2MouseOver) inside buttonEngine
+-- (urb_engine.lua ~44844), before the move above, so it named the button that used to sit
+-- there. Pick it again from the moved buttons.
+function G.hoverMenuButton(menu)
+    local slots = slotOf[menu]
+    if type(buttons) ~= "table" or not slots then return nil end
+    local mx = love.mouse.getX() + player.screenx
+    local my = love.mouse.getY() + player.screeny
+    for _, b in ipairs(buttons) do
+        if type(b) == "table" and slots[b.label] and b.status == "active" and b.mouseOver == true
+            and mx > b.X and mx < b.X + b.width and my > b.Y and my < b.Y + b.height then
+            mnb2MouseOver = b.label
+            mouseOverText = ""
+            activeButton = 1
+            return b.label
+        end
+    end
+    return nil
+end
+
 local vanillaButtonEngine = buttonEngine
 function buttonEngine(...)
     local results = { vanillaButtonEngine(...) }
-    if on() and slotOf[mnb2MenuDisplay] then G.orderMenuButtons(mnb2MenuDisplay) end
+    if on() and slotOf[mnb2MenuDisplay] then
+        G.orderMenuButtons(mnb2MenuDisplay)
+        G.hoverMenuButton(mnb2MenuDisplay)
+    end
     return unpack(results)
 end
 

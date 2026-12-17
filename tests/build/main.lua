@@ -59,7 +59,14 @@ function love.load()
         and buttons[1].y == 610 - 23 and buttons[1].x - buttons[2].x == 46,
         "without modLibrary: road, big trench, 6 buildings, 7 ruins on modLibrary's own second row (y 610, 46 apart)")
     check(buttons[15].x + 23 - player.screenx > 400, "all 15 fit on the screen")
-    check(buttons[1].tip:find("3tp") and buttons[2].tip:find("8tp"), "their prices on the tooltips")
+    check(buttons[1].tip:find("3tp") and buttons[2].tip:find("16tp"), "their prices on the tooltips")
+    check(G.BUILD[2].cost == 16 and G.RUINS[#G.RUINS].id == "oldWall" and G.RUINS[#G.RUINS].cost == 14
+        and G.RUINS[#G.RUINS].tip:find("14tp"), "the big trench 16 TP, the old wall 14 (good cover over much ground)")
+    -- the price, and a house's tools after it: [Ntp] or [Ntp + shovel + toolbox]
+    for _, b in ipairs(G.BUILD) do
+        local want = b.needs == "tools" and "%[" .. b.cost .. "tp %+ shovel %+ toolbox%]$" or "%[" .. b.cost .. "tp%]$"
+        check(b.tip:find(want), b.id .. "'s tooltip ends with its price and needs: " .. b.tip)
+    end
 
     -- arming: not enough TP, then enough
     gsBuild_roadButton()
@@ -92,7 +99,7 @@ function love.load()
     pioneer = true
     gsBuild_trenchButton(); mousePromptLock = 0
     love.mousereleased(500, 300, 1)
-    check(trenches[1] == 600 and player.tp == 9, "the big trench (the game's createSuperTrench2) for 8 TP")
+    check(trenches[1] == 600 and player.tp == 1, "the big trench (the game's createSuperTrench2) for 16 TP")
     -- without our prompt the game's release runs as ever
     gameLog = {}
     love.mousereleased(500, 300, 1)

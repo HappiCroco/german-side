@@ -70,11 +70,13 @@ function love.load()
     G.enemyBreaks(scout)
     check(scout.gsRout and scout.gsRoutX < scout.x and scout.gsRoutX <= 0,
         "the Scout routs west to the map edge: " .. tostring(scout.gsRoutX))
+    check(scout.speed == 95, "at his own quick pace, not 1.6 times it: " .. tostring(scout.speed))
     spawnAxisTroops(alliedFrontLine() + 900, 360, "")
     local gi = player.deployedTroops[#player.deployedTroops]
     gi.retreating = 1
     G.enemyBreaks(gi)
     check(gi.gsRout and gi.gsRoutX > gi.x, "a GI in front of your line still routs east")
+    check(gi.speed == 80, "a GI (50) runs at 80: " .. tostring(gi.speed))
 
     -- 3. the extra rolls: about as many again as the game's own
     local counts, real = {}, {}

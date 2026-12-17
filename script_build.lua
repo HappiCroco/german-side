@@ -54,10 +54,12 @@ local function withFirstRoll(value, fn, ...)
 end
 
 G.BUILD = {
-    { id = "road", label = "gsBuild_road", cost = 3, prompt = 9101, icon = "road", kind = "road",
+    { id = "road", label = "gsBuild_road", cost = 3, prompt = 9101, icon = "build_road", kind = "road",
       tip = "Straße: a road across the field; Feldgendarmen on it may wave in a vehicle [3tp]" },
-    { id = "trench", label = "gsBuild_trench", cost = 8, prompt = 9102, icon = "bigTrench", kind = "trench",
-      tip = "Großer Graben: a long zigzag trench across the field, good cover [8tp]" },
+    -- 16 (owner, 2026-12-17: it and the Alte Mauer "more pricier", good cover over a lot of
+    -- ground): the game's trench is 4 TP for 200 px (mnb2Trench), this one spans the field
+    { id = "trench", label = "gsBuild_trench", cost = 16, prompt = 9102, icon = "build_trench", kind = "trench",
+      tip = "Großer Graben: a long zigzag trench across the field, good cover [16tp]" },
 }
 
 -- needs: "tools" (a shovel man and a toolbox man), "pioneer"; list/anchor: where the builder puts
@@ -65,44 +67,47 @@ G.BUILD = {
 -- and the ghost show; full: the full height of the field (only the click's x counts); room: the
 -- footprint kept clear of other buildings (px from its middle)
 G.HOUSES = {
-    { id = "tinyHouse", name = "Häuschen", cost = 6, room = 120, make = function() call("createTinyHouse") end,
+    { id = "tinyHouse", icon = "build_tinyHouse", name = "Häuschen", cost = 6, room = 120, make = function() call("createTinyHouse") end,
       what = "a small house, cover 50" },
-    { id = "bigHouse", name = "Großes Haus", cost = 9, room = 170, make = function() call("createBigHouse") end,
+    { id = "bigHouse", icon = "build_bigHouse", name = "Großes Haus", cost = 9, room = 170, make = function() call("createBigHouse") end,
       what = "an L-shaped house, cover 50" },
-    { id = "workshop", name = "Werkstatt", cost = 10, room = 200, make = function() call("createWorkshop") end,
+    { id = "workshop", icon = "build_workshop", name = "Werkstatt", cost = 10, room = 200, make = function() call("createWorkshop") end,
       what = "a workshop, cover 50, stands up to blasts" },
-    { id = "mediumGermanBuilding", name = "Stadthaus", cost = 12, room = 230,
+    { id = "mediumGermanBuilding", icon = "build_mediumGermanBuilding", name = "Stadthaus", cost = 12, room = 230,
       make = function(x, y) call("createMediumGermanBuilding", x, y) end, what = "a stone town house, cover 50, stands up to blasts" },
-    { id = "cityBlock", name = "Häuserblock", cost = 16, room = 340, make = function(x, y) call("createCityBlock", x, y) end,
+    { id = "cityBlock", icon = "build_cityBlock", name = "Häuserblock", cost = 16, room = 340, make = function(x, y) call("createCityBlock", x, y) end,
       what = "a whole town block, cover 50" },
-    { id = "manor", name = "Herrenhaus", cost = 20, room = 280, full = true, make = function() call("createManor") end,
+    { id = "manor", icon = "build_manor", name = "Herrenhaus", cost = 20, room = 280, full = true, make = function() call("createManor") end,
       what = "staff HQ, officers +2 ranks, cover 65" },
 }
 G.RUINS = {
-    { id = "ruins1", name = "Trümmer", cost = 4, room = 100, make = function() call("createRuins1") end, what = "cover 41" },
-    { id = "ruins2", name = "Trümmerhaufen", cost = 4, room = 100, make = function() call("createRuins2") end, what = "cover 41" },
-    { id = "achRuins1", name = "Stadtruine", cost = 5, room = 130, scale = 0.7,
+    { id = "ruins1", icon = "build_ruins1", name = "Trümmer", cost = 4, room = 100, make = function() call("createRuins1") end, what = "cover 41" },
+    { id = "ruins2", icon = "build_ruins2", name = "Trümmerhaufen", cost = 4, room = 100, make = function() call("createRuins2") end, what = "cover 41" },
+    { id = "achRuins1", icon = "build_achRuins1", name = "Stadtruine", cost = 5, room = 130, scale = 0.7,
       make = function(x, y) withFirstRoll(1, createAachenBlock, x, y) end, what = "cover 41" },
-    { id = "achRuins2", name = "Mauerreste", cost = 5, room = 130, scale = 0.7,
+    { id = "achRuins2", icon = "build_achRuins2", name = "Mauerreste", cost = 5, room = 130, scale = 0.7,
       make = function(x, y) withFirstRoll(3, createAachenBlock, x, y) end, what = "two walls, cover 50" },
-    { id = "bigRuin", name = "Große Ruine", cost = 6, room = 160, make = function(x) call("createHogBigRuin", x) end,
+    { id = "bigRuin", icon = "build_bigRuin", name = "Große Ruine", cost = 6, room = 160, make = function(x) call("createHogBigRuin", x) end,
       what = "cover 40" },
-    { id = "fortRuined", name = "Turmruine", cost = 7, room = 170, scale = 0.65, iconZoom = 2,
+    { id = "fortRuined", icon = "build_fortRuined", name = "Turmruine", cost = 7, room = 170, scale = 0.65, iconZoom = 2,
       make = function() call("createRuinedTower") end,
       what = "a round ruined tower, cover 50" },
-    { id = "oldWall", name = "Alte Mauer", cost = 8, room = 90, full = true, make = function(x) call("createOldWall2", x) end,
+    -- 14 (owner, 2026-12-17, with the Großer Graben): full height, cover 64, over a lot of ground
+    { id = "oldWall", icon = "build_oldWall", name = "Alte Mauer", cost = 14, room = 90, full = true, make = function(x) call("createOldWall2", x) end,
       what = "a stone wall across the field, cover 64" },
 }
 for _, h in ipairs(G.HOUSES) do
     h.kind, h.needs, h.list, h.anchor, h.picture = "house", "tools", "buildings", h.id, h.id .. "_roof"
     h.label, h.prompt = "gsBuild_" .. h.id, nil
-    h.tip = h.name .. ": " .. h.what .. ". Shovel + toolbox men [" .. h.cost .. "tp]"
+    -- what it takes after the price (owner, 2026-12-17: "XTP plus ... shovel"; a pioneer, as for
+    -- every build, goes without saying: "what matters more is shovel + toolbox")
+    h.tip = h.name .. ": " .. h.what .. " [" .. h.cost .. "tp + shovel + toolbox]"
     G.BUILD[#G.BUILD + 1] = h
 end
 for _, r in ipairs(G.RUINS) do
     r.kind, r.needs, r.list, r.anchor, r.picture = "ruin", "pioneer", "deco", r.id, r.id
     r.label, r.prompt = "gsBuild_" .. r.id, nil
-    r.tip = r.name .. ": " .. r.what .. ", pioneer [" .. r.cost .. "tp]"
+    r.tip = r.name .. ": " .. r.what .. " [" .. r.cost .. "tp]"
     G.BUILD[#G.BUILD + 1] = r
 end
 

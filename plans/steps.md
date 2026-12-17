@@ -487,6 +487,15 @@ engine.
       grenade 220-360 px ahead as they arrive (the game's fragThrow1 -> throwSmoke, as smokeOut does) and
       keep one more; a Scout who breaks behind your line routs west to the map edge, not east through
       your men (where he was taken prisoner). tests/blitzGame runs it in the real game headless.
+    - script_engineers.lua (owner, 2026-12-17, after 0.15.0: US engineers dig in "using data such as where
+      death happens, lines of sight"): teams of 2 from wave 10 (25% a wave) and a "Combat engineers" blitz.
+      Site = best of a grid 350-1200 px ahead of your line: deaths near it (fading map, half life 180 s) x3,
+      your men it sees (G.sees: los2's rules from a spot, blockers gathered once, 20 px steps; ~2 ms a search)
+      x2, distance from your men x2; never within 320 px of them, in a building/water/cover. The first engineer
+      there throws smoke toward your nearest man (the game's throwSmoke), then they dig the game's foxhole
+      (createImprovisedTrench, 8 s) and trench (createMNB2Trench, 25 s more). Up to 5 Americans hold a work
+      (places along its cover, momentum -30) while it sees your men. Routing speed capped (routTop 80: Scouts
+      ran at 150). tests/engineersGame.
     - Radio menu, German (owner picked my list, 2026-12-17): ten calls renamed (texts in script_vehicles.lua
       TEXTS); four new ones in the US-only calls' buttons, at the game's prices, through its radio procedure
       (script_radio.lua, a patched line before soldierAI's callID chain): bomb drop -> 2 Goliaths (drive to
@@ -621,6 +630,25 @@ engine.
       tools/iconPreview build_row_x3.png). tests/buildGame runs the REAL builders headless (the vcBot's
       headless game) and a minute of battle with all 13 on the field. Sheet of every building:
       tools/buildingPreview.
+
+21. **Skill as a plain number** (2026-12-17, owner: "replace the whole skill dice ... a straightforward
+    number"; some groups had rare sharpshooters, the game's exploding roll scaled down has no top).
+    G.rollSkill (script_hardMode.lua): a uniform roll in the group's range (G.GROUPS skill = { lo, hi },
+    the old levels +-3: Volkssturm 7-13, Wehrmacht 12-18 (also the starting men, paradrops: G.PLAIN_SKILL),
+    Volksgrenadier and Luftwaffe 10-16, Jäger 15-21, FJ 19-25, Feld 7-13, SS 22-28, Brandenburger 27-33),
+    then the job (G.JOB_SKILL: medic and crew half, the game's rule; sniper, commando, officer +5).
+    Officers: +5 (was: at least group + 10, and +25 health). Checked first (owner's rule: "if it's 6 for
+    the majority, keep the differences"): the game's Germans are skill 6 (spawnAxisTroops), Volkssturm,
+    VG, Jäger, Feld and officers unchanged (officify/createOfficer: tag, rank, gun; createOfficer morale
+    100; no health), Luftwaffe x0.85 (5), FJ +5 (11), SS +10 (16). So the differences stay ours.
+    Level-ups (the game's +d10 per level, 4 levels) are still unscaled: next lever if veterans run hot.
+    Same day, the bar: Wehrmacht first, then by price, jobs by price; sniper and mortar the Wehrmacht's
+    alone, MG where the game's unit has MGs (Luft, VG, FJ, SS), Panzerschreck Wehrmacht/Volks/VG; squads of
+    3 (VG 4, Feld and Brandenburger 2); a free man rolls 1 in 100 before the job table. Prices from the
+    Wehrmacht at 3 (owner: "doable" with prisoners, supplies, a capture cam net behind the lines):
+    Wehrmacht 3, Volkssturm 2, Luft/Feld/VG/Jäger 4, FJ 5, Brandenburger 6, SS 7; jobs + the game's own
+    gap over its rifleman (medic/crew/officer 0, pioneer/radio/AT +1, MG/sniper/mortar +2), so a
+    Wehrmacht squad costs the game's price for one man. If it plays too tight: cut all by a third.
 
 ## Later
 - US-style enemy waves and support (the "brains" where the feel needs them).

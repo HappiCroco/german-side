@@ -32,6 +32,9 @@ G.MORALE = {
     -- (2026-11-29): mass hysteria; each man breaks on his own now, as your men do in the game
     spread = 0, spreadRange = 250,
     routMin = 1500, routMax = 2500, routTime = 15, routSpeed = 1.6, holdBack = 60, mapEnd = 14000,
+    -- the fastest a rout pushes a man (a GI walks 50 in Classic: 80 running); one already faster
+    -- keeps his own pace (owner, 2026-12-17: the Scouts, 95, ran off at 150 "super fast")
+    routTop = 80,
 }
 
 local function on()
@@ -88,7 +91,7 @@ function G.enemyBreaks(soldier)
     soldier.gsRoutY = soldier.y
     if type(soldier.speed) == "number" then
         soldier.gsRoutSpeed = soldier.speed
-        soldier.speed = soldier.speed * M.routSpeed
+        soldier.speed = math.max(soldier.speed, math.min(soldier.speed * M.routSpeed, M.routTop))
     end
     local cry = G.originalSound and G.originalSound("panic" .. randNbr(13)) or rawget(_G, "panic" .. randNbr(13))
     if cry and cry.clone then

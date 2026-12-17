@@ -47,82 +47,107 @@ end
 -- the Volkssturm scrapes by), and the lists are the game's own for that German unit
 -- (ai.lua createFJs, createFelds, createLuft, createSS, createVolksSturm, jagerify; their
 -- MGs come with the MG job), the Jäger's widened by the owner with the MP 40 and FG 42.
--- Prices: the owner's first test (2026-11-27) found the first ones far too dear for men
--- this weak, so a plain German is 1 TP (the game's rifleman, three times his worth, is 3).
--- skillAt: the group's combat skill for a typical man (owner, 2026-12-14: "buying a more
--- expensive unit makes more sense"; Volkssturm ~10, Wehrmacht ~15, Luftwaffe ~13, Feld ~10,
--- Fallschirmjäger 20-25, Brandenburger ~30, "carbon copies of the US soldiers"; the Jäger's
--- and the SS's are ours). His German skill (the plain man's, G.PLAIN_SKILL) is scaled to it,
--- so his own roll and his job (medic lower, sniper higher) still show.
+-- Prices (owner, 2026-12-17: "the Wehrmacht costs 3 TP and we start from there"; "if you get
+-- prisoners and the supplies, it's doable"): a Wehrmacht squad costs what the game asks for
+-- one man of that job (rifleman 3 ... mortar 5), and the other groups are priced by their worth
+-- next to it: sqrt(skill x health) x men, plus their traits. (Before: 1 TP a Wehrmacht squad,
+-- from the first test of 2026-11-27, when the men were 2 a squad and weaker.)
+-- skill: the group's combat skill, a plain roll between the two (G.rollSkill, script_hardMode.lua;
+-- since 2026-12-17, owner: "a straightforward number", no rare sharpshooter), then the job's
+-- change (medic and crew half, sniper and officer +5). The levels (owner, 2026-12-14: "buying a
+-- more expensive unit makes more sense"; Volkssturm ~10, Wehrmacht ~15, Luftwaffe ~13, Feld ~10,
+-- Fallschirmjäger 20-25, Brandenburger ~30; the Jäger's and the SS's are ours), each +-3.
+-- The game's own Germans are nearly all skill 6, so these differences are ours, kept on purpose.
 -- The infantry tree (2026-12-16, owner; plans/steps.md step 20): the Wehrmacht is the main unit
--- (1 TP, every job); the Volkssturm costs 2 and loses the heavy jobs (noJobs), but its dead may
+-- (every job); the Volkssturm loses the heavy jobs (noJobs), but its dead may
 -- bring 4 more for free, the game's own Volkssturm rule (script_groups.lua); the Luftwaffe
 -- loses the sniper and the mortar, and its hold fast spreads (script_groups.lua).
-G.PLAIN_SKILL = 15
+-- Jobs (owner, 2026-12-17: the Wehrmacht "the only one" with the mortar, the marksman "and so
+-- on"; the others are bought for what they do themselves): the sniper and the mortar are the
+-- Wehrmacht's alone; the MG stays where the game's own unit carries MGs (createLuft, createFJs,
+-- createSS, createVolksGrenadier: MG 15 / MG 34 / MG 42 gunners), not the Jäger, Feldgendarmerie
+-- or Brandenburgers (the game gives them none); the Panzerschreck stays with the Wehrmacht, the
+-- Volkssturm (the Panzerfaust's own men) and the Volksgrenadiers. Medic, pioneer, radio man, crew
+-- and officer for every group but the Volkssturm's pioneer.
+-- The bar's order (owner, 2026-12-17: "the Wehrmacht on the first", "the purchase order"): the
+-- Wehrmacht first, then by price; at the same price the weaker first.
+-- Squads of 3 (owner, same day: "you're always buying for a group of 3"), but the
+-- Volksgrenadiers' 4, the Feldgendarmerie's 2 (150 health each: "300 effective health") and the
+-- Brandenburgers' 2 (commandos, endless grenades: three would be too strong).
 G.GROUPS = {
-    { id = "volks", name = "Volkssturm", cost = 2, men = 3, look = "volks", healthX = 0.5, moraleX = 0.5, skillAt = 10,
+    { id = "wehr", name = "Wehrmacht", cost = 3, men = 3, skill = { 12, 18 }, tip = "the plain German soldier" },
+    { id = "volks", name = "Volkssturm", cost = 2, men = 3, look = "volks", healthX = 0.5, moraleX = 0.5, skill = { 7, 13 },
       guns = { chance = 40, "g98", "g98", "g98", "vg15", "vg15", "mp40", "m38", "g43", "stg44" },
       noJobs = { gunner = true, sniper = true, mortar = true, engy = true },
       tip = "old men and boys: half health and morale, poor shots, their dead may be replaced" },
-    { id = "wehr", name = "Wehrmacht", cost = 1, men = 2, skillAt = 15, tip = "the plain German soldier" },
+    { id = "luft", name = "Luftwaffe", cost = 4, men = 3, look = "luft", health = 25, skill = { 10, 16 }, holdFast = true,
+      guns = { chance = 100, "mp40", "mp40", "mp40", "m38", "g43", "g43", "stg44", "stg44" },
+      noJobs = { at = true, sniper = true, mortar = true },
+      tip = "airmen on foot: tougher, poorer shots, they hold fast and steady the men near them" },
+    { id = "feld", name = "Feldgendarmerie", cost = 4, men = 2, look = "feld", health = 100, morale = 25, skill = { 7, 13 },
+      guns = { chance = 100, "mp41", "mp41", "mp41", "mp40", "mp40", "m38", "g43", "stg44", "g33" },
+      noJobs = { gunner = true, at = true, sniper = true, mortar = true },
+      tip = "military police: very tough, poor shots" },
     -- Volksgrenadiers (owner, 2026-12-16: "we're missing the Volksgrenadier"): the game's own
     -- (createVolksGrenadier, ai.lua:2357) are Wehrmacht numbers in bigger groups, 30% with a
     -- better gun from its list; "eager, inexperienced" (its unit text): a little more morale,
     -- a little less skill
-    { id = "vg", name = "Volksgrenadier", cost = 2, men = 4, look = "vg", skillAt = 13, morale = 10,
+    { id = "vg", name = "Volksgrenadier", cost = 4, men = 4, look = "vg", skill = { 10, 16 }, morale = 10,
       guns = { chance = 30, "mp40", "mp40", "m38", "g43", "g98", "stg44", "stg44" },
-      tip = "the last field troops: bigger squads, some better guns, eager but green" },
-    { id = "luft", name = "Luftwaffe", cost = 1, men = 2, look = "luft", health = 25, skillAt = 13, holdFast = true,
-      guns = { chance = 100, "mp40", "mp40", "mp40", "m38", "g43", "g43", "stg44", "stg44" },
       noJobs = { sniper = true, mortar = true },
-      tip = "airmen on foot: tougher, poorer shots, they hold fast and steady the men near them" },
-    { id = "jager", name = "Jäger", cost = 2, men = 3, look = "jager", speed = 10, detectX = 2, skillAt = 18,
-      guns = { chance = 100, "g33", "g33", "g33", "mp40", "mp40", "fg42" }, tip = "light infantry: quick, sharp-eyed" },
-    { id = "fj", name = "Fallschirmjäger", cost = 2, men = 2, look = "fj", health = 25, skillAt = 22, morale = 25,
+      tip = "the last field troops: bigger squads, some better guns, eager but green" },
+    { id = "jager", name = "Jäger", cost = 4, men = 3, look = "jager", speed = 10, detectX = 2, skill = { 15, 21 },
+      guns = { chance = 100, "g33", "g33", "g33", "mp40", "mp40", "fg42" },
+      noJobs = { gunner = true, at = true, sniper = true, mortar = true }, tip = "light infantry: quick, sharp-eyed" },
+    { id = "fj", name = "Fallschirmjäger", cost = 5, men = 3, look = "fj", health = 25, skill = { 19, 25 }, morale = 25,
       guns = { chance = 100, "mp40", "mp40", "mp40", "m38", "g43", "g43", "stg44", "stg44", "fg42", "fg42", "fg42", "fg42" },
+      noJobs = { at = true, sniper = true, mortar = true },
       tip = "paratroopers: tougher, better shots and guns" },
-    { id = "feld", name = "Feldgendarmerie", cost = 2, men = 2, look = "feld", health = 100, morale = 25, skillAt = 10,
-      guns = { chance = 100, "mp41", "mp41", "mp41", "mp40", "mp40", "m38", "g43", "stg44", "g33" },
-      tip = "military police: very tough, poor shots" },
+    -- pinResist: the game rolls it twice before a miss can pin a man, so 50 pins him a
+    -- quarter as often (no German panics on this side, so that is their edge instead).
+    -- Guns: the game's commando carries an SMG (the M3, the Beretta 38 here)
+    { id = "brand", name = "Brandenburger", cost = 6, men = 2, look = "frie", health = 35, skill = { 27, 33 }, morale = 30,
+      endlessFrags = true, pinResist = 50, guns = { chance = 100, "mp40", "mp40", "m38", "stg44", "stg44" },
+      noJobs = { gunner = true, at = true, sniper = true, mortar = true },
+      tip = "commandos: endless grenades, hard to pin down" },
     -- SS: 3 men since 2026-12-14 (owner: "pretty weak"; at 2 they were the worst buy per TP),
     -- harder to pin, and their fire scares the Americans more (script_morale.lua G.FEAR).
     -- Health +90: the game's own SS get +45 health twice (createSS, ai.lua:2186-2190; max health
     -- only once, a bug, but German soldiers aren't healed, so they simply have 140). Owner,
     -- 2026-12-16: "it feels like a feature": ours 140, max health too (a little below the
     -- Feldgendarmerie's 150).
-    { id = "ss", name = "SS", cost = 3, men = 3, look = "ss", health = 90, skillAt = 25, morale = 45, pinResist = 25,
+    { id = "ss", name = "SS", cost = 7, men = 3, look = "ss", health = 90, skill = { 22, 28 }, morale = 45, pinResist = 25,
       guns = { chance = 100, "mp40", "mp40", "mp40", "m38", "g43", "g43", "stg44", "stg44", "stg44", "stg44" },
+      noJobs = { at = true, sniper = true, mortar = true },
       tip = "tough, good shots, better guns, feared; counter-intelligence and counter-battery" },
-    -- pinResist: the game rolls it twice before a miss can pin a man, so 50 pins him a
-    -- quarter as often (no German panics on this side, so that is their edge instead).
-    -- Guns: the game's commando carries an SMG (the M3, the Beretta 38 here)
-    { id = "brand", name = "Brandenburger", cost = 4, men = 2, look = "frie", health = 35, skillAt = 30, morale = 30,
-      endlessFrags = true, pinResist = 50, guns = { chance = 100, "mp40", "mp40", "m38", "stg44", "stg44" },
-      tip = "commandos: endless grenades, hard to pin down" },
 }
 
--- the squad's other men: their job, by chance in % (never an officer, sniper or mortar)
+-- the squad's other men: riflemen, but a 1-in-EXTRA_JOB_DIE chance to roll for a job at all
+-- (owner, 2026-12-17: "a 1%, and then we roll for another job"), then by chance in % (never an
+-- officer, sniper or mortar)
+G.EXTRA_JOB_DIE = 100
 G.EXTRA_JOBS = { { "rifle", 75 }, { "gunner", 10 }, { "medic", 10 }, { "at", 5 } }
 
--- Jobs: the game's recruit type, the TP added to the group's price (extra) and the least the
--- job costs whatever the group (min; owner, 2026-12-16: "a minimum number", so a cheap group's
--- specialist is no shortcut). min 5 for the mortar = the game's own mortar man (5 TP).
+-- Jobs: the game's recruit type and the TP added to the group's price (extra): the game's own
+-- price for that job less its rifleman's 3 (mnb2CallMedic 3, Engy 4, Siggy 4, AT 4, Crew 3,
+-- Officer 3, Gunner 5, Sniper 5, Mortar 5; localisation.lua), so a Wehrmacht squad costs what the
+-- game asks for one man. By price (owner, 2026-12-17): the cheaper first.
 G.JOBS = {
-    { id = "rifle", name = "Schütze", type = "rifle", extra = 0, min = 0, icon = "spec_rifle", tip = "rifleman" },
-    { id = "medic", name = "Sanitäter", type = "medic", extra = 0, min = 0, icon = "spec_medic", tip = "medic" },
-    { id = "engy", name = "Pionier", type = "engy", extra = 0, min = 0, icon = "spec_engy", tip = "pioneer: builds" },
-    { id = "comms", name = "Funker", type = "comms", extra = 0, min = 0, icon = "spec_comms", tip = "radio man" },
-    { id = "at", name = "Panzerschreck", type = "AT", extra = 1, min = 2, icon = "spec_AT", tip = "anti-tank" },
-    { id = "gunner", name = "MG-Schütze", type = "gunner", extra = 1, min = 3, icon = "spec_gunner", tip = "machine gunner" },
-    { id = "sniper", name = "Scharfschütze", type = "sniper", extra = 2, min = 4, icon = "spec_sniper", tip = "sniper" },
-    { id = "mortar", name = "Granatwerfer", type = "mortarMan", extra = 3, min = 5, icon = "spec_mortarMan", tip = "mortar man" },
-    { id = "crew", name = "Besatzung", type = "crew", extra = 0, min = 0, icon = "spec_crew", tip = "vehicle crew" },
-    { id = "officer", name = "Offizier", type = "officer", extra = 1, min = 3, icon = "spec_officer", tip = "officer: leads and fights" },
+    { id = "rifle", name = "Schütze", type = "rifle", extra = 0, icon = "spec_rifle", tip = "rifleman" },
+    { id = "medic", name = "Sanitäter", type = "medic", extra = 0, icon = "spec_medic", tip = "medic" },
+    { id = "crew", name = "Besatzung", type = "crew", extra = 0, icon = "spec_crew", tip = "vehicle crew" },
+    { id = "officer", name = "Offizier", type = "officer", extra = 0, icon = "spec_officer", tip = "officer: leads and fights" },
+    { id = "engy", name = "Pionier", type = "engy", extra = 1, icon = "spec_engy", tip = "pioneer: builds" },
+    { id = "comms", name = "Funker", type = "comms", extra = 1, icon = "spec_comms", tip = "radio man" },
+    { id = "at", name = "Panzerschreck", type = "AT", extra = 1, icon = "spec_AT", tip = "anti-tank" },
+    { id = "gunner", name = "MG-Schütze", type = "gunner", extra = 2, icon = "spec_gunner", tip = "machine gunner" },
+    { id = "sniper", name = "Scharfschütze", type = "sniper", extra = 2, icon = "spec_sniper", tip = "sniper" },
+    { id = "mortar", name = "Granatwerfer", type = "mortarMan", extra = 2, icon = "spec_mortarMan", tip = "mortar man" },
 }
 
--- An officer you buy is worth buying to fight (owner, 2026-12-16): at least his group's skill
--- + skill, and more health (the game's officer recruit is a poor shot)
-G.OFFICER_FIGHTER = { skill = 10, health = 25 }
+-- An officer you buy: his group's roll +5 (G.JOB_SKILL, script_hardMode.lua; owner, 2026-12-17,
+-- was +10 and +25 health: the game's officers get no health, officify/createOfficer ai.lua:2291,
+-- 2536 change only the tag, the rank and the gun).
 
 local GROUP, JOB = {}, {}
 for _, g in ipairs(G.GROUPS) do GROUP[g.id] = g end
@@ -131,7 +156,7 @@ G.GROUP, G.JOB = GROUP, JOB
 
 function G.price(groupId, jobId)
     local j = JOB[jobId]
-    return math.max(GROUP[groupId].cost + j.extra, j.min or 0)
+    return GROUP[groupId].cost + j.extra
 end
 
 -- can this group take this job?
@@ -162,9 +187,8 @@ function G.applyGroup(d, g, jobId)
         d.maxHealth = math.max(1, math.floor(d.maxHealth * g.healthX + 0.5))
         d.health = math.max(1, math.floor(d.health * g.healthX + 0.5))
     end
-    if g.health then d.maxHealth = d.maxHealth + g.health; d.health = d.health + g.health end    if g.skillAt then d.skill = math.max(1, math.floor(d.skill * g.skillAt / G.PLAIN_SKILL + 0.5)) end
-    if g.skillX then d.skill = math.max(1, math.floor(d.skill * g.skillX)) end
-    if g.skill then d.skill = d.skill + g.skill end
+    if g.health then d.maxHealth = d.maxHealth + g.health; d.health = d.health + g.health end
+    if g.skill and G.rollSkill then d.skill = G.rollSkill(g.skill, jobId) end
     if g.moraleX and not marschall then d.morale = math.max(1, math.floor(d.morale * g.moraleX)) end
     if g.morale then d.morale = math.min(d.maxMorale or 100, d.morale + g.morale) end
     if g.speed and type(d.speed) == "number" then d.speed = d.speed + g.speed end
@@ -188,6 +212,7 @@ G.KEEPS_OWN_GUN = { gunner = true, sniper = true, engy = true, crew = true, sarg
 
 -- an extra man's job; a job his group can't take makes him a rifleman
 function G.extraJob(groupId)
+    if randNbr(G.EXTRA_JOB_DIE) ~= 1 then return "rifle" end
     local roll, sum = randNbr(100), 0
     for _, e in ipairs(G.EXTRA_JOBS) do
         sum = sum + e[2]
@@ -197,13 +222,6 @@ function G.extraJob(groupId)
         end
     end
     return "rifle"
-end
-
-function G.makeOfficerFighter(d, g)
-    local F = G.OFFICER_FIGHTER
-    if type(d.skill) == "number" then d.skill = math.max(d.skill, (g.skillAt or G.PLAIN_SKILL) + F.skill) end
-    if type(d.maxHealth) == "number" then d.maxHealth = d.maxHealth + F.health end
-    if type(d.health) == "number" then d.health = d.health + F.health end
 end
 
 -- A man who costs nothing (a squad's extra, an officer's free man) can't have his cost
@@ -242,7 +260,6 @@ local function enlist(g, jobId, cost)
     local d = player.deployedTroops[#player.deployedTroops]
     if G.reverseOwn then G.reverseOwn(d) end
     G.applyGroup(d, g, jobId)
-    if jobId == "officer" then G.makeOfficerFighter(d, g) end
     return d
 end
 

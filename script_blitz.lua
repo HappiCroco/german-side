@@ -102,6 +102,13 @@ G.AMERICAN_BLITZES = {
           "Cavalry recon troop: Greyhounds, M20s and Jeeps!!") },
     { id = "trucks", weight = 5, tanks = true,
       run = vehicles({ { "spawnOpel", 3 } }, "Deuce-and-a-halfs full of GIs are coming up the road!!") },
+    -- combat engineers who dig in where it counts, with riflemen to hold it (script_engineers.lua)
+    { id = "engineers", weight = 6, run = function()
+        local x = far()
+        if G.sendEngineers then G.sendEngineers(4, x) end
+        for _ = 1, 8 do call("spawnAxisTroops", x, 100 + randNbr(520), "") end
+        announce("Combat engineers are digging in!!")
+    end },
 }
 
 -- the game's own blitzes, held back inside its wave on this side (each counted as one due)

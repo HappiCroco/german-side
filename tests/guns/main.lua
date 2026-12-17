@@ -52,6 +52,23 @@ function love.load()
     local drawnM1, drawnEnfield
     function displayMNB2() drawnM1, drawnEnfield = side_m1, side_scopedEnfield end
     germanSide = { active = function() return player.gameType == 1 end }
+    -- the game's MG 42 purchase, cut down to its price checks (mnb2.lua:1854, urb_engine.lua:3272)
+    local said, bought, ribFree = 0, 0, false
+    function noTp() said = said + 1 end
+    function mnb2GearvickerButton()
+        if player.tp >= 7 then mousePrompt = 56 else noTp() end
+    end
+    function troopClick(idz)
+        if mousePrompt == 56 then
+            if player.tp >= 7 then
+                if not ribFree then player.tp = player.tp - 7 end
+                bought = bought + 1
+            else
+                noTp()
+            end
+        end
+        mousePrompt = 0
+    end
     assert(loadfile(BASE .. "script_weaponPictures.lua"))()
     assert(loadfile(BASE .. "script_weapons.lua"))()
     local G = germanSide
@@ -146,6 +163,28 @@ function love.load()
     check(drawnM1 == gameM1, "other menus untouched")
     -- texts
     check(mnb2Gearm1 == G.GUN_MENU_TEXTS.mnb2Gearm1, "the menu's texts are German in a Classic match")
+    check(mnb2Gearvicker:find("%[4tp%]"), "the MG 42's text shows our price: " .. mnb2Gearvicker)
+
+    -- the prices: about half the game's, the MG 42 4 instead of 7
+    for _, s in ipairs(G.GUN_SHOP) do
+        check(s.tp >= 1 and s.tp <= s.game and s.tp == math.max(1, math.ceil(s.game / 2)),
+            s.button .. ": " .. s.tp .. " TP (the game's " .. s.game .. ")")
+    end
+    player.tp = 4
+    mnb2GearvickerButton()
+    check(mousePrompt == 56 and player.tp == 4 and said == 0, "4 TP is enough to pick an MG 42 (the game asks 7)")
+    troopClick(1)
+    check(bought == 1 and player.tp == 0, "the MG 42 bought for 4 TP: " .. player.tp)
+    player.tp = 3
+    mnb2GearvickerButton()
+    check(mousePrompt ~= 56 and said == 1 and player.tp == 3, "3 TP is not enough: the game's no-TP answer, nothing taken")
+    player.tp, mousePrompt = 3, 56 -- (picked with 4, spent 1 elsewhere before the click)
+    troopClick(1)
+    check(bought == 1 and said == 2 and player.tp == 3, "short at the click: nothing bought, nothing taken")
+    player.tp, mousePrompt, ribFree = 5, 56, true
+    troopClick(1)
+    check(bought == 2 and player.tp == 5, "ribbon 69's free gun still free")
+    ribFree = false
 
     -- your supply drop's guns
     player.lootables = { { name = "side_tommy" }, { name = "side_shotgun" }, { name = "supplyCrate" } }
@@ -161,6 +200,9 @@ function love.load()
     love.update(0.016)
     check(campaign.weapon.tag == "m1", "Campaign: guns stay the game's")
     check(mnb2Gearm1 ~= G.GUN_MENU_TEXTS.mnb2Gearm1, "Campaign: the game's menu texts back")
+    player.tp, mousePrompt = 6, 56
+    troopClick(1)
+    check(bought == 2 and player.tp == 6, "Campaign: the game's price (7), 6 TP not enough")
 
     print(ok and "guns: all checks pass" or "guns: FAILED")
     love.event.quit(ok and 0 or 1)

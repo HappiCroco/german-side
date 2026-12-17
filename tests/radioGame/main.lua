@@ -142,6 +142,45 @@ function love.load()
         "the sitrep at the right end, the V-1 at the left, the back button after it: "
         .. tostring(xOf.mnb2SitRep) .. ", " .. tostring(xOf.mnb2B17) .. ", " .. tostring(xOf.mnb2Back))
 
+    -- each slot's description and click belong to the button now standing there
+    local function slotsMatch(menu, order)
+        local mouse = love.mouse
+        local saved = { getX = mouse.getX, getY = mouse.getY, getPosition = mouse.getPosition }
+        local mx, my = 0, 687
+        mouse.getX = function() return mx end
+        mouse.getY = function() return my end
+        mouse.getPosition = function() return mx, my end
+        local hoverOk, clickOk, firstBad = true, true, nil
+        mnb2MenuDisplay = menu
+        for slot, label in ipairs(order) do
+            mx = 1160 - (slot - 1) * 50 - 3
+            for _ = 1, 2 do buttonEngine(0.2) end
+            if mnb2MouseOver ~= label then
+                hoverOk = false
+                firstBad = firstBad or (label .. " shows " .. tostring(mnb2MouseOver))
+            end
+            local clicked, savedFns, inMenu = {}, {}, {}
+            for _, l in ipairs(order) do
+                inMenu[l] = true
+                savedFns[l] = rawget(_G, l .. "Button")
+                _G[l .. "Button"] = function() clicked[#clicked + 1] = l end
+            end
+            for _, b in ipairs(buttons or {}) do
+                if inMenu[b.label] then b.click(b.label) end
+            end
+            for _, l in ipairs(order) do _G[l .. "Button"] = savedFns[l] end
+            if not (#clicked == 1 and clicked[1] == label) then
+                clickOk = false
+                firstBad = firstBad or (label .. " clicks " .. table.concat(clicked, ","))
+            end
+        end
+        mouse.getX, mouse.getY, mouse.getPosition = saved.getX, saved.getY, saved.getPosition
+        return hoverOk, clickOk, firstBad
+    end
+    local hoverOk, clickOk, bad = slotsMatch(3, G.RADIO_ORDER)
+    check(hoverOk, "radio: each slot describes its own button: " .. tostring(bad))
+    check(clickOk, "radio: each slot calls its own button: " .. tostring(bad))
+
     -- and the vehicle menu's: the ambulance at the right end, the Tiger at the left
     mnb2MenuDisplay = 7
     local okV7, verr7 = pcall(function() for _ = 1, 5 do buttonEngine(0.2) end end)
@@ -156,6 +195,9 @@ function love.load()
     check(inOrder, "the vehicle buttons stand in our order, right to left")
     check(xOf.mnb2CallAmbulance == 1137 and xOf.mnb2CallChurchill == 487 and xOf.mnb2Back == 437,
         "the ambulance at the right end, the Tiger at the left, the back button after it")
+    local hoverOk7, clickOk7, bad7 = slotsMatch(7, G.VEHICLE_ORDER)
+    check(hoverOk7, "vehicles: each slot describes its own button: " .. tostring(bad7))
+    check(clickOk7, "vehicles: each slot calls its own button: " .. tostring(bad7))
     mnb2MenuDisplay = 0
 
     print(ok and "radioGame: all checks pass" or "radioGame: FAILED")

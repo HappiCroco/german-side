@@ -299,11 +299,20 @@ local TEXTS = {
     playerSkillText_23 = "Me 262: Call in a jet fighter to do a rocket run on a target. The plane will fire 5 rockets + 1 per rarity tier.",
     skillText_24 = "Stuka",
     playerSkillText_24 = "Stuka: Call in a Stuka to saturate an area with its guns. + 3 rounds per rarity tier.",
+    -- the command menu's Ranger training (owner, 2026-12-17): Sturmausbildung; the gun only
+    -- replaces the plain rifle (script_weapons.lua G.TRAINING_SWAPS)
+    mnb2Ranger = "Sturmausbildung: +5 cbt, +5 max hp, a Kar98k for the plain rifle [4tp]",
     fiftyPlaceMNB2 = "Where do you want to place your ZB 60?",
     boforPlaceMNB2 = "Where do you want to place your Flak 38?",
 }
 
-local saved = nil
+-- Pictures swapped for the whole match, not only while a menu draws: the game draws
+-- rangerTraining on the command menu's button (mnb2.lua:1334) and over a man just trained
+-- (iconCue, urb_engine.lua:3008), nowhere else. GPT's Sturmausbildung drawing
+-- (script_menuIcons.lua "jaeger": a Kar98k and bayonet across an oak wreath).
+G.MATCH_PICTURES = { rangerTraining = "jaeger" }
+
+local saved, savedPictures = nil, nil
 function G.updateVehicleButtons()
     local want = active()
     if want and not saved then
@@ -315,6 +324,19 @@ function G.updateVehicleButtons()
     elseif not want and saved then
         for name in pairs(TEXTS) do _G[name] = saved[name] end
         saved = nil
+    end
+    if want and not savedPictures and G.icon and love.graphics and love.graphics.newCanvas then
+        savedPictures = {}
+        for name, icon in pairs(G.MATCH_PICTURES) do
+            local ok, picture = pcall(G.icon, icon)
+            if ok and picture then
+                savedPictures[#savedPictures + 1] = { name, rawget(_G, name) }
+                _G[name] = picture
+            end
+        end
+    elseif not want and savedPictures then
+        for _, s in ipairs(savedPictures) do _G[s[1]] = s[2] end
+        savedPictures = nil
     end
 end
 

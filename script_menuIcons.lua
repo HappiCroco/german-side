@@ -291,27 +291,33 @@ end
 
 -- ================================================================ the radio menu
 
--- Storch spotter with a glazed cabin, long landing gear and radio waves.
+-- Storch from above, flying down toward the radio waves.
 local function storch()
     local lg = love.graphics
     lg.setColor(hex(INK))
-    lg.setLineWidth(1.8)
-    for r = 4, 12, 4 do
-        lg.arc("line", "open", 20, 27, r, math.rad(38), math.rad(142), 24)
+    lg.setLineWidth(1.7)
+    for r = 6, 14, 4 do
+        lg.arc("line", "open", 23, 27, r, math.rad(36), math.rad(144), 24)
     end
-    lg.line(22, 22, 30, 29, 31, 22)
-    disc(30, 29, 2.3, GREY.tyre)
-    disc(30, 29, 0.9, GREY.light)
-    shape("fill", { 6,19, 7,13, 10,13, 13,18, 21,17, 30,17, 36,19,
-        36,23, 24,24, 7,21 }, "707946")
-    shape("fill", { 16,18, 21,12, 28,12, 31,19, 22,21 }, "a9d3dc")
+
+    lg.push()
+    lg.translate(46, 36)
+    lg.scale(-1, -1)
+    shape("fill", { 17, 28, 18, 26, 28, 26, 29, 28, 24, 29, 22, 29 }, "697445")
+    shape("fill", { 5, 16, 7, 13, 39, 13, 41, 16, 40, 19, 6, 19 }, "78844b")
+    lg.setColor(hex("b3ba80"))
+    lg.rectangle("fill", 8, 14, 30, 1)
+    wingCross(12, 16, 1.05)
+    wingCross(34, 16, 1.05)
+
+    shape("fill", { 21, 9, 25, 9, 26, 15, 24, 28, 22, 28, 20, 15 }, "687341")
     lg.setColor(hex(INK))
-    lg.setLineWidth(1.5)
-    lg.line(24, 13, 25, 20)
-    lg.line(38, 15, 38, 27)
-    shape("fill", { 15,13, 18,10, 31,10, 32,13 }, "96a166")
-    disc(38, 21, 1.8, FIRE.outer)
-    wingCross(14, 20, 0.85)
+    lg.line(18, 8, 28, 8)
+    lg.polygon("fill", 21, 12, 25, 12, 25, 17, 23, 19, 21, 17)
+    lg.setColor(hex("a1bec2"))
+    lg.rectangle("fill", 21.6, 13, 2.8, 3)
+    disc(23, 8, 1.4, GREY.shade)
+    lg.pop()
 end
 
 -- smoke screen: a smoke canister (Nebelkerze) pouring out a white cloud
@@ -631,7 +637,311 @@ local function stuka()
     lg.pop()
 end
 
+-- Assault training: a Kar98k and fixed bayonet across an oak wreath.
+local function jaeger()
+    local lg = love.graphics
+    lg.setColor(hex("657364"))
+    lg.ellipse("fill", 23, 23, 14, 17)
+    lg.setColor(hex(INK))
+    lg.setLineWidth(6)
+    lg.ellipse("line", 23, 23, 13, 16)
+    lg.setColor(hex("82877d"))
+    lg.setLineWidth(3.4)
+    lg.ellipse("line", 23, 23, 13, 16)
+
+    -- Two sprays of silver leaves meet at the top.
+    for _, side in ipairs({ -1, 1 }) do
+        lg.push()
+        lg.translate(23, 23)
+        lg.scale(side, 1)
+        for i = 0, 5 do
+            local a = math.pi * (i + 0.5) / 6
+            lg.push()
+            lg.translate(13 * math.sin(a), 16 * math.cos(a))
+            lg.rotate(math.pi / 2 - a)
+            lg.scale(1.08, 1.24)
+            local leaf = { 0, 4, -3, 1, -1.4, 0, -3, -2, -1.2, -2, 0, -4.5,
+                1.2, -2, 3, -2, 1.4, 0, 3, 1 }
+            lg.setColor(hex("d9d9c5"))
+            lg.polygon("fill", leaf)
+            lg.setColor(hex("929989"))
+            lg.polygon("fill", 0, 4, 0, -3, 2.6, 1)
+            lg.setColor(hex(INK))
+            lg.setLineWidth(1)
+            lg.polygon("line", leaf)
+            lg.pop()
+        end
+        lg.pop()
+    end
+
+    -- The game's weapon picture faces left. Mirror it and fit the bayonet below the muzzle.
+    local rifle = rawget(_G, "k98")
+    if type(rifle) ~= "userdata" or not rifle.typeOf or not rifle:typeOf("Texture") then
+        if not love.filesystem.getInfo("sprites/k98.png") then return end
+        rifle = lg.newImage("sprites/k98.png")
+    end
+    local w, h = rifle:getDimensions()
+    lg.push()
+    lg.translate(23, 23)
+    lg.rotate(math.rad(-48))
+    shape("fill", { 10, 0, 19.5, 0, 16, 3, 10, 3 }, "edf2ef")
+    -- Keep the stock and barrel distinct from the silver leaves.
+    lg.setColor(hex(INK))
+    for i = 0, 7 do
+        local a = i * math.pi / 4
+        lg.draw(rifle, 13 + math.cos(a), -4 + math.sin(a), 0, -32 / w, 8 / h)
+    end
+    lg.setColor(1, 1, 1, 1)
+    lg.draw(rifle, 13, -4, 0, -32 / w, 8 / h)
+    lg.pop()
+end
+
+-- Build row
+local tile, slate, plaster, timber = "a65339", "515d61", "e2cf9f", "583823"
+local stone, shade, chalk = "aaa592", "777669", "d4ceba"
+local function block(points, colour)
+    -- Triangles keep the gaps in broken walls and bent roofs open.
+    local lg = love.graphics
+    lg.setColor(hex(colour))
+    for _, triangle in ipairs(love.math.triangulate(points)) do
+        lg.polygon("fill", triangle)
+    end
+    lg.setColor(hex(INK))
+    lg.setLineWidth(LINE)
+    lg.setLineJoin("bevel")
+    lg.polygon("line", points)
+end
+
+local function paint(colour, x, y, w, h)
+    love.graphics.setColor(hex(colour))
+    love.graphics.rectangle("fill", x, y, w, h)
+end
+
+local function stroke(colour, width, ...)
+    love.graphics.setColor(hex(colour))
+    love.graphics.setLineWidth(width)
+    love.graphics.line(...)
+end
+
+local function openings(xs, y, w, h)
+    for _, x in ipairs(xs) do paint(INK, x, y, w, h) end
+end
+
+local function build_road()
+    local lg = love.graphics
+    lg.setColor(hex("838548"))
+    lg.ellipse("fill", 23, 25, 18, 12)
+    block({ 20, 12, 25, 12, 31, 19, 26, 25, 35, 36, 29, 40, 18, 40,
+        11, 36, 21, 24, 26, 19 }, "c29b62")
+    stroke("88653e", 1.8, 16, 37, 23, 25, 28, 19, 23, 13)
+    stroke("ecd091", 2, 30, 38, 25, 29)
+    for _, x in ipairs({ 10, 35 }) do
+        paint(INK, x, 21, 3, 8)
+        paint("f3e7c6", x, 22, 3, 3)
+    end
+end
+
+local function build_trench()
+    local lg = love.graphics
+    lg.setColor(hex("838548"))
+    lg.ellipse("fill", 23, 24, 19, 15)
+    block({ 6, 29, 17, 18, 25, 22, 34, 10, 39, 16, 27, 32,
+        18, 28, 11, 36 }, "835b39")
+    stroke("2e211a", 3.5, 9, 31, 18, 22, 26, 26, 36, 13)
+    local function bag(x, y, angle)
+        lg.push()
+        lg.translate(x, y)
+        lg.rotate(math.rad(angle))
+        lg.setColor(hex("d0b478"))
+        lg.rectangle("fill", -4, -2, 8, 4, 1.5)
+        lg.setColor(hex(INK))
+        lg.setLineWidth(1.3)
+        lg.rectangle("line", -4, -2, 8, 4, 1.5)
+        lg.pop()
+    end
+    bag(9, 22, -45)
+    bag(15, 16, -45)
+    bag(22, 18, 25)
+    bag(29, 14, -52)
+    bag(32, 30, -52)
+    bag(37, 23, -52)
+end
+
+-- A timber gable and a short chimney.
+local function build_tinyHouse()
+    block({ 28, 10, 32, 10, 32, 21, 28, 21 }, timber)
+    block({ 11, 22, 23, 11, 35, 22, 35, 34, 11, 34 }, plaster)
+    stroke(timber, 2, 12, 23, 34, 23)
+    stroke(timber, 2, 23, 14, 23, 23)
+    stroke(timber, 2, 12, 24, 19, 33)
+    stroke(timber, 2, 34, 24, 27, 33)
+    paint(INK, 19, 24, 8, 10)
+    paint("895333", 20.5, 25.5, 5, 8)
+    block({ 7, 21, 23, 7, 39, 21, 35, 23, 23, 13, 11, 23 }, tile)
+    stroke("de9060", 1, 10, 20, 23, 9)
+end
+
+-- The front wing projects past the long wing.
+local function build_bigHouse()
+    block({ 9, 18, 38, 18, 38, 30, 9, 30 }, "baa67e")
+    block({ 8, 19, 14, 10, 32, 10, 40, 19 }, tile)
+    paint("db8961", 14, 11, 18, 1)
+    openings({ 29, 34 }, 22, 2.5, 5)
+    block({ 22, 22, 27, 19, 27, 30, 22, 35 }, "907858")
+    block({ 9, 23, 16, 14, 23, 23, 23, 35, 9, 35 }, plaster)
+    block({ 6, 24, 15, 12, 21, 12, 28, 20, 24, 25, 16, 17, 10, 25 }, tile)
+    paint(INK, 13, 26, 6, 9)
+    paint(timber, 14, 27, 4, 8)
+end
+
+-- Sawtooth roof, brick stack and a wide shutter.
+local function build_workshop()
+    block({ 28, 9, 34, 9, 35, 25, 27, 25 }, tile)
+    paint(INK, 27, 9, 8, 2)
+    block({ 8, 22, 20, 13, 20, 21, 32, 14, 32, 21, 38, 21,
+        38, 33, 8, 33 }, "a18a70")
+    stroke(INK, 2, 6, 23, 20, 13)
+    stroke(INK, 2, 19, 22, 32, 14)
+    paint(INK, 12, 23, 16, 10)
+    for y = 25, 31, 3 do paint("788687", 14, y, 12, 1.6) end
+    paint(INK, 31, 24, 4, 5)
+end
+
+local function build_mediumGermanBuilding()
+    block({ 11, 15, 35, 15, 35, 35, 11, 35 }, stone)
+    block({ 9, 16, 15, 8, 31, 8, 37, 16 }, slate)
+    paint("909a99", 15, 9, 16, 1)
+    paint(chalk, 12, 17, 22, 1)
+    paint(shade, 12, 24, 22, 2)
+    openings({ 14, 21, 28 }, 19, 4, 4)
+    openings({ 14, 28 }, 27, 4, 5)
+    disc(23, 29, 2.8, INK)
+    paint(INK, 20, 29, 6, 6)
+end
+
+local function build_cityBlock()
+    local function house(x, y, w, base, wall, roof)
+        block({ x, y, x+w, y, x+w, base, x, base }, wall)
+        block({ x-1, y, x+2, y-5, x+w-2, y-5, x+w+1, y }, roof)
+        for row = y+3, math.min(y+9, base-4), 6 do
+            openings({ x+2, x+w-5 }, row, 3, 3.5)
+        end
+    end
+    house(6, 20, 11, 32, stone, slate)
+    house(29, 18, 11, 32, "ba7858", slate)
+    house(17, 12, 12, 36, plaster, tile)
+    paint(INK, 20, 28, 6, 8)
+end
+
+-- A broad slate roof with a classical entrance.
+local function build_manor()
+    block({ 7, 20, 39, 20, 39, 33, 7, 33 }, "c9b78b")
+    block({ 5, 20, 12, 13, 34, 13, 41, 20 }, slate)
+    openings({ 9, 33 }, 22, 4, 7)
+    block({ 15, 19, 31, 19, 31, 35, 15, 35 }, chalk)
+    paint(INK, 17, 21, 12, 13)
+    paint(plaster, 22, 21, 2, 13)
+    block({ 12, 19, 23, 9, 34, 19 }, plaster)
+    disc(23, 15, 1.6, slate)
+    stroke(INK, 2, 13, 35, 33, 35)
+end
+
+local function rubble(x, y, w, h, colour)
+    block({ x, y, x+1, y-h+2, x+w*0.6, y-h, x+w, y-2, x+w-1, y }, colour)
+    stroke(chalk, 1, x+2, y-h+3, x+w*0.6, y-h+1)
+end
+
+-- A snapped beam among scattered masonry.
+local function build_ruins1()
+    block({ 10, 17, 16, 19, 15, 16, 34, 28, 31, 32, 10, 21 }, "93623c")
+    rubble(6, 30, 9, 6, shade)
+    rubble(14, 32, 12, 10, stone)
+    rubble(25, 34, 9, 6, tile)
+    rubble(32, 30, 8, 7, stone)
+end
+
+local function build_ruins2()
+    block({ 6, 30, 13, 20, 17, 20, 21, 12, 28, 14, 31, 22, 35, 23,
+        40, 30, 35, 33, 11, 33 }, shade)
+    rubble(18, 21, 11, 9, stone)
+    rubble(12, 28, 10, 8, tile)
+    rubble(23, 29, 12, 9, stone)
+    rubble(15, 34, 13, 8, "bcb297")
+end
+
+-- The town house has lost its roof and right corner.
+local function build_achRuins1()
+    block({ 11, 34, 11, 12, 16, 12, 17, 8, 22, 10, 22, 14, 27, 12,
+        27, 21, 32, 20, 31, 26, 35, 27, 35, 34 }, stone)
+    paint(shade, 12, 22, 18, 2)
+    openings({ 14, 21 }, 16, 4, 5)
+    openings({ 14, 22 }, 26, 4, 8)
+    rubble(26, 35, 11, 7, shade)
+    rubble(9, 35, 9, 5, tile)
+end
+
+local function build_achRuins2()
+    block({ 8, 32, 8, 16, 14, 13, 15, 9, 19, 10, 17, 19, 20, 21,
+        18, 24, 20, 28 }, "ad8061")
+    block({ 26, 28, 29, 24, 27, 20, 31, 20, 31, 14, 38, 17, 38, 32 }, stone)
+    stroke(timber, 1.4, 9, 21, 14, 19)
+    stroke(shade, 1.5, 32, 23, 37, 25)
+    rubble(13, 34, 10, 6, stone)
+    rubble(26, 34, 9, 5, shade)
+end
+
+-- A broken arcade with one large arch still standing.
+local function build_bigRuin()
+    block({ 7, 32, 7, 21, 11, 20, 10, 14, 16, 14, 16, 9, 22, 7,
+        24, 12, 31, 10, 30, 16, 36, 17, 35, 23, 39, 24, 38, 32 }, "ae7758")
+    block({ 15, 33, 15, 24, 18, 19, 23, 17, 28, 19, 31, 24, 31, 33 }, "282721")
+    stroke(plaster, 2, 13, 30, 13, 23, 17, 17, 23, 15, 29, 17, 33, 23, 33, 30)
+    rubble(9, 34, 11, 6, shade)
+    rubble(27, 35, 10, 7, stone)
+end
+
+local function build_fortRuined()
+    local lg = love.graphics
+    lg.setColor(hex("34332c"))
+    lg.ellipse("fill", 23, 15, 12, 6)
+    lg.setColor(hex(INK))
+    lg.setLineWidth(LINE)
+    lg.ellipse("line", 23, 15, 12, 6)
+    lg.setColor(hex(stone))
+    lg.setLineWidth(2)
+    lg.ellipse("line", 23, 15, 10, 4)
+    block({ 11, 14, 16, 16, 18, 20, 23, 21, 24, 17, 29, 17, 30, 12,
+        35, 13, 35, 30, 37, 33, 30, 36, 16, 36, 9, 33, 11, 30 }, stone)
+    lg.setColor(hex(shade))
+    lg.polygon("fill", 30, 18, 34, 15, 34, 32, 29, 35)
+    stroke(chalk, 1.5, 13, 18, 13, 29)
+    stroke("59594e", 1.5, 11, 30, 18, 32, 28, 32, 35, 30)
+    openings({ 17, 26 }, 23, 3, 6)
+end
+
+local function build_oldWall()
+    block({ 5, 18, 12, 18, 13, 15, 21, 15, 21, 18, 30, 18, 30, 16,
+        37, 16, 37, 19, 41, 19, 40, 30, 6, 30 }, stone)
+    paint(shade, 7, 26, 32, 3)
+    stroke(INK, 1.3, 6, 21, 40, 21)
+    stroke(INK, 1.3, 6, 25.5, 40, 25.5)
+    for x = 11, 35, 8 do
+        stroke(INK, 1.2, x, 18, x, 21)
+        stroke(INK, 1.2, x, 26, x, 30)
+    end
+    for x = 15, 31, 8 do stroke(INK, 1.2, x, 21, x, 26) end
+    paint(chalk, 14, 16, 6, 1)
+end
+
 local LIST = {
+    build_ruins1 = build_ruins1, build_ruins2 = build_ruins2, build_achRuins1 = build_achRuins1,
+    build_achRuins2 = build_achRuins2, build_bigRuin = build_bigRuin,
+    build_fortRuined = build_fortRuined, build_oldWall = build_oldWall,
+    build_road = build_road, build_trench = build_trench, build_tinyHouse = build_tinyHouse,
+    build_bigHouse = build_bigHouse, build_workshop = build_workshop,
+    build_mediumGermanBuilding = build_mediumGermanBuilding, build_cityBlock = build_cityBlock,
+    build_manor = build_manor,
+    jaeger = jaeger,
     kubel = kubel, pak38 = pak38, puma = puma, zb60 = zb60, flak38 = flak38, opel = opel, sdkfz251 = sdkfz251,
     nebelwerfer = nebelwerfer, leFH18 = leFH18, sdkfz222 = sdkfz222,
     storch = storch, smoke = smoke, airburst = airburst, mortar = mortar, precision = precision,

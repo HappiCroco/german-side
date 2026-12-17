@@ -16,9 +16,17 @@ function love.load()
     function applyLoot(dude, loot) dude.got = loot end
     function death(dude) dude.dead = 1 end
     function love.update() return "updated" end
+    local drawnCrate
+    function drawState0() drawnCrate = rawget(_G, "loot_Beute") end -- the game's battle draw, reading the crate
     germanSide = { active = function() return player.gameType == 1 and player.gsSide == "german" end }
     assert(loadfile(BASE .. "script_spoils.lua"))()
     local G = germanSide
+
+    -- a battle loaded from a save, a crate already on the ground, none dropped this session; on
+    -- the U.S. side too (the crash of 2026-12-17)
+    player = { gameType = 1, gsSide = "us", lootables = { { name = "loot_Beute", flagged = 1 } } }
+    drawState0()
+    check(drawnCrate == loot_ration, "the crate has its picture before the first drop, whatever the side")
 
     player = { gameType = 1, gsSide = "german", mnb2SubGame = 0, tp = 5, lootables = {}, deployedTroops = {} }
     local function american(x, y) return { faction = "axis", dead = 0, health = 100, x = x, y = y, momentum = 0 } end

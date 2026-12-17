@@ -2,10 +2,8 @@
 -- germanSide: the numbers reversed (step 13b)
 -- On the German side the two armies swap the game's numbers, not only their looks:
 --   your men get the German soldier's (vanilla Classic: 50 health, skill 6, morale 50):
---     health x0.5 and skill x0.48 of what the game gives them (the game's rifleman, about
---     31, becomes about 15: the Wehrmacht's level, owner 2026-12-14; it was x0.3, about 9,
---     until then), so a medic stays below a rifleman and a commando above; each group then
---     has its own level (script_reinforcements.lua skillAt); morale +20 (30 becomes 50);
+--     health x0.5 of what the game gives them; skill a plain roll, 12-18 for the plain German
+--     (G.rollSkill below; since 2026-12-17), each group its own range; morale +20 (30 becomes 50);
 --   the attackers get your soldiers' (100 health, skill 20 + an exploding d10, morale
 --     30): +50 health, skill 6 swapped for that roll, morale -20. The game's wave bonus
 --     (skillCreep: more health, morale and aim each wave) still comes on top, and their
@@ -19,12 +17,36 @@ germanSide = germanSide or {}
 local G = germanSide
 
 G.REVERSE = {
-    ownHealth = 0.5, ownSkill = 0.48, ownMorale = 20,
+    ownHealth = 0.5, ownMorale = 20,
     enemyHealth = 50, enemySkillBase = 20, enemyMorale = -20,
 }
 
 local function on()
     return G.active and G.active() and player.mnb2SubGame ~= 8
+end
+
+-- Your men's skill (owner, 2026-12-17: "a straightforward number"): not the game's exploding
+-- dice scaled down (no top, so now and then a sharpshooter), but a plain roll between two
+-- numbers. The plain German (the Wehrmacht) 12-18; each group has its own range
+-- (script_reinforcements.lua G.GROUPS skill). The game's own Germans are skill 6 nearly all
+-- (spawnAxisTroops ai.lua:2746; only the FJ +5, the SS +10, the Luftwaffe x0.85), so the
+-- groups' differences are ours, kept so each group has a reason (owner, same day).
+-- Jobs on top: the game's medic and crew shoot at half (mnb2.lua:4981, 4991), kept; its sniper
+-- and commando roll an extra d10 (+5 here); the officer +5 (owner; the game's officer recruit
+-- is -10 and its German officers get nothing).
+G.PLAIN_SKILL = { 12, 18 }
+G.JOB_SKILL = {
+    medic = { x = 0.5 }, crew = { x = 0.5 },
+    sniper = { add = 5 }, commando = { add = 5 }, officer = { add = 5 },
+}
+
+function G.rollSkill(range, job)
+    range = range or G.PLAIN_SKILL
+    local s = range[1] + randNbr(range[2] - range[1] + 1) - 1
+    local j = G.JOB_SKILL[job]
+    if j and j.x then s = math.floor(s * j.x + 0.5) end
+    if j and j.add then s = s + j.add end
+    return math.max(1, s)
 end
 
 -- The game's roll for a new soldier's skill (mnb2CallReinfButton): 20, then d10s
@@ -47,7 +69,7 @@ function G.reverseOwn(d)
     if type(d.health) == "number" and d.health > 0 then
         d.health = math.max(1, math.floor(d.health * R.ownHealth + 0.5))
     end
-    if type(d.skill) == "number" then d.skill = math.max(1, math.floor(d.skill * R.ownSkill + 0.5)) end
+    if type(d.skill) == "number" then d.skill = G.rollSkill(nil, d.spec) end
     if type(d.morale) == "number" then d.morale = math.min(d.maxMorale or 100, d.morale + R.ownMorale) end
 end
 
