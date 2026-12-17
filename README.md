@@ -16,32 +16,42 @@ career (stats and ribbons), so switching never touches your American one. On the
 
   | Group | TP | Men | What they are |
   |---|---|---|---|
-  | Volkssturm | 1 | 3 | old men and boys: half health and morale |
+  | Volkssturm | 2 | 3 | old men and boys: half health and morale; sometimes refill themselves, follow better troops |
   | Wehrmacht | 1 | 2 | the plain German soldier |
-  | Luftwaffe | 1 | 2 | airmen on foot: tougher, poorer shots, they hold fast |
+  | Volksgrenadier | 2 | 4 | late-war infantry, many with assault rifles |
+  | Luftwaffe | 1 | 2 | airmen on foot: tougher, poorer shots, they hold fast and steady the men round them |
   | Jäger | 2 | 3 | light infantry: quick, sharp-eyed |
   | Fallschirmjäger | 2 | 2 | paratroopers: tougher, better shots and guns |
-  | Feldgendarmerie | 2 | 2 | military police: very tough |
-  | SS | 3 | 3 | tough, good shots, better guns, feared |
+  | Feldgendarmerie | 2 | 2 | military police: very tough; on a road they wave in vehicles |
+  | SS | 3 | 3 | tough, good shots, better guns, feared; spoil the enemy's artillery and answer it |
   | Brandenburger | 4 | 2 | commandos: endless grenades, hard to pin down |
 
-  Jobs: rifleman, medic, pioneer, radio man, crew (+0 TP); Panzerschreck, MG gunner, sniper, mortar, officer (+1 TP).
+  Jobs: rifleman, medic, pioneer, radio man, crew come free. The others cost extra, at least a minimum:
+  Panzerschreck +1 (2 TP at least), MG gunner +1 (3), officer +1 (3, and he fights), sniper +2 (4), mortar +3 (5).
+  The Volkssturm have no specialists.
 - **Your officer** climbs from Leutnant to Generalfeldmarschall with experience. A higher rank shortens his waits and
   widens his reach. When one of your men falls near him he may call reinforcements, steady the men or order
   all-round defence, and in a fight he can rally the men round him with the Iron Cross call.
 - **More TP:** dead Americans sometimes drop *Beute*, captured supplies worth +1 TP to the man who picks them up.
   An American who breaks and runs gives himself up if one of your men reaches him, for another +1 TP.
 - **Vehicles:** a Panzer IV, StuG III, Panther and Tiger in place of the US tanks, a 251 halftrack, and German looks
-  and guns for the rest.
-- **Air support:** Stukas, Me 262s and Ju 52s.
+  and guns for the rest, all with our own drawn icons, sorted from cheap to strong. A Pferdewagen on the radio menu
+  brings seven men to the front.
+- **Radio:** German calls, sorted from cheap to strong: Storch recon, Fw 190, Stuka, Me 262, mortars, artillery,
+  and new ones: Goliaths, a Nebelwerfer salvo, a V-1 and a Ju 52 Panzerfaust drop.
+- **Building:** roads, a big trench, and houses and ruins of the game's own (a shovel man and a toolbox man, or a
+  pioneer). The manor is your staff HQ: officers inside count two ranks higher.
 - **Guns:** your men carry German guns and the gun menu sells them.
 - **Ribbons:** the Classic ribbons become German decorations, with their own pictures, and the German side has
   two of its own for your officers. How to earn them is yours to find out.
 - **The attackers** are Americans, with six specialist uniforms, US guns, vehicles and planes. They react to what
-  they see: a big crowd of your men in the open brings bigger waves, artillery, vehicles and red-beret commandos who
-  never break (cam nets hide your men). Their elite never break either: Rangers, and the rare 29th or Big Red One
-  assault man with his division's patch, and an American officer who sees his men running
+  they see: a big crowd of your men in the open brings bigger waves, vehicles, red-beret commandos who never break
+  and fire missions on your men (cam nets hide them). Their elite never break either: Rangers, and the rare 29th or
+  Big Red One assault man with his division's patch, and an American officer who sees his men running
   rallies them back into the line. Your elite troops' fire scares them more than the Volkssturm's.
+- **They attack with force:** their own blitzes (Rangers, paratroopers, a Sherman platoon, M10s, cavalry recon,
+  truck-borne GIs and more) come about twice as often as the game's. Their Scouts lay a smoke wall as they come in.
+  A carrier of actionable intel who sees your men bunched up turns them into partisans.
 
 ## Co-op
 

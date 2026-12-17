@@ -461,6 +461,48 @@ engine.
       +1 American per 3 per wave (max +12); fire missions (the game's arty / WP / airburst, sized by the
       crowd but capped at 60 men; strafe 20%) at (men-6)/3000 a second, x10 above 24, one a minute at most;
       from 30 men a vehicle, from 35 a commando team (3, 4 from 50 men).
+      2026-12-16 (owner, after a co-op game overwhelmed by vehicles: "the more units the US soldiers see,
+      the stronger it becomes. That's all"): no more random fire missions. Each wave, by the men seen then
+      above 12: +1 American per 3 (max 20), 1 artillery shell per 4 (max 8), from 35 a commando team
+      every 2nd wave, from 45 a vehicle every 3rd wave. The game's own crowd control after wave 100
+      (mnb2.lua:639: (all your men - 12)% a wave of a Combined Force, 3 vehicles + as many men; the
+      "20-man rule" the owner hit) is off on our side. Later the same day the owner hit the crowd's artillery
+      in game ("I literally asked for you to not do that"): the shells are gone, a crowd brings no artillery.
+      Then the owner picked the Americans' calls for a crowd (G.CROWD_CALLS): artillery, heavy mortars,
+      airburst, a strafing run (the enemy fighter), a ground attack (the enemy Stuka run, the P-47 on this
+      side); no white phosphorus ("kind of mid"); no bomb drop or rocket strike (only your side has them in
+      the game). One call per 8 men above 12, at most 3 a wave, each at one of your men not under a cam net.
+    - script_horseCart.lua: the Americans' horse cart wears US riders (its Gunner picture recoloured from
+      field grey-green to olive drab, tools/cartPreview); your Pferdewagen on the radio menu (5 TP, a radio
+      man or HQ): the game's cart with German riders comes from behind your line and unloads 7 Wehrmacht men
+      at your front line, then leaves. tests/horseCartGame runs it in the real game headless. Open: the owner is thinking about how buying
+      units should change against Volkssturm spam.
+    - script_blitz.lua (owner, 2026-12-17: "the US was the one attacking ... with force", more panic;
+      the Scouts were the weakest blitz). Same day, "clean all of them and make our own list": the game's
+      14 blitz rolls only decide when (held back inside its wave, counted); what comes is picked by weight
+      from G.AMERICAN_BLITZES (the game's 11 American-looking ones + Sherman platoon, M10 tank destroyers,
+      cavalry recon of Greyhound/M20s/Jeeps, Deuce trucks with GIs; no V1, Goliath or motorbikes), plus 14
+      extra rolls (about twice as many; ~1 a wave at wave 300). Armour keeps the no-tanks directive.
+      happiTweaks' revenge blitzes and Blitz Challenge are not touched yet. The Scouts (Jäger, spawn at x 50 behind your line) each throw a smoke
+      grenade 220-360 px ahead as they arrive (the game's fragThrow1 -> throwSmoke, as smokeOut does) and
+      keep one more; a Scout who breaks behind your line routs west to the map edge, not east through
+      your men (where he was taken prisoner). tests/blitzGame runs it in the real game headless.
+    - Radio menu, German (owner picked my list, 2026-12-17): ten calls renamed (texts in script_vehicles.lua
+      TEXTS); four new ones in the US-only calls' buttons, at the game's prices, through its radio procedure
+      (script_radio.lua, a patched line before soldierAI's callID chain): bomb drop -> 2 Goliaths (drive to
+      the spot, blow on an enemy in sight or after 15 s there), WP -> Nebelwerfer salvo (12 rockets),
+      B-17 -> your own V-1 (keeps its picture: sprite gsOwnV1), air superiority -> Ju 52 Panzerfaust drop
+      (2, by the radio man). tests/radioGame. Enemy StuGs drawn as M10s get the game's M10 turret
+      (script_vehicles.lua G.ENEMY_M10). New icons for all 14 vehicle and 14 radio buttons
+      (script_menuIcons.lua; tools/menuIconPreview).
+    - script_turncoats.lua (owner, 2026-12-17: the Americans use "the player's" actionable intel; "a nasty
+      tool"): the game's carriers (1 in 300 past randNbr(200) < wave) spend it at any range once any
+      American sees (los2, detectRange, no cam net) 4+ of your men within 100 px of one man; after 90 s
+      held, on the best seen spot even if one man (ties: most XP). Everyone in the circle but officers and
+      the Sarge goes over: faction axis, tag "volks" (Resistance look, the game's Volkssturm ways), an
+      Osttruppen name. Your men can't use the item: it turns in for 20 XP (the medal gives 3). Host only
+      in co-op. tests/turncoatsGame. Open: the owner was unsure about "your strongest guy" as the target
+      when there is no bunch (it is only the tie-break now).
     - Commandos (owner's idea): the engine's red-beret commando kit (G.COMMANDO, worn by mark gsUsCommando
       on a Wehrmacht body), +60 health, +12 skill, Thompson / M3, endless grenades (none drop), pin resist
       75, never break.
@@ -518,6 +560,67 @@ engine.
       (limit / 6). Defense: west-side Americans (coopSide "L") rout west, never past the defense's west edge.
     - Officer ribbons moved to 301/302: the co-op's own ribbons are 201-203 (0.13.0 saves renumbered when read).
     - mod.json "coop": "both". Not tried in game (two copies: mnb-coop's "Launch Two Games.bat").
+
+20. **The infantry tree** (2026-12-16, owner). The problem: Volkssturm at 1 TP for 3 men with any job, so
+    Volkssturm mortar squads were the best buy. BUILT the same day (uncommitted, in-game test pending):
+    Volkssturm 2 TP, Wehrmacht 1 (owner: "Volkssturm becomes 2 and Wehrmacht becomes 1"), other groups as
+    they were; jobs per group (G.GROUPS noJobs) and job price = max(group + extra, min) (G.JOBS: AT +1/2,
+    MG +1/3, sniper +2/4, mortar +3/5 = the game's own mortar man, officer +1/3); bought officers fight
+    (G.OFFICER_FIGHTER: skill at least the group's + 10, +25 health); script_groups.lua: the Volkssturm
+    refill (G.VOLKS_REFILL), the Luftwaffe's spreading hold fast (G.LUFT_STEADY: 5% per airman every 10 s,
+    max 50%, 250 px), SS counter-intelligence (G.SS_INTEL: 10% per SS that a US barrage lands on the US line,
+    max 50%) and counter-battery (G.SS_BATTERY: 5% x SS x barrages landed, max 60%: your guns answer with
+    alliedArtyPrefire on the US line). SS health 140 (+90; the game's SS get +45 twice, a bug, but Germans
+    aren't healed, so the owner counts it as a feature: max health 140 too). Tests: tests/groups, tests/reinforcements. Not built yet: gun menu
+    prices, the hare icon, FJ "best combat", placeables. The owner's notes as they came:
+    - The Wehrmacht is the main unit, every job (mortars, snipers, MGs are fine there).
+    - Volkssturm lose the mortar, sniper, MG and pioneer jobs (or get unique, nerfed
+      ones: a "gunner" with an MP 40 instead of an MG; a meat grinder). Their edge: the game's own Volkssturm
+      rule, mirrored ("follow the German rules"): when a German Volkssturm dies, randNbr(100) < 5 (4%) brings 4
+      new Volkssturm from the top or bottom edge behind their line, "Volkssturm element has been reinforced!!"
+      and the volksReinf sound (urb_engine.lua:42639, volksify). On our side: 4 free Volkssturm riflemen from
+      the left edge, top or bottom.
+    - Luftwaffe lose the sniper and the mortar (keep MG, medic, pioneer...). New: the more Luftwaffe alive, the
+      bigger the chance their hold fast spreads to your men nearby.
+    - Price = the group's + the job's bonus, but each job has a minimum (owner's example: a mortar's minimum 8,
+      so a cheap group's mortar still costs 8; an SS mortar is group + bonus, above it).
+    - Gun menu: guns are too dear for how long the men live (the game's prices: 1-7 TP).
+    - Officers: enough combat skill to be worth buying to fight.
+    - SS: counter-intel AND counter-battery. (The game's counter-battery: player.artyRoundsFired grows with
+      the player's artillery, counterArtyCheck randNbr(500) < it spawns a Wespe / Nebelwerfer / howitzer at the
+      map's end, counterBatteryTxt.)
+    - Fallschirmjäger: "the best combat" (skillAt 22 today; Brandenburger 30).
+    - The Sarge's icon: a hare (German veterans were "alte Hasen", old hares; the owner first said a fox).
+    - New German placeables: a dearer trench; roads for the Feldgendarmerie ("farm a vehicle for free");
+      more to think about.
+    - Done: the Americans' Flak 30 (gun in the body, so the Bofors look showed only its base) is a Flak 38 on
+      this side (script_vehicles.lua, tests/vehicles).
+    - Built later the same day (uncommitted, in-game test pending):
+      Volksgrenadier group (G.GROUPS vg: 2 TP, 4 men, skill 13, morale +10, the game's VG guns at 30%; menu
+      pages now 44-53); Volkssturm mimic (G.VOLKS_MIMIC: within 250 px of a better man of yours, half way to
+      his skill; when he advances, an idle Volkssturm man 50% joins; the game's text "will mimic the fighting
+      style of nearby friendly troops", the wiki's "may join their assault"); script_build.lua: Straße (3 TP,
+      the game's dirt road, full height) and Großer Graben (8 TP, the game's createSuperTrench2) on a row above
+      the build bar, code-drawn icons (script_icons.lua road / bigTrench; tools/iconPreview build_icons_x6.png),
+      Feldgendarmerie on any road: 1% a second per Feldgendarm (max 3%) to wave in a free light vehicle
+      (Kübelwagen, 222, Opel, 251, Puma looks) along the road, then the road rests 120 s. Tests: tests/build.
+    - Buildings and ruins to build (owner, same day: "go crazy", "I'll change anything that feels weird"),
+      script_build.lua G.HOUSES / G.RUINS, built by the game's own map builders run on empty lists (so their
+      random spot and its tidy-up never touch the map), then moved to the click; their loot (manor crates),
+      soldiers and vehicles left out; rotation 0 (some only get cover unrotated); not on top of another
+      building; trees under them cleared. Houses need a shovel man (kept) and a toolbox man (toolbox used
+      up), both within 100 px: Häuschen 6, Großes Haus 9, Werkstatt 10, Stadthaus 12, Häuserblock 16,
+      Herrenhaus 20 TP. Ruins need a pioneer: Trümmer 4, Trümmerhaufen 4, Stadtruine 5, Mauerreste 5,
+      Große Ruine 6, Turmruine 7, Alte Mauer 8 TP. Herrenhaus and Alte Mauer are full height (the click's x
+      only). Cover stays the game's (insideBuilding recognises buildings by their cover numbers).
+      The Herrenhaus (owner: "a place of officers"): your men in it are in an HQ (inHQ, radio as in the
+      tent); an officer in it counts 2 ranks higher (germRank + gsManorBonus, script_ranks.lua G.ownRank
+      gives his own for names, boards, promotions). Buttons on the second row through happiTweaks'
+      modLibrary (AddClassicButton, AllocateMousePrompt; shared with classicSpecialists), our own row in the
+      same place without it; icons: the game's own pictures on the round button (G.pictureIcon,
+      tools/iconPreview build_row_x3.png). tests/buildGame runs the REAL builders headless (the vcBot's
+      headless game) and a minute of battle with all 13 on the field. Sheet of every building:
+      tools/buildingPreview.
 
 ## Later
 - US-style enemy waves and support (the "brains" where the feel needs them).

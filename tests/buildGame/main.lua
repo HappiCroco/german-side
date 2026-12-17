@@ -1,0 +1,94 @@
+-- germanSide: the buildings and ruins made by the REAL game's builders, headless (the vcBot's
+-- headless game from mnb-qm-mods: no window, no sound, the vanilla Lua from vanilla-src).
+--   lovec tests/buildGame
+-- Starts a Classic battle, builds every building and ruin of script_build.lua at its own spot,
+-- checks each landed there with its cover zones, the map's own things untouched, then lets the
+-- battle run a while with them on the field.
+local HERE = (love.filesystem.getSource():gsub("\\", "/"):gsub("/+$", ""))
+local BASE = HERE .. "/../../"
+local WORKSPACE = HERE:gsub("/GitHub/german%-side/tests/buildGame$", "")
+local HEADLESS = WORKSPACE .. "/GitHub/mnb-qm-mods/tools/vcBot/headless.lua"
+
+function love.load()
+    local ok = true
+    local H = assert(loadfile(HEADLESS), "no headless game at " .. HEADLESS)()
+    local print = H.print -- (the headless game silences the global print: the game prints a lot)
+    local function check(c, m) if not c then ok = false; print("FAIL " .. m) end end
+    H.VANILLA = os.getenv("MNB_VANILLA_DIR") or (WORKSPACE .. "/vanilla-src")
+    love.math.setRandomSeed(7)
+    math.randomseed(7)
+    H.install()
+    H.loadGame()
+    menu_classicButton()
+    mnb2SubDeploy1Button()
+    assert(player.gameState == 0 and player.gameType == 1, "Classic did not start")
+
+    germanSide = { active = function() return true end }
+    germanSide.ownReinforcements = function() return true end
+    assert(loadfile(BASE .. "script_build.lua"))()
+    local G = germanSide
+
+    local before = { buildings = #player.buildings, forest = #player.forest, lootables = #player.lootables,
+        troops = #player.deployedTroops, vehicles = #player.deployedVehicles }
+    local mapBuildings = {}
+    for _, b in ipairs(player.buildings) do mapBuildings[b] = { x = b.x, y = b.y } end
+    local x = 1500
+    for _, b in ipairs(G.BUILD) do
+        if b.kind == "house" or b.kind == "ruin" then
+            local y = 360
+            local zonesBefore = #player.groundType
+            local anchor = G.makeGameBuilding(b, x, y)
+            check(anchor ~= nil, b.id .. ": the game's builder made it")
+            if anchor then
+                check(anchor.x == x and (b.full or anchor.y == y), string.format("%s at %d,%d (got %s,%s)", b.id, x, y,
+                    tostring(anchor.x), tostring(anchor.y)))
+                local zones = 0
+                for i = zonesBefore + 1, #player.groundType do
+                    local g = player.groundType[i]
+                    if g.cheeseID == anchor.cheeseID then
+                        zones = zones + 1
+                        local gx = g.radius ~= 0 and g.x or g.x + (g.width or 0) / 2
+                        check(math.abs(gx - x) < 450, b.id .. ": its cover zone near it (" .. gx .. ")")
+                    end
+                end
+                check(zones >= 1 or b.id == "achRuins2", b.id .. ": has cover zones (" .. zones .. ")")
+                print(string.format("%-22s at x %5d: %d cover zone(s), cheeseID %s", b.id, x, zones, tostring(anchor.cheeseID)))
+            end
+            x = x + 700
+        end
+    end
+    check(#player.lootables == before.lootables, "no loot came with them")
+    check(#player.deployedTroops == before.troops and #player.deployedVehicles == before.vehicles, "no soldiers or vehicles came with them")
+    local moved = 0
+    for b, at in pairs(mapBuildings) do if b.x ~= at.x or b.y ~= at.y then moved = moved + 1 end end
+    check(moved == 0, "the map's own buildings untouched (" .. moved .. " moved)")
+
+    -- the battle goes on with them there: a minute of game updates
+    local okRun, err = pcall(function()
+        for _ = 1, 600 do love.update(0.1) end
+    end)
+    check(okRun, "a minute of battle with them: " .. tostring(err))
+
+    -- the Feldgendarmerie's lucky roll (1 in 1000, forced here): every vehicle it can wave in,
+    -- the game's own spawns, come off a road and the battle runs on with them
+    G.FELD_ROAD.rare = 1
+    local road = { name = "dirtRoad", x = 1500, y = 360 }
+    local tags, made = {}, 0
+    local okFeld, ferr = pcall(function()
+        for _ = 1, 60 do
+            local v = G.feldVehicle(road)
+            if v then made = made + 1; tags[v.tag] = (tags[v.tag] or 0) + 1 end
+        end
+        for _ = 1, 300 do love.update(0.1) end
+    end)
+    G.FELD_ROAD.rare = 1000
+    local kinds = {}
+    for tag, n in pairs(tags) do kinds[#kinds + 1] = tag .. " " .. n end
+    table.sort(kinds)
+    print("lucky wave-ins: " .. made .. " (" .. table.concat(kinds, ", ") .. ")")
+    check(okFeld, "lucky wave-ins and 30 s of battle: " .. tostring(ferr))
+    check(made >= 40 and #kinds >= 8, "many kinds came: " .. #kinds)
+
+    print(ok and "buildGame: all checks pass" or "buildGame: FAILED")
+    love.event.quit(ok and 0 or 1)
+end

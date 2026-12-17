@@ -69,6 +69,48 @@ function love.load(args)
     local pair = love.image.newImageData(W, 46)
     pair:paste(both, 0, 0, 0, 0, W, 46)
     save(zoom(pair, 10), out .. "/compare_panzer4_x10.png")
+    -- the build bar's icons, after three of the game's own build icons (trench, wood bunker, cam net)
+    local builds = germanSide.BUILD_ICON_NAMES or {}
+    local gameBuild = { "ui/trench.png", "ui/woodBunker.png", "ui/camNet.png" }
+    local row = love.image.newImageData(50 * (#gameBuild + #builds), 46)
+    for i, path in ipairs(gameBuild) do
+        local theirs = readImage(src .. "/" .. path)
+        if theirs then row:paste(theirs, (i - 1) * 50, 0, 0, 0, math.min(theirs:getWidth(), 46), math.min(theirs:getHeight(), 46)) end
+    end
+    for i, name in ipairs(builds) do
+        local icon = germanSide.icon(name):newImageData()
+        save(icon, out .. "/" .. name .. "Icon.png")
+        row:paste(icon, (#gameBuild + i - 1) * 50, 0, 0, 0, 46, 46)
+    end
+    save(zoom(row, 6), out .. "/build_icons_x6.png")
+    -- the buildings' and ruins' buttons (script_build.lua): the game's own picture on the round
+    -- button, in the build row's order after the road and the big trench
+    local mainText = readImage and io.open(src .. "/main.lua", "rb")
+    local files = {}
+    if mainText then
+        local text = mainText:read("*a")
+        mainText:close()
+        for global, path in text:gmatch("([%w_]+)%s*=%s*love%.graphics%.newImage%s*%(%s*\"([^\"]+)\"%s*%)") do
+            files[global] = files[global] or path
+        end
+    end
+    local pictures = { "tinyHouse_roof", "bigHouse_roof", "workshop_roof", "mediumGermanBuilding_roof", "cityBlock_roof",
+        "manor_roof", "ruins1", "ruins2", "achRuins1", "achRuins2", "bigRuin", "fortRuined", "oldWall" }
+    local all = { "road", "bigTrench" }
+    for _, p in ipairs(pictures) do all[#all + 1] = p end
+    local strip = love.image.newImageData(50 * #all, 46)
+    for i, name in ipairs(all) do
+        local icon
+        if i <= 2 then
+            icon = germanSide.icon(name)
+        else
+            local data = files[name] and readImage(src .. "/" .. files[name])
+            if data then _G[name] = love.graphics.newImage(data) end
+            icon = germanSide.pictureIcon(name, name == "fortRuined" and 2 or nil) -- (as script_build.lua's iconZoom)
+        end
+        if icon then strip:paste(icon:newImageData(), (i - 1) * 50, 0, 0, 0, 46, 46) end
+    end
+    save(zoom(strip, 3), out .. "/build_row_x3.png")
     print("icons written to " .. out)
     love.event.quit(0)
 end

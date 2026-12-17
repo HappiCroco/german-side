@@ -170,6 +170,23 @@ function createReplacementVehicle(vehicle, ...)
     return unpack(results, 2)
 end
 
+-- ---------------------------------------------------------------- no Flak 30 for the Americans
+-- The game's Flak 30 is one picture with its gun in the body (turret 0, bodyGun), so in the
+-- Bofors look (script_vehicleLooks.lua) only the Bofors' base showed (owner, 2026-12-16:
+-- "get rid of" it). On this side every Flak 30 the game places (waves, maps) is a Flak 38
+-- instead, which has a turret and wears the Bofors whole. Same gate as the game's own
+-- (spawnFlak30 makes nothing below gainz 2 unless hardcore D-Day), and still exactly one
+-- new vehicle: the callers move the list's last one right after.
+local vanillaSpawnFlak30 = spawnFlak30
+function spawnFlak30(...)
+    local p = type(player) == "table" and player or nil
+    if active() and p and type(spawnFlak38) == "function"
+        and ((tonumber(p.gainz) or 0) > 1 or p.hardcoreDDay == 1) then
+        return spawnFlak38()
+    end
+    return vanillaSpawnFlak30(...)
+end
+
 -- ---------------------------------------------------------------- driving on under fire
 -- The game halts a Panzer IV, StuG or Tiger for 3 s whenever it spots an infantryman
 -- (ai.lua ~4362, by tag, either side; braking keeps renewing the stop, ai.lua ~3472), so
@@ -201,18 +218,32 @@ function mnb2CallStuartButton(...)
 end
 
 -- ---------------------------------------------------------------- names on the hover card
--- displayVehicle prints "<call sign>, <tag>|<hp>"; your vehicles show their German name
+-- displayVehicle prints "<call sign>, <tag>|<hp>"; your vehicles show their German name, the
+-- enemy's the American one they look like. The card is drawn while a vehicle wears its look
+-- (tag "gsv<look>", script_vehicleLooks.lua), so names go by G.realTag.
 G.VEHICLE_NAMES = {
     panzer4 = "Panzer IV", stug = "StuG III", panther = "Panther", tiger = "Tiger",
     jeep = "Kubelwagen", m20 = "Sd.Kfz. 222", greyHound = "Puma", halfTrack = "Sd.Kfz. 251",
-    ambulance = "Opel Blitz", m5 = "Pak 38", howitzer = "leFH 18", landMattress = "Nebelwerfer",
-    bofor = "Flak 38", m2hb = "ZB 60",
+    ambulance = "Opel Blitz ambulance", m5 = "Pak 38", howitzer = "leFH 18", landMattress = "Nebelwerfer",
+    bofor = "Flak 38", m2hb = "ZB 60", horseCart = "Pferdewagen",
+}
+G.ENEMY_VEHICLE_NAMES = {
+    panzer4 = "Sherman", stug = "M10", panther = "Churchill", tiger = "Churchill",
+    puma = "Greyhound", sdkfz222 = "M20", kubel = "Jeep", sdkfz = "Halftrack", opel = "Deuce",
+    sdkfz2 = "Weasel", pak36 = "M5 gun", pak38 = "M5 gun", pak88 = "M5 gun", germHowitzer = "Howitzer",
+    nebel = "Land Mattress", flak38 = "Bofors", flak30 = "Bofors", zb60 = ".50 cal", horseCart = "Horse cart",
 }
 local vanillaDisplayVehicle = displayVehicle
 function displayVehicle(idz, ...)
     local i = active() and convertedId2 and convertedId2(idz)
     local v = i and vehicles() and vehicles()[i]
-    local name = type(v) == "table" and v.faction == "allied" and G.VEHICLE_NAMES[v.tag]
+    local name
+    if type(v) == "table" then
+        local tag = G.realTag and G.realTag(v) or v.tag
+        local names = v.faction == "allied" and G.VEHICLE_NAMES or G.ENEMY_VEHICLE_NAMES
+        -- a dressed vehicle with no name here still shows its own tag, never the look's
+        name = names[tag] or (tag ~= v.tag and tag) or nil
+    end
     if not name then return vanillaDisplayVehicle(idz, ...) end
     local tag = v.tag
     v.tag = name
@@ -251,6 +282,19 @@ local TEXTS = {
     -- step 11: your air support flies German planes (script_planes.lua)
     mnb2Lightning = "Call an Me 262 to do an horizontal rocket strike [2tp]",
     mnb2GroundAttack = "Call a Stuka ground attack on location [2tp]",
+    -- the radio menu, German (2026-12-17; the four new calls: script_radio.lua)
+    mnb2Scout = "Call a Fieseler Storch recon plane [1tp]",
+    mnb2Smoke = "Call a smoke screen [1tp]",
+    mnb2AirBurst = "Call airburst artillery [4tp]",
+    mnb2Mortar = "Call 12 cm heavy mortars [3tp]",
+    mnb2Precision = "Call precision fire from an sFH 18 battery [3tp]",
+    mnb2Arty = "Call a leFH 18 artillery strike [5tp]",
+    mnb2Strafe = "Call an Fw 190 strafe run [2tp]",
+    mnb2SitRep = "Lagebericht to your commander. Needs a radio man. 10% chance of 5 TP. [1 tp]",
+    mnb2WP = "Call a Nebelwerfer salvo: 12 screaming rockets over a wide area [6tp]",
+    mnb2B17 = "Launch a V-1 at the middle of your screen. About a minute; lands anywhere along that line [6tp]",
+    mnb2Bomb = "Send two Goliaths to the spot. They blow up on the enemy [3tp]",
+    mnb2AirSuperiority = "A Ju 52 drops 2 Panzerfausts by your radio man [1tp]",
     skillText_23 = "Me 262",
     playerSkillText_23 = "Me 262: Call in a jet fighter to do a rocket run on a target. The plane will fire 5 rockets + 1 per rarity tier.",
     skillText_24 = "Stuka",
@@ -274,29 +318,76 @@ function G.updateVehicleButtons()
     end
 end
 
+-- ---------------------------------------------------------------- the enemy's M10s
+-- The enemy's StuG is drawn as an M10 (script_vehicleLooks.lua); owner, 2026-12-17: it
+-- should work "with hull and turret". So it gets the game's own M10 turret (spawnM10,
+-- urb_engine.lua ~36123): a turret instead of the hull gun, no coax, turned slowly by
+-- hand (turretSpeed 0.039, all the way round) with the hand-crank sound. Done once for
+-- each enemy StuG on the field (not in spawnStug: your StuG is made from one, script above).
+G.ENEMY_M10 = { turret = 1, bodyGun = 0, coax = 0, turretSpeed = 0.039, turretFOV = 360 }
+
+function G.turretEnemyStugs()
+    local list = type(player) == "table" and player.deployedVehicles
+    if type(list) ~= "table" then return 0 end
+    local n = 0
+    for _, v in ipairs(list) do
+        if type(v) == "table" and v.tag == "stug" and v.faction ~= "allied" and not v.gsM10Turret then
+            v.gsM10Turret = true
+            for field, value in pairs(G.ENEMY_M10) do v[field] = value end
+            v.turretCurrentAngle = v.turretCurrentAngle or v.rotation
+            local crank = rawget(_G, "manualTurret")
+            if v.id ~= nil and crank and crank.clone then
+                local old = rawget(_G, "tankTurretMove" .. v.id)
+                if old and old.stop then old:stop() end
+                v.turretSoundStarted = 0
+                _G["tankTurretMove" .. v.id] = crank:clone()
+            end
+            n = n + 1
+        end
+    end
+    return n
+end
+
 local vanillaLoveUpdate = love.update
 function love.update(...)
     G.updateVehicleButtons()
+    if active() then G.turretEnemyStugs() end
     if vanillaLoveUpdate then return vanillaLoveUpdate(...) end
 end
 
 -- Their pictures: the vehicle menu (displayMNB2, mnb2MenuDisplay 7, mnb2.lua ~1463) draws
 -- the tank buttons with these globals; ours stand in only while that menu draws (some of
 -- them are skill icons used elsewhere too).
-G.MENU_ICONS = { churchillIcon = "tiger", playerSkillIcon4 = "panther", officer_skill_3 = "panzer4", m10Icon = "stug" }
+-- Since 2026-12-17 every button of the vehicle menu (7) and the radio menu (3) has ours
+-- (script_menuIcons.lua; tools/menuIconPreview), keyed by the menu shown.
+G.MENU_ICONS = {
+    [7] = { commando_skill_3 = "kubel", playerSkillIcon17 = "pak38", officer_skill_3 = "panzer4",
+        playerSkillIcon6 = "puma", playerSkillIcon4 = "panther", fiftyIcon = "zb60", boforIcon = "flak38",
+        ambulanceIcon = "opel", m10Icon = "stug", halfTrackIcon = "sdkfz251", mattressIcon = "nebelwerfer",
+        howitzerIcon = "leFH18", churchillIcon = "tiger", m20Icon = "sdkfz222" },
+    [3] = { playerSkillIcon8 = "storch", playerSkillIcon14 = "smoke", playerSkillIcon18 = "airburst",
+        playerSkillIcon5 = "mortar", playerSkillIcon9 = "precision", playerSkillIcon15 = "nebelSalvo",
+        playerSkillIcon3 = "v1", comms_skill_1 = "fw190", comms_skill_2 = "goliath", comms_skill_3 = "leFHStrike",
+        airSuperiority = "faustDrop", sitRepIcon = "lagebericht", playerSkillIcon23 = "me262", groundAttack = "stuka" },
+}
 local vanillaDisplayMNB2 = displayMNB2
 function displayMNB2(...)
-    if not (active() and mnb2MenuDisplay == 7) then return vanillaDisplayMNB2(...) end
-    local before = {}
-    for name, icon in pairs(G.MENU_ICONS) do
+    local icons = active() and G.MENU_ICONS[mnb2MenuDisplay]
+    if not icons then return vanillaDisplayMNB2(...) end
+    -- every icon made before any is swapped in (the Lagebericht is the game's sitrep picture
+    -- recoloured, and since the radio menu's reorder another icon stands in its slot)
+    local made = {}
+    for name, icon in pairs(icons) do
         local ok, picture = pcall(G.icon, icon)
-        if ok and picture then
-            before[name] = rawget(_G, name)
-            _G[name] = picture
-        end
+        if ok and picture then made[#made + 1] = { name, picture } end
+    end
+    local before = {} -- { name, the game's picture } (a list, so a nil one is put back too)
+    for _, m in ipairs(made) do
+        before[#before + 1] = { m[1], rawget(_G, m[1]) }
+        _G[m[1]] = m[2]
     end
     local results = { pcall(vanillaDisplayMNB2, ...) }
-    for name, picture in pairs(before) do _G[name] = picture end
+    for _, saved in ipairs(before) do _G[saved[1]] = saved[2] end
     if not results[1] then error(results[2], 0) end
     return unpack(results, 2)
 end

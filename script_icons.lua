@@ -223,9 +223,93 @@ local function tiger()
     cross(18.2, 19.0) -- on the turret side (the Tiger only: the other icons have no room, owner 2026-11-27)
 end
 
-local DRAWINGS = { tiger = tiger, panther = panther, panzer4 = panzer4, stug = stug }
+-- ---------------------------------------------------------------- build icons (script_build.lua)
+-- Seen from above, like the game's build icons (its trench, bunker and cam net buttons).
+
+-- Straße: a dirt road running top to bottom, with wheel ruts and stones, and the
+-- Feldgendarmerie's traffic paddle (Winkerkelle: a white disc with a red ring on a stick)
+local ROAD = { dirt = "b49c69", edge = "8d7646", rut = "7d6740", stone = "8e8d86", stick = "6b4a2a",
+    red = "c4161c", white = "f4f1e6", grass = "6f7a45" }
+local function road()
+    local c = ROAD
+    local lg = love.graphics
+    -- grass verges either side, worn into the disc
+    lg.setColor(hex(c.grass, 0.55))
+    lg.polygon("fill", 8, 12, 14, 6, 14, 40, 8, 34)
+    lg.polygon("fill", 32, 6, 38, 12, 38, 34, 32, 40)
+    -- the road, a gentle S from the top of the disc to the bottom
+    local left = { 15.4, 5, 14.6, 13, 16.4, 22, 15.4, 31, 16.2, 41 }
+    local right = { 28.4, 41, 29.2, 31, 28.2, 22, 30, 13, 29.2, 5 }
+    local pts = {}
+    for _, v in ipairs(left) do pts[#pts + 1] = v end
+    for _, v in ipairs(right) do pts[#pts + 1] = v end
+    shape("fill", pts, c.dirt)
+    -- two wheel ruts
+    lg.setColor(hex(c.rut))
+    lg.setLineWidth(1.8)
+    lg.line(18.8, 5.5, 18.2, 13, 20, 22, 19, 31, 19.8, 40.5)
+    lg.line(25, 5.5, 26.4, 13, 24.8, 22, 25.6, 31, 24.8, 40.5)
+    -- a few pale stones
+    lg.setColor(hex(c.stone))
+    for _, s in ipairs({ { 22, 9 }, { 22.6, 17.5 }, { 22.2, 27 }, { 22.4, 36 } }) do
+        lg.ellipse("fill", s[1], s[2], 0.9, 0.6, 12)
+    end
+    -- the Winkerkelle, held up at the roadside
+    lg.setColor(hex(INK))
+    lg.setLineWidth(2.4)
+    lg.line(33.2, 30.2, 35.8, 38)
+    lg.setColor(hex(c.stick))
+    lg.setLineWidth(1.3)
+    lg.line(33.2, 30.2, 35.8, 38)
+    disc(32.4, 26.6, 4.4, c.red)
+    lg.setColor(hex(c.white))
+    lg.circle("fill", 32.4, 26.6, 2.6, 24)
+end
+
+-- Großer Graben: a zigzag fire trench from the top of the disc to the bottom, earth thrown up
+-- along both sides, duckboards in the bottom
+local TRENCH = { spoil = "a5834f", floor = "3f352b", board = "b9813f" }
+local function bigTrench()
+    local c = TRENCH
+    local lg = love.graphics
+    local path = { 16, 10.5, 16, 16.5, 30, 16.5, 30, 29.5, 16, 29.5, 16, 35.5 } -- ends just inside the rim
+    -- each straight run as a box with square ends, layer by layer, so the bends close cleanly
+    local function layer(half, colour)
+        lg.setColor(hex(colour))
+        for i = 1, #path - 3, 2 do
+            local x1, y1, x2, y2 = path[i], path[i + 1], path[i + 2], path[i + 3]
+            lg.rectangle("fill", math.min(x1, x2) - half, math.min(y1, y2) - half,
+                math.abs(x2 - x1) + 2 * half, math.abs(y2 - y1) + 2 * half)
+        end
+    end
+    layer(4.4, INK)
+    layer(3.5, c.spoil)
+    layer(2.3, INK)
+    layer(1.6, c.floor)
+    -- duckboards across the floor of each straight run
+    lg.setColor(hex(c.board))
+    for _, p in ipairs({ { 16, 9.5, "v" }, { 16, 13, "v" }, { 20.5, 16.5, "h" }, { 25.5, 16.5, "h" }, { 30, 21, "v" },
+        { 30, 25, "v" }, { 25.5, 29.5, "h" }, { 20.5, 29.5, "h" }, { 16, 33, "v" }, { 16, 36.5, "v" } }) do
+        if p[3] == "v" then
+            lg.rectangle("fill", p[1] - 1.3, p[2] - 0.5, 2.6, 1)
+        else
+            lg.rectangle("fill", p[1] - 0.5, p[2] - 1.3, 1, 2.6)
+        end
+    end
+end
+
+local DRAWINGS = { tiger = tiger, panther = panther, panzer4 = panzer4, stug = stug, road = road, bigTrench = bigTrench }
 G.ICON_NAMES = { "panzer4", "stug", "panther", "tiger" } -- in buy-menu order, for tools/iconPreview
+G.BUILD_ICON_NAMES = { "road", "bigTrench" }             -- the build bar's (script_build.lua)
 local cache = {}
+
+-- for the other icon files (script_menuIcons.lua): the same pens, and a way to add drawings
+G.ICON_KIT = { hex = hex, shape = shape, disc = disc, frame = frame, gun = gun, runningGear = runningGear,
+    cross = cross, INK = INK, LINE = LINE, WHEEL_LINE = WHEEL_LINE }
+function G.addIconDrawing(name, fn)
+    DRAWINGS[name] = fn
+    cache[name] = nil
+end
 
 -- One drawing at 4x, halved twice: a smooth SIZE x SIZE layer on a clear background.
 local function render(drawFn)
@@ -278,6 +362,41 @@ function G.icon(name)
     lg.draw(front, 0, 0)
     lg.pop()
     cache[name] = icon
+    return icon
+end
+
+-- A button for one of the game's own pictures (a building's roof, a ruin): the round
+-- background with the picture fitted inside the disc (script_build.lua's buildings).
+local pictureCache = {}
+-- zoom: for a picture with a wide empty margin (the ruined tower), how much bigger to draw it
+function G.pictureIcon(global, zoom)
+    if pictureCache[global] then return pictureCache[global] end
+    local pic = rawget(_G, global)
+    if not (type(pic) == "userdata" and pic.typeOf and pic:typeOf("Drawable")) then return nil end
+    local lg = love.graphics
+    local background = rawget(_G, "whiteCircle")
+    local okBg = type(background) == "userdata" and background.typeOf and background:typeOf("Drawable")
+    local back = okBg and background or render(badge)
+    -- the picture at 4x, halved twice like the drawn icons (a straight shrink of a big picture
+    -- to 28 px comes out speckled)
+    local w, h = pic:getDimensions()
+    local s = 28 * (zoom or 1) / math.max(w, h) -- inside the rim
+    local front = render(function()
+        lg.setColor(1, 1, 1, 1)
+        lg.draw(pic, SIZE / 2, SIZE / 2, 0, s, s, w / 2, h / 2)
+    end)
+    local icon = lg.newCanvas(SIZE, SIZE)
+    lg.push("all")
+    lg.origin()
+    lg.setCanvas(icon)
+    lg.clear(0, 0, 0, 0)
+    lg.setColor(1, 1, 1, 1)
+    local bw, bh = back:getDimensions()
+    lg.draw(back, 0, 0, 0, SIZE / bw, SIZE / bh)
+    lg.setBlendMode("alpha", "premultiplied")
+    lg.draw(front, 0, 0)
+    lg.pop()
+    pictureCache[global] = icon
     return icon
 end
 

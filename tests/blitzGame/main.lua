@@ -1,0 +1,176 @@
+-- germanSide: the blitzes in the REAL game, headless (the vcBot's headless game from
+-- mnb-qm-mods: no window, no sound, the vanilla Lua from vanilla-src).   lovec tests/blitzGame
+-- The Scouts' blitz lays a smoke wall in front of them with the game's own throw, a broken Scout
+-- behind your line routs west, and each blitz gets its extra roll (about twice as many).
+local HERE = (love.filesystem.getSource():gsub("\\", "/"):gsub("/+$", ""))
+local BASE = HERE .. "/../../"
+local WORKSPACE = HERE:gsub("/GitHub/german%-side/tests/blitzGame$", "")
+local HEADLESS = WORKSPACE .. "/GitHub/mnb-qm-mods/tools/vcBot/headless.lua"
+
+function love.load()
+    local ok = true
+    local H = assert(loadfile(HEADLESS), "no headless game at " .. HEADLESS)()
+    local print = H.print
+    local function check(c, m) if not c then ok = false; print("FAIL " .. m) end end
+    H.VANILLA = os.getenv("MNB_VANILLA_DIR") or (WORKSPACE .. "/vanilla-src")
+    love.math.setRandomSeed(5)
+    math.randomseed(5)
+    H.install()
+    H.loadGame()
+    menu_classicButton()
+    mnb2SubDeploy1Button()
+    assert(player.gameState == 0 and player.gameType == 1, "Classic did not start")
+
+    player.gsSide = "german" -- (script_costume.lua's G.active reads it)
+    germanSide = { active = function() return player.gameType == 1 end }
+    for _, f in ipairs({ "script_costume.lua", "script_icons.lua", "script_vehicles.lua", "script_morale.lua", "script_blitz.lua" }) do
+        assert(loadfile(BASE .. f))()
+    end
+    local G = germanSide
+
+    -- 1. the Scouts come in and throw their smoke wall
+    local before = #player.deployedTroops
+    local smoke0 = 0
+    for _, b in ipairs(player.losBlockers) do if b.type == "smoke" then smoke0 = smoke0 + 1 end end
+    mnb2CreateJagers()
+    local scouts = {}
+    for i = before + 1, #player.deployedTroops do
+        local d = player.deployedTroops[i]
+        if d.tag == "jager" then scouts[#scouts + 1] = d end
+    end
+    check(#scouts == 10, "ten Scouts came: " .. #scouts)
+    local winding = 0
+    for _, d in ipairs(scouts) do
+        if d.state == "fragThrow1" and d.grenadeType == 2 and d.fragx > d.x + 200 then winding = winding + 1 end
+    end
+    check(winding == #scouts, "each winds up to throw smoke in front of him: " .. winding)
+    local okRun, err = pcall(function() for _ = 1, 80 do love.update(0.1) end end) -- 8 s
+    check(okRun, "the battle ran: " .. tostring(err))
+    local walls, minX, maxX, minY, maxY = 0, 1e9, -1e9, 1e9, -1e9
+    for _, b in ipairs(player.losBlockers) do
+        if b.type == "smoke" then
+            walls = walls + 1
+            minX, maxX = math.min(minX, b.x), math.max(maxX, b.x)
+            minY, maxY = math.min(minY, b.y), math.max(maxY, b.y)
+        end
+    end
+    walls = walls - smoke0
+    print(string.format("smoke screens: %d, x %d-%d, y %d-%d (Scouts came in at x 50)", walls, minX, maxX, minY, maxY))
+    check(walls >= 8, "a smoke wall of 8+ screens went up: " .. walls)
+    check(minX > 150 and maxX < 700, "in front of them, a few hundred px ahead")
+    check(maxY - minY > 300, "across the field, a wall rather than a cloud")
+    local spare = 0
+    for _, d in ipairs(scouts) do if d.dead == 0 and (d.smoke or 0) >= 1 then spare = spare + 1 end end
+    check(spare >= 8, "most still carry a grenade for later: " .. spare)
+
+    -- 2. a broken Scout behind your line runs west, a broken GI at the front east
+    local scout
+    for _, d in ipairs(scouts) do if d.dead == 0 and not d.gsRout then scout = d break end end
+    scout.retreating = 1
+    G.enemyBreaks(scout)
+    check(scout.gsRout and scout.gsRoutX < scout.x and scout.gsRoutX <= 0,
+        "the Scout routs west to the map edge: " .. tostring(scout.gsRoutX))
+    spawnAxisTroops(alliedFrontLine() + 900, 360, "")
+    local gi = player.deployedTroops[#player.deployedTroops]
+    gi.retreating = 1
+    G.enemyBreaks(gi)
+    check(gi.gsRout and gi.gsRoutX > gi.x, "a GI in front of your line still routs east")
+
+    -- 3. the extra rolls: about as many again as the game's own
+    local counts, real = {}, {}
+    for _, b in ipairs(G.AMERICAN_BLITZES) do
+        real[b] = b.run
+        b.run = function() counts[b.id] = (counts[b.id] or 0) + 1 end
+    end
+    player.currentWave, player.logicalWaveCounter, player.noEnemyTanks = 150, 150, 0
+    local total = 0
+    for _ = 1, 1000 do total = total + G.americanBlitzes(0) end
+    -- 14 rolls x (1 - (1 - 150/15000)^2) = 0.28 a wave
+    print(string.format("extra blitzes in 1000 waves at wave 150: %d", total))
+    check(total > 200 and total < 360, "about one extra blitz in 3.5 waves at wave 150: " .. total)
+    check(G.americanBlitzes(3) >= 3, "each game blitz held back is sent as one of ours")
+    counts = {}
+    for _ = 1, 2000 do G.sendBlitz() end
+    local kinds = 0
+    for _ in pairs(counts) do kinds = kinds + 1 end
+    check(kinds == #G.AMERICAN_BLITZES, "every blitz on the list comes up: " .. kinds)
+    counts = {}
+    player.noEnemyTanks = 1
+    for _ = 1, 2000 do G.sendBlitz() end
+    for _, b in ipairs(G.AMERICAN_BLITZES) do
+        if b.tanks then check(not counts[b.id], "the no-tanks directive holds " .. b.id) end
+    end
+    for b, run in pairs(real) do b.run = run end
+    player.noEnemyTanks = 0
+
+    -- each new one for real: the vehicles come, the alarm says so
+    local said = {}
+    local realAnnounce = anounceStuff
+    anounceStuff = function(text, ...) said[#said + 1] = tostring(text) return realAnnounce(text, ...) end
+    for _, id in ipairs({ "shermans", "tankDestroyers", "recon", "trucks" }) do
+        local b
+        for _, x in ipairs(G.AMERICAN_BLITZES) do if x.id == id then b = x end end
+        player.tp = 0 -- (the cap is 20)
+        local before, tp = #player.deployedVehicles, player.tp
+        local okB, berr = pcall(b.run)
+        check(okB, id .. " runs: " .. tostring(berr))
+        local n = #player.deployedVehicles - before
+        print(string.format("%s: %d vehicles (%s), +%d tp: %s", id, n,
+            n > 0 and player.deployedVehicles[#player.deployedVehicles].tag or "-", player.tp - tp, said[#said] or "?"))
+        check(n >= 2 and player.tp == tp + 10, id .. ": its vehicles and +10 TP")
+    end
+
+    -- the M10s: hull and turret, the game's M10 turret
+    local m10s = {}
+    for _, v in ipairs(player.deployedVehicles) do if v.tag == "stug" and v.faction ~= "allied" then m10s[#m10s + 1] = v end end
+    love.update(0.1)
+    local m10 = m10s[1]
+    check(m10 and m10.turret == 1 and m10.bodyGun == 0 and m10.turretSpeed == 0.039 and m10.coax == 0,
+        "the enemy M10 has the game's M10 turret")
+    if m10 then
+        m10.x, m10.y, m10.targetx, m10.targety, m10.rotation = 2500, 360, 2500, 360, math.rad(270)
+        m10.turretCurrentAngle = m10.rotation
+        local apart = 0
+        local okT, terr = pcall(function()
+            for _ = 1, 300 do -- 30 s with your men 600 px off to its side
+                love.update(0.1)
+                local d = math.abs((m10.turretCurrentAngle - m10.rotation + math.pi) % (2 * math.pi) - math.pi)
+                apart = math.max(apart, d)
+            end
+        end)
+        check(okT, "the battle ran with the M10s: " .. tostring(terr))
+        print(string.format("M10 turret turned up to %.0f deg off its hull", math.deg(apart)))
+        check(apart > math.rad(10), "its turret turns on its own, off the hull's line")
+    end
+
+    -- real waves at wave 300: blitzes come, none of the game's German ones
+    player.currentWave, player.logicalWaveCounter = 300, 300
+    said = {}
+    local okWaves, werr = pcall(function()
+        for w = 1, 120 do
+            spawnMNB2Wave()
+            love.update(0.1)
+            if w % 10 == 0 then
+                for i = #player.deployedTroops, 1, -1 do
+                    if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end
+                end
+                for i = #player.deployedVehicles, 1, -1 do
+                    if player.deployedVehicles[i].faction ~= "allied" then table.remove(player.deployedVehicles, i) end
+                end
+            end
+        end
+    end)
+    anounceStuff = realAnnounce
+    check(okWaves, "120 waves ran: " .. tostring(werr))
+    local blitzes, german = 0, 0
+    for _, text in ipairs(said) do
+        if text:find("+10tp", 1, true) then blitzes = blitzes + 1 end
+        if text == mnb2v1 or text == mnb2Goth or text == mnb2Spec then german = german + 1 end
+    end
+    print(string.format("120 waves at wave 300: %d blitzes announced", blitzes))
+    check(blitzes > 40, "about one blitz a wave or more at wave 300: " .. blitzes)
+    check(german == 0, "no V1, Goliath or motorbike blitz: " .. german)
+
+    print(ok and "blitzGame: all checks pass" or "blitzGame: FAILED")
+    love.event.quit(ok and 0 or 1)
+end

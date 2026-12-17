@@ -36,6 +36,11 @@ local labels = ext.hudLabels
 labels[#labels + 1] = { pattern = "^gsReinfGroup_[%w_]+$", isLocal = true }
 labels[#labels + 1] = { pattern = "^gsReinfBack$", isLocal = true }
 labels[#labels + 1] = { pattern = "^gsReinfJob_[%w_]+$", isLocal = false }
+-- the build bar's road and big trench (script_build.lua): armed on the host for that player,
+-- like the game's own build buttons; their map click comes through the co-op's move replay
+labels[#labels + 1] = { pattern = "^gsBuild_[%w_]+$", isLocal = false }
+-- the radio menu's Pferdewagen (script_horseCart.lua): called on the host with that player's TP
+labels[#labels + 1] = { pattern = "^gsRadio_[%w_]+$", isLocal = false }
 
 -- the bar's menu pages (the groups, then each group's jobs): the host only replays a
 -- teammate's click on a page it knows (co-op 1.3.1; 1.3.0 knew the game's 0-8 only)

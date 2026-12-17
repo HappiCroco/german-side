@@ -113,10 +113,16 @@ function G.rankPictures()
     return pictures or nil
 end
 
+-- his own rank: germRank without what the Herrenhaus adds while he is in it (script_build.lua:
+-- there he counts two ranks higher, for everything the game and we read germRank for)
+function G.ownRank(d)
+    return (tonumber(d.germRank) or 0) - (tonumber(d.gsManorBonus) or 0)
+end
+
 -- the board of your officer's own rank, for the hover card (a line patched into it)
 function G.officerBoard(d)
     if not (on() and ours(d) and d.spec == "officer") then return nil end
-    local r = tonumber(d.germRank) or 0
+    local r = G.ownRank(d)
     if r < 1 then return nil end
     return rawget(_G, "germRank" .. math.min(r, G.OFFICER.maxRank))
 end
@@ -151,9 +157,9 @@ end
 
 local function promote(d)
     local want = G.officerRankFor(d.xp)
-    local had = tonumber(d.germRank) or 0
+    local had = G.ownRank(d)
     if want <= had then return end -- (never down: a rank, once had, stays)
-    d.germRank = want
+    d.germRank = want + (tonumber(d.gsManorBonus) or 0)
     if had >= 1 then
         if floatyText then floatyText(d, "Befördert: " .. G.OWN_OFFICER_RANKS[want]) end
         local s = rawget(_G, "playerPromo")
@@ -177,8 +183,8 @@ end
 -- your officers' rank names (script_names.lua gives the others)
 local vanillaRankTell = soldierRankTell
 function soldierRankTell(soldier, ...)
-    if on() and ours(soldier) and soldier.spec == "officer" and (tonumber(soldier.germRank) or 0) >= 1 then
-        return G.OWN_OFFICER_RANKS[math.min(soldier.germRank, G.OFFICER.maxRank)]
+    if on() and ours(soldier) and soldier.spec == "officer" and G.ownRank(soldier) >= 1 then
+        return G.OWN_OFFICER_RANKS[math.min(G.ownRank(soldier), G.OFFICER.maxRank)]
     end
     return vanillaRankTell(soldier, ...)
 end

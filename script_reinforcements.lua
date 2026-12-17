@@ -54,15 +54,28 @@ end
 -- Fallschirmjäger 20-25, Brandenburger ~30, "carbon copies of the US soldiers"; the Jäger's
 -- and the SS's are ours). His German skill (the plain man's, G.PLAIN_SKILL) is scaled to it,
 -- so his own roll and his job (medic lower, sniper higher) still show.
+-- The infantry tree (2026-12-16, owner; plans/steps.md step 20): the Wehrmacht is the main unit
+-- (1 TP, every job); the Volkssturm costs 2 and loses the heavy jobs (noJobs), but its dead may
+-- bring 4 more for free, the game's own Volkssturm rule (script_groups.lua); the Luftwaffe
+-- loses the sniper and the mortar, and its hold fast spreads (script_groups.lua).
 G.PLAIN_SKILL = 15
 G.GROUPS = {
-    { id = "volks", name = "Volkssturm", cost = 1, men = 3, look = "volks", healthX = 0.5, moraleX = 0.5, skillAt = 10,
+    { id = "volks", name = "Volkssturm", cost = 2, men = 3, look = "volks", healthX = 0.5, moraleX = 0.5, skillAt = 10,
       guns = { chance = 40, "g98", "g98", "g98", "vg15", "vg15", "mp40", "m38", "g43", "stg44" },
-      tip = "old men and boys: half health and morale, poor shots" },
+      noJobs = { gunner = true, sniper = true, mortar = true, engy = true },
+      tip = "old men and boys: half health and morale, poor shots, their dead may be replaced" },
     { id = "wehr", name = "Wehrmacht", cost = 1, men = 2, skillAt = 15, tip = "the plain German soldier" },
+    -- Volksgrenadiers (owner, 2026-12-16: "we're missing the Volksgrenadier"): the game's own
+    -- (createVolksGrenadier, ai.lua:2357) are Wehrmacht numbers in bigger groups, 30% with a
+    -- better gun from its list; "eager, inexperienced" (its unit text): a little more morale,
+    -- a little less skill
+    { id = "vg", name = "Volksgrenadier", cost = 2, men = 4, look = "vg", skillAt = 13, morale = 10,
+      guns = { chance = 30, "mp40", "mp40", "m38", "g43", "g98", "stg44", "stg44" },
+      tip = "the last field troops: bigger squads, some better guns, eager but green" },
     { id = "luft", name = "Luftwaffe", cost = 1, men = 2, look = "luft", health = 25, skillAt = 13, holdFast = true,
       guns = { chance = 100, "mp40", "mp40", "mp40", "m38", "g43", "g43", "stg44", "stg44" },
-      tip = "airmen on foot: tougher, poorer shots, they hold fast" },
+      noJobs = { sniper = true, mortar = true },
+      tip = "airmen on foot: tougher, poorer shots, they hold fast and steady the men near them" },
     { id = "jager", name = "Jäger", cost = 2, men = 3, look = "jager", speed = 10, detectX = 2, skillAt = 18,
       guns = { chance = 100, "g33", "g33", "g33", "mp40", "mp40", "fg42" }, tip = "light infantry: quick, sharp-eyed" },
     { id = "fj", name = "Fallschirmjäger", cost = 2, men = 2, look = "fj", health = 25, skillAt = 22, morale = 25,
@@ -72,10 +85,14 @@ G.GROUPS = {
       guns = { chance = 100, "mp41", "mp41", "mp41", "mp40", "mp40", "m38", "g43", "stg44", "g33" },
       tip = "military police: very tough, poor shots" },
     -- SS: 3 men since 2026-12-14 (owner: "pretty weak"; at 2 they were the worst buy per TP),
-    -- harder to pin, and their fire scares the Americans more (script_morale.lua G.FEAR)
-    { id = "ss", name = "SS", cost = 3, men = 3, look = "ss", health = 45, skillAt = 25, morale = 45, pinResist = 25,
+    -- harder to pin, and their fire scares the Americans more (script_morale.lua G.FEAR).
+    -- Health +90: the game's own SS get +45 health twice (createSS, ai.lua:2186-2190; max health
+    -- only once, a bug, but German soldiers aren't healed, so they simply have 140). Owner,
+    -- 2026-12-16: "it feels like a feature": ours 140, max health too (a little below the
+    -- Feldgendarmerie's 150).
+    { id = "ss", name = "SS", cost = 3, men = 3, look = "ss", health = 90, skillAt = 25, morale = 45, pinResist = 25,
       guns = { chance = 100, "mp40", "mp40", "mp40", "m38", "g43", "g43", "stg44", "stg44", "stg44", "stg44" },
-      tip = "tough, good shots, better guns, feared" },
+      tip = "tough, good shots, better guns, feared; counter-intelligence and counter-battery" },
     -- pinResist: the game rolls it twice before a miss can pin a man, so 50 pins him a
     -- quarter as often (no German panics on this side, so that is their edge instead).
     -- Guns: the game's commando carries an SMG (the M3, the Beretta 38 here)
@@ -87,20 +104,25 @@ G.GROUPS = {
 -- the squad's other men: their job, by chance in % (never an officer, sniper or mortar)
 G.EXTRA_JOBS = { { "rifle", 75 }, { "gunner", 10 }, { "medic", 10 }, { "at", 5 } }
 
--- Jobs: the game's recruit type and the TP added to the group's price: +1 for the
--- heavy weapons and the officer, nothing for the rest.
+-- Jobs: the game's recruit type, the TP added to the group's price (extra) and the least the
+-- job costs whatever the group (min; owner, 2026-12-16: "a minimum number", so a cheap group's
+-- specialist is no shortcut). min 5 for the mortar = the game's own mortar man (5 TP).
 G.JOBS = {
-    { id = "rifle", name = "Schütze", type = "rifle", extra = 0, icon = "spec_rifle", tip = "rifleman" },
-    { id = "medic", name = "Sanitäter", type = "medic", extra = 0, icon = "spec_medic", tip = "medic" },
-    { id = "engy", name = "Pionier", type = "engy", extra = 0, icon = "spec_engy", tip = "pioneer: builds" },
-    { id = "comms", name = "Funker", type = "comms", extra = 0, icon = "spec_comms", tip = "radio man" },
-    { id = "at", name = "Panzerschreck", type = "AT", extra = 1, icon = "spec_AT", tip = "anti-tank" },
-    { id = "gunner", name = "MG-Schütze", type = "gunner", extra = 1, icon = "spec_gunner", tip = "machine gunner" },
-    { id = "sniper", name = "Scharfschütze", type = "sniper", extra = 1, icon = "spec_sniper", tip = "sniper" },
-    { id = "mortar", name = "Granatwerfer", type = "mortarMan", extra = 1, icon = "spec_mortarMan", tip = "mortar man" },
-    { id = "crew", name = "Besatzung", type = "crew", extra = 0, icon = "spec_crew", tip = "vehicle crew" },
-    { id = "officer", name = "Offizier", type = "officer", extra = 1, icon = "spec_officer", tip = "officer" },
+    { id = "rifle", name = "Schütze", type = "rifle", extra = 0, min = 0, icon = "spec_rifle", tip = "rifleman" },
+    { id = "medic", name = "Sanitäter", type = "medic", extra = 0, min = 0, icon = "spec_medic", tip = "medic" },
+    { id = "engy", name = "Pionier", type = "engy", extra = 0, min = 0, icon = "spec_engy", tip = "pioneer: builds" },
+    { id = "comms", name = "Funker", type = "comms", extra = 0, min = 0, icon = "spec_comms", tip = "radio man" },
+    { id = "at", name = "Panzerschreck", type = "AT", extra = 1, min = 2, icon = "spec_AT", tip = "anti-tank" },
+    { id = "gunner", name = "MG-Schütze", type = "gunner", extra = 1, min = 3, icon = "spec_gunner", tip = "machine gunner" },
+    { id = "sniper", name = "Scharfschütze", type = "sniper", extra = 2, min = 4, icon = "spec_sniper", tip = "sniper" },
+    { id = "mortar", name = "Granatwerfer", type = "mortarMan", extra = 3, min = 5, icon = "spec_mortarMan", tip = "mortar man" },
+    { id = "crew", name = "Besatzung", type = "crew", extra = 0, min = 0, icon = "spec_crew", tip = "vehicle crew" },
+    { id = "officer", name = "Offizier", type = "officer", extra = 1, min = 3, icon = "spec_officer", tip = "officer: leads and fights" },
 }
+
+-- An officer you buy is worth buying to fight (owner, 2026-12-16): at least his group's skill
+-- + skill, and more health (the game's officer recruit is a poor shot)
+G.OFFICER_FIGHTER = { skill = 10, health = 25 }
 
 local GROUP, JOB = {}, {}
 for _, g in ipairs(G.GROUPS) do GROUP[g.id] = g end
@@ -108,7 +130,14 @@ for _, j in ipairs(G.JOBS) do JOB[j.id] = j end
 G.GROUP, G.JOB = GROUP, JOB
 
 function G.price(groupId, jobId)
-    return GROUP[groupId].cost + JOB[jobId].extra
+    local j = JOB[jobId]
+    return math.max(GROUP[groupId].cost + j.extra, j.min or 0)
+end
+
+-- can this group take this job?
+function G.jobAllowed(groupId, jobId)
+    local g = GROUP[groupId]
+    return g ~= nil and JOB[jobId] ~= nil and not (g.noJobs and g.noJobs[jobId])
 end
 
 local function on()
@@ -133,8 +162,7 @@ function G.applyGroup(d, g, jobId)
         d.maxHealth = math.max(1, math.floor(d.maxHealth * g.healthX + 0.5))
         d.health = math.max(1, math.floor(d.health * g.healthX + 0.5))
     end
-    if g.health then d.maxHealth = d.maxHealth + g.health; d.health = d.health + g.health end
-    if g.skillAt then d.skill = math.max(1, math.floor(d.skill * g.skillAt / G.PLAIN_SKILL + 0.5)) end
+    if g.health then d.maxHealth = d.maxHealth + g.health; d.health = d.health + g.health end    if g.skillAt then d.skill = math.max(1, math.floor(d.skill * g.skillAt / G.PLAIN_SKILL + 0.5)) end
     if g.skillX then d.skill = math.max(1, math.floor(d.skill * g.skillX)) end
     if g.skill then d.skill = d.skill + g.skill end
     if g.moraleX and not marschall then d.morale = math.max(1, math.floor(d.morale * g.moraleX)) end
@@ -158,13 +186,24 @@ end
 -- pioneer's shotgun, the crew's SMG; and the Sarge's. Every other job carries the group's.
 G.KEEPS_OWN_GUN = { gunner = true, sniper = true, engy = true, crew = true, sarge = true }
 
-function G.extraJob()
+-- an extra man's job; a job his group can't take makes him a rifleman
+function G.extraJob(groupId)
     local roll, sum = randNbr(100), 0
     for _, e in ipairs(G.EXTRA_JOBS) do
         sum = sum + e[2]
-        if roll <= sum then return e[1] end
+        if roll <= sum then
+            if groupId and not G.jobAllowed(groupId, e[1]) then return "rifle" end
+            return e[1]
+        end
     end
     return "rifle"
+end
+
+function G.makeOfficerFighter(d, g)
+    local F = G.OFFICER_FIGHTER
+    if type(d.skill) == "number" then d.skill = math.max(d.skill, (g.skillAt or G.PLAIN_SKILL) + F.skill) end
+    if type(d.maxHealth) == "number" then d.maxHealth = d.maxHealth + F.health end
+    if type(d.health) == "number" then d.health = d.health + F.health end
 end
 
 -- A man who costs nothing (a squad's extra, an officer's free man) can't have his cost
@@ -203,6 +242,7 @@ local function enlist(g, jobId, cost)
     local d = player.deployedTroops[#player.deployedTroops]
     if G.reverseOwn then G.reverseOwn(d) end
     G.applyGroup(d, g, jobId)
+    if jobId == "officer" then G.makeOfficerFighter(d, g) end
     return d
 end
 
@@ -221,14 +261,14 @@ end
 -- Buy a squad: the man you chose for the price, the group's other men for free.
 function G.recruit(groupId, jobId)
     local g, j = GROUP[groupId], JOB[jobId]
-    if not (g and j and on()) then return end
-    local leader = enlist(g, jobId, g.cost + j.extra)
+    if not (g and j and on() and G.jobAllowed(groupId, jobId)) then return end
+    local leader = enlist(g, jobId, G.price(groupId, jobId))
     if leader then
         -- the Eichenlaub's chance of one more man (script_ribbons.lua G.extraMan)
         local men = (g.men or 1) + (G.extraMan and G.extraMan() or 0)
         for k = 2, men do
             local vc = player.mnb2vcDeploy
-            local d = enlist(g, G.extraJob(), 0)
+            local d = enlist(g, G.extraJob(groupId), 0)
             if d then
                 -- side by side with the man you chose, not on top of him
                 local dy = (k % 2 == 0 and 1 or -1) * 30 * math.floor(k / 2)
@@ -265,8 +305,10 @@ function G.barItems()
         local others = (g.men or 1) - 1
         local plus = others > 0 and (" + " .. others .. " more") or ""
         for _, j in ipairs(G.JOBS) do
-            items[#items + 1] = { label = "gsReinfJob_" .. j.id, kind = "job", job = j, group = g,
-                tip = g.name .. " " .. j.name .. " (" .. j.tip .. ")" .. plus .. ": " .. G.price(g.id, j.id) .. " TP" }
+            if G.jobAllowed(g.id, j.id) then
+                items[#items + 1] = { label = "gsReinfJob_" .. j.id, kind = "job", job = j, group = g,
+                    tip = g.name .. " " .. j.name .. " (" .. j.tip .. ")" .. plus .. ": " .. G.price(g.id, j.id) .. " TP" }
+            end
         end
         items[#items + 1] = { label = "gsReinfBack", kind = "group", group = g, lit = true, tip = "Back to the groups" }
         items[#items + 1] = { label = "gsReinfBack", kind = "back", tip = "Back to the groups" }
@@ -300,6 +342,8 @@ end
 -- added to the battle buttons right before the game's mouse-over pass (qm.toml), so
 -- the game shows their tooltips
 function G.reinfButtons()
+    if G.buildButtons then G.buildButtons() end -- the build bar's row of ours (script_build.lua)
+    if G.radioButtons then G.radioButtons() end -- the radio menu's (script_horseCart.lua)
     if not G.inOurBar() then return end
     if not on() or type(buttons) ~= "table" then return end
     for i, item in ipairs(G.barItems()) do
@@ -393,9 +437,35 @@ function G.drawBar()
     lg.setFont(font)
 end
 
+-- Tooltips where the game puts its own bar's: the game draws a button's tooltip next to the
+-- mouse, except for its "mnb2..." buttons, whose text (the global of that name) sits at a fixed
+-- place above the bar, right-aligned (urb_engine.lua:44870, drawFiles.lua:1843). Ours aren't
+-- "mnb2..." (owner, 2026-12-16: the purchase menu's tooltip followed the mouse), so once the game
+-- has picked the hovered button's text, a text of ours is moved there: kept in a global of our
+-- own and handed over as the game's mnb2MouseOver. Runs in the HUD draw, before both are drawn.
+G.TOOLTIP_GLOBAL = "gsTooltipText"
+function G.fixTooltip()
+    local text = rawget(_G, "mouseOverText")
+    if type(text) ~= "string" or text == "" or not (G.active and G.active()) then return end
+    local ours = false
+    if G.inOurBar() then
+        for _, item in ipairs(G.barItems()) do if item.tip == text then ours = true; break end end
+    end
+    if not ours then
+        for _, b in ipairs(G.BUILD or {}) do if b.tip == text then ours = true; break end end
+    end
+    if not ours and G.MORE_TIPS and G.MORE_TIPS[text] then ours = true end
+    if not ours then return end
+    mouseOverText = ""
+    if (rawget(_G, "customMouseOver") or "") == text then return end -- (modLibrary shows it there already)
+    _G[G.TOOLTIP_GLOBAL] = text
+    mnb2MouseOver = G.TOOLTIP_GLOBAL
+end
+
 local vanillaDisplayMNB2 = displayMNB2
 function displayMNB2(...)
     local results = { vanillaDisplayMNB2(...) }
     G.drawBar()
+    G.fixTooltip()
     return unpack(results)
 end

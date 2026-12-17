@@ -38,14 +38,23 @@
 # pictures (script_ribbons.lua, tools/ribbonPreview).
 # More TP: dead Americans may drop Beute (captured supplies, +1 TP to pick up) and a broken
 # American your man reaches gives himself up for +1 TP (script_spoils.lua).
-# What the Americans see: a crowd of yours brings bigger waves, fire missions, vehicles and
-# commandos; Rangers never break (script_crowd.lua; the morale side in script_morale.lua).
+# What the Americans see: the more of your men in the open, the bigger each wave and its
+# support (commandos, a vehicle; no artillery); the game's crowd control is off; Rangers never
+# break (script_crowd.lua; the morale side in script_morale.lua).
 # Co-op (the mnb_coop mod): teammates see the German side and buy squads from the German bar
 # (script_coop.lua).
+# The infantry tree: what each group does on the field (Volkssturm refills, Luftwaffe steadies,
+# SS counter-intelligence and counter-battery, Volkssturm mimic: script_groups.lua); roads and the
+# big trench to build, Feldgendarmerie waving vehicles in from a road (script_build.lua); the
+# Americans' horse cart with US riders, your Pferdewagen on the radio menu (script_horseCart.lua).
+# Blitzes about twice as often; the Scouts lay a smoke wall as they come in and rout back west
+# (script_blitz.lua). An American carrying actionable intel turns your bunched-up men into
+# partisans, the game's own item used against you (script_turncoats.lua). The radio menu is
+# German: four new calls (Goliaths, Nebelwerfer salvo, V-1, Panzerfaust drop; script_radio.lua).
 # Needs no other mod. The mod.json id is german-side (the registry wants lowercase ids);
 # the Lua global and the module names stay germanSide.
 [manifest]
-version = "0.14.2"
+version = "0.15.0"
 priority = 25
 
 [publish]
@@ -89,6 +98,12 @@ name = "includes/mods/germanSide/voices"
 source = "script_icons.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/icons"
+
+[[patches]]
+[patches.module]
+source = "script_menuIcons.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/menuIcons"
 
 [[patches]]
 [patches.module]
@@ -146,6 +161,24 @@ name = "includes/mods/germanSide/reinforcements"
 
 [[patches]]
 [patches.module]
+source = "script_groups.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/groups"
+
+[[patches]]
+[patches.module]
+source = "script_build.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/build"
+
+[[patches]]
+[patches.module]
+source = "script_horseCart.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/horseCart"
+
+[[patches]]
+[patches.module]
 source = "script_morale.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/morale"
@@ -173,6 +206,36 @@ name = "includes/mods/germanSide/spoils"
 source = "script_crowd.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/crowd"
+
+[[patches]]
+[patches.module]
+source = "script_blitz.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/blitz"
+
+[[patches]]
+[patches.module]
+source = "script_turncoats.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/turncoats"
+
+[[patches]]
+[patches.module]
+source = "script_radio.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/radio"
+
+# radio: the game's radio calls run as a chain on soldier.callID once the radio man's roll
+# succeeds (soldierAI). On the German side four of them are ours (script_radio.lua): asked first.
+[[patches]]
+[patches.pattern]
+id = "germanSide-radioCalls"
+target = "includes/ai.lua"
+pattern = "if(soldier.callID == 1) then"
+position = "at"
+payload = "if germanSide and germanSide.radioCall and germanSide.radioCall(soldier) then elseif(soldier.callID == 1) then"
+match_indent = true
+times = 1
 
 [[patches]]
 [patches.module]
@@ -326,6 +389,7 @@ require("includes/mods/germanSide/look")
 require("includes/mods/germanSide/names")
 require("includes/mods/germanSide/voices")
 require("includes/mods/germanSide/icons")
+require("includes/mods/germanSide/menuIcons")
 require("includes/mods/germanSide/vehicles")
 require("includes/mods/germanSide/halftrack")
 require("includes/mods/germanSide/vehicleLooks")
@@ -335,10 +399,16 @@ require("includes/mods/germanSide/weaponPictures")
 require("includes/mods/germanSide/weapons")
 require("includes/mods/germanSide/hardMode")
 require("includes/mods/germanSide/reinforcements")
+require("includes/mods/germanSide/groups")
+require("includes/mods/germanSide/build")
+require("includes/mods/germanSide/horseCart")
 require("includes/mods/germanSide/morale")
 require("includes/mods/germanSide/ranks")
 require("includes/mods/germanSide/ribbons")
 require("includes/mods/germanSide/spoils")
 require("includes/mods/germanSide/crowd")
+require("includes/mods/germanSide/blitz")
+require("includes/mods/germanSide/turncoats")
+require("includes/mods/germanSide/radio")
 require("includes/mods/germanSide/coop")
 '''

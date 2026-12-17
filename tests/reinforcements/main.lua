@@ -69,34 +69,43 @@ function love.load()
 
     press("gsReinfGroup_ss")
     labels = bar()
-    check(G.openGroupId() == "ss" and mnb2MenuDisplay == G.GS_MENU + 7 and #labels == #G.JOBS + 2,
-        "SS opens the job bar (menu 44 + its place, 7)")
+    check(G.openGroupId() == "ss" and mnb2MenuDisplay == G.GS_MENU + 8 and #labels == #G.JOBS + 2,
+        "SS opens the job bar (menu 44 + its place, 8)")
     check(buttons[3].tip:find("SS Pionier") and buttons[3].tip:find("2 more") and buttons[3].tip:find("3 TP"),
         "the job's tooltip names the squad and the price: " .. buttons[3].tip)
+    -- the tooltip goes where the game puts its own bar's (mnb2MouseOver), not next to the mouse
+    mouseOverText, mnb2MouseOver = buttons[3].tip, ""
+    G.fixTooltip()
+    check(mouseOverText == "" and mnb2MouseOver == G.TOOLTIP_GLOBAL and _G[G.TOOLTIP_GLOBAL] == buttons[3].tip,
+        "the job's tooltip moved to the game's fixed tooltip place")
+    mouseOverText, mnb2MouseOver = "Some soldier's text", ""
+    G.fixTooltip()
+    check(mouseOverText == "Some soldier's text" and mnb2MouseOver == "", "other tooltips left alone")
     press("gsReinfJob_engy")
     local d = player.deployedTroops[1]
     check(#player.deployedTroops == 3 and d.spec == "engy" and d.gsGroup == "ss" and player.tp == 17, "an SS pioneer and two more SS for 3 TP")
     check(d.pinResist == 25, "SS are harder to pin (25)")
-    check(d.maxHealth == 95 and d.skill == 25 and d.morale == 95, "SS numbers on the German ones: 95 health, skill 25, morale 95")
+    check(d.maxHealth == 140 and d.health == 140 and d.skill == 25 and d.morale == 95,
+        "SS numbers on the German ones: 140 health (the game's SS +45 twice), skill 25, morale 95")
     check(d.gsReversed and G.openGroupId() == nil and mnb2MenuDisplay == 0, "turned once, bar closed")
     local extra = player.deployedTroops[2]
-    check(extra.gsGroup == "ss" and extra.gsReversed and extra.maxHealth == 95 and extra.y ~= d.y, "the other man: SS too, beside him")
+    check(extra.gsGroup == "ss" and extra.gsReversed and extra.maxHealth == 140 and extra.y ~= d.y, "the other man: SS too, beside him")
     check(extra.spec ~= "officer" and extra.spec ~= "sniper" and extra.spec ~= "mortarMan", "the other man is never an officer, sniper or mortar")
     check(player.mnb2vcDeploy == 1, "the squad is one deploy toward the VC")
 
     local n
     d, n = buy("volks", "rifle")
-    check(n == 3 and player.tp == 16 and d.maxHealth == 25 and d.morale == 25 and d.gsGroup == "volks", "3 Volkssturm for 1 TP: 25 health")
+    check(n == 3 and player.tp == 15 and d.maxHealth == 25 and d.morale == 25 and d.gsGroup == "volks", "3 Volkssturm for 2 TP: 25 health")
 
     d, n = buy("brand", "medic")
-    check(n == 2 and player.tp == 12 and d.frags == 9999 and d.pinResist == 50 and d.spec == "medic",
+    check(n == 2 and player.tp == 11 and d.frags == 9999 and d.pinResist == 50 and d.spec == "medic",
         "a Brandenburger medic and one more for 4 TP: endless grenades, pin resistance 50")
 
     local brandGun = d.weapon.tag
     check(brandGun == "mp40" or brandGun == "stg44" or brandGun == "m38", "the Brandenburger medic carries the group's gun, not the plain rifle: " .. brandGun)
 
     d, n = buy("luft", "comms")
-    check(n == 2 and player.tp == 11 and d.buff[1] and d.buff[1].buffType == "hold fast" and d.buff[1].buffTimer == 999,
+    check(n == 2 and player.tp == 10 and d.buff[1] and d.buff[1].buffType == "hold fast" and d.buff[1].buffTimer == 999,
         "Luftwaffe radio man and one more for 1 TP, hold fast")
     local paid = { g43 = true, m38 = true, mp40 = true, stg44 = true } -- the game's Luftwaffe guns
     for _ = 1, 50 do -- over many squads: everyone but an MG gunner has the group's gun
@@ -114,7 +123,7 @@ function love.load()
     check(n == 2 and player.tp == 9 and d.weapon.tag == "mp41" and d.maxHealth == 150, "two Feldgendarmen for 2 TP: MP 41, 150 health")
 
     d, n = buy("jager", "sniper")
-    check(n == 3 and player.tp == 6 and d.spec == "sniper", "a Jäger sniper and two more for 3 TP")
+    check(n == 3 and player.tp == 5 and d.spec == "sniper", "a Jäger sniper and two more for 4 TP (2 + 2)")
     check(d.weapon.tag == "m1", "a sniper keeps the job's own gun (the game's sniper rifle)")
     local jagerGuns = {}
     for _ = 1, 300 do
@@ -190,11 +199,44 @@ function love.load()
     press("gsReinfBack")
     check(mnb2MenuDisplay == 0, "back from the groups closes the bar")
 
-    -- every price
+    -- every price: the group's + the job's, never below the job's minimum
     for _, g in ipairs(G.GROUPS) do for _, j in ipairs(G.JOBS) do
         local p = G.price(g.id, j.id)
-        check(p >= 1 and p <= 5, "price " .. g.id .. " " .. j.id .. " = " .. p)
+        check(p >= 1 and p <= 7 and p >= j.min and p >= g.cost + j.extra, "price " .. g.id .. " " .. j.id .. " = " .. p)
     end end
+    check(G.price("wehr", "rifle") == 1 and G.price("volks", "rifle") == 2, "the Wehrmacht 1 TP, the Volkssturm 2")
+    check(G.price("wehr", "mortar") == 5 and G.price("ss", "mortar") == 6 and G.price("brand", "mortar") == 7,
+        "a mortar: at least 5 (Wehrmacht), group + 3 above that (SS 6)")
+    check(G.price("wehr", "gunner") == 3 and G.price("wehr", "sniper") == 4 and G.price("wehr", "at") == 2,
+        "the Wehrmacht's MG 3, sniper 4, Panzerschreck 2")
+
+    -- jobs per group: no mortar, sniper, MG or pioneer for the Volkssturm; no sniper or mortar
+    -- for the Luftwaffe
+    for _, job in ipairs({ "gunner", "sniper", "mortar", "engy" }) do
+        check(not G.jobAllowed("volks", job), "Volkssturm can't take " .. job)
+    end
+    check(G.jobAllowed("volks", "at") and G.jobAllowed("volks", "medic") and G.jobAllowed("volks", "officer"),
+        "Volkssturm keep the Panzerfaust, the medic and the officer")
+    check(not G.jobAllowed("luft", "sniper") and not G.jobAllowed("luft", "mortar") and G.jobAllowed("luft", "gunner")
+        and G.jobAllowed("luft", "engy"), "Luftwaffe: no sniper or mortar, MG and pioneer kept")
+    check(G.jobAllowed("wehr", "mortar") and G.jobAllowed("wehr", "sniper"), "the Wehrmacht takes every job")
+    mnb2ReinfButton(); press("gsReinfGroup_volks")
+    labels = bar()
+    local shown = {}
+    for _, l in ipairs(labels) do shown[l] = true end
+    check(not shown.gsReinfJob_mortar and not shown.gsReinfJob_gunner and shown.gsReinfJob_rifle and #labels == #G.JOBS - 4 + 2,
+        "the Volkssturm's bar shows only its jobs")
+    player.tp = 20
+    count = #player.deployedTroops
+    press("gsReinfJob_mortar") -- a click the bar doesn't show (an old menu, a co-op replay)
+    check(#player.deployedTroops == count and player.tp == 20, "a Volkssturm mortar can't be bought")
+    for _ = 1, 300 do check(G.extraJob("volks") ~= "gunner", "a Volkssturm extra is never an MG gunner") end
+    -- an officer worth buying to fight
+    mnb2ReinfButton(); press("gsReinfGroup_wehr")
+    d = select(1, (function() local b = #player.deployedTroops; press("gsReinfJob_officer"); return player.deployedTroops[b + 1] end)())
+    check(d.spec == "officer" and d.skill >= 25 and d.maxHealth == 75 and player.tp == 17,
+        "a Wehrmacht officer for 3 TP: skill at least 25 (15 + 10), 50 + 25 health: " .. d.skill .. ", " .. d.maxHealth)
+    player.tp = 20
 
     -- the Sarge: the super Jäger
     table.insert(player.deployedTroops, { faction = "allied", playerControlled = 1, tag = "sarge", spec = "sarge",

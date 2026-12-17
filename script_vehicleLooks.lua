@@ -131,6 +131,12 @@ function G.dressVehicles()
     end
 end
 
+-- the vehicle's own tag, also while it wears a look (the hover card is drawn then)
+function G.realTag(v)
+    local real = dressed[v]
+    return real and real.tag or (type(v) == "table" and v.tag or nil)
+end
+
 function G.undressVehicles()
     for v, real in pairs(dressed) do
         v.tag, v.turret = real.tag, real.turret

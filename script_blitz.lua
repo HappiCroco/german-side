@@ -1,0 +1,217 @@
+-- =========================================================
+-- GERMAN SIDE: BLITZES (owner, 2026-12-17: "the US was the one attacking, and they would be
+-- attacking with force": more blitzes, more panic; the Scouts were the weakest of them)
+--
+-- 1. The Americans' own blitzes, and more of them (owner: "the American still has the V1s,
+--    Goliaths, maybe even special weapons ... clean all of them and make our own list").
+--    spawnMNB2Wave (mnb2.lua ~738-793) rolls its 14 blitzes on their own every wave:
+--    randNbr(15000) < currentWave or randNbr(15000) < logicalWaveCounter, about 1.3% each at
+--    wave 100 (1 wave in 5 brings one). On the German side the game still decides WHEN (each
+--    of its blitzes it rolls is held back inside the wave and counted), but WHAT comes is
+--    picked from G.AMERICAN_BLITZES by weight; then BLITZ.extraRolls more of the same rolls
+--    pick again, so about twice as many come. No V1s, Goliaths or motorbikes. Armour
+--    (tanks = true) keeps the "no enemy tanks" directive: another blitz is picked instead.
+--    They run inside the wave, so the co-op mod sends them to a side as its own.
+-- 2. The Scouts (the game's Jäger: spawnJagers puts them at x 50, behind your line) throw a
+--    smoke wall as they arrive: each throws a smoke grenade SCOUT.ahead px in front of him
+--    with the game's own throw (fragThrow1 -> throwSmoke, as smokeOut does), so they have
+--    cover to work up to the trees. Each keeps SCOUT.spare more for the fight (the game's
+--    German AI throws smoke at men 200-800 px away when it has some).
+-- 3. A Scout who breaks behind your line routs west, out of the map's back edge, instead of
+--    east through your men, where a man of yours would take him prisoner (script_morale.lua
+--    asks G.routsBack).
+-- =========================================================
+germanSide = germanSide or {}
+local G = germanSide
+
+G.BLITZ = { extraRolls = 14, tp = 10 }
+G.SCOUT = { ahead = 220, aheadRandom = 140, spread = 50, windUp = 0.3, windUpRandom = 1.5, spare = 1 }
+
+local function on()
+    return G.active and G.active() and type(player) == "table" and player.mnb2SubGame ~= 8
+        and type(player.deployedTroops) == "table"
+end
+
+local function frontLine()
+    return type(alliedFrontLine) == "function" and alliedFrontLine() or 500
+end
+
+-- ---------------------------------------------------------------- 1. the Americans' blitzes
+-- where an infantry blitz is sent, as spawnMNB2Wave sends the game's
+local function far() return frontLine() + 1500 + randNbr(math.max(1, (tonumber(player.currentWave) or 1) * 100)) end
+local function call(name, ...)
+    local fn = rawget(_G, name)
+    if type(fn) == "function" then fn(...) end
+end
+
+-- the alarm and the TP every blitz of the game gives (+10, the game's germanAlarm)
+local function announce(text)
+    player.mnb2TotalSpecial = (tonumber(player.mnb2TotalSpecial) or 0) + 1
+    if type(giveTp) == "function" then giveTp(G.BLITZ.tp) end
+    if type(anounceStuff) == "function" then anounceStuff(text .. " (+" .. G.BLITZ.tp .. "tp)") end
+    local alarm = rawget(_G, "germanAlarm")
+    if alarm and alarm.clone then alarm:clone():play() end
+end
+
+-- a blitz of vehicles: { { spawn function, how many }, ... }, spread down the field, marked as
+-- the game marks its blitz vehicles (maxMorale 97)
+local function vehicles(list, text)
+    return function()
+        local n, total = 0, 0
+        for _, v in ipairs(list) do total = total + v[2] end
+        for _, v in ipairs(list) do
+            for _ = 1, v[2] do
+                local before = #player.deployedVehicles
+                call(v[1])
+                local veh = player.deployedVehicles[#player.deployedVehicles]
+                if #player.deployedVehicles > before and type(veh) == "table" then
+                    n = n + 1
+                    veh.y = math.floor(60 + (600 / (total + 1)) * n)
+                    veh.targety = veh.y
+                    veh.maxMorale = 97
+                end
+            end
+        end
+        announce(text)
+    end
+end
+
+-- The list (names as the game calls them; how they look and are called on this side is
+-- script_costume.lua / script_names.lua / script_vehicleLooks.lua). weight: how often it is
+-- picked, against the others' sum.
+G.AMERICAN_BLITZES = {
+    -- the game's, each already American here
+    { id = "gi", weight = 10, run = function() call("mnb2CreateWerBossWave", far()) end },             -- 15 GIs
+    { id = "rangers", weight = 8, run = function() call("mnb2CreateSS", far()) end },                  -- 7-12 Rangers
+    { id = "paratroopers", weight = 7, run = function() call("mnb2CreateFJ", far()) end },             -- 7-12 paras
+    { id = "airborne", weight = 6, run = function() call("mnb2CreateAirDropBossWave") end },           -- a para drop at your line
+    { id = "scouts", weight = 8, run = function() call("mnb2CreateJagers") end },                      -- 10 Scouts, smoke wall
+    { id = "resistance", weight = 7, run = function() call("mnb2CreateVolksBossWave", far()) end },    -- 20 French Resistance
+    { id = "airCorps", weight = 4, run = function() call("mnb2CreateLuftBossWave", 11000) end },       -- 20 Air Corps
+    { id = "mp", weight = 4, run = function() call("mnb2CreateFeldBossWave", frontLine()) end },       -- 10 MPs
+    { id = "replacements", weight = 8, run = function() call("mnb2CreateGrenadierBossWave", far()) end }, -- 14 + officer
+    { id = "snipers", weight = 6, run = function() call("mnb2CreateSniperBossWave") end },             -- 10 snipers
+    { id = "halftracks", weight = 5, tanks = true, run = function() call("mnb2CreatePanzerBossWave") end }, -- 2 halftracks
+    -- the Americans' own
+    { id = "shermans", weight = 4, tanks = true,
+      run = vehicles({ { "spawnPanzer", 2 } }, "A Sherman platoon is rolling in!!") },
+    { id = "tankDestroyers", weight = 3, tanks = true,
+      run = vehicles({ { "spawnStug", 2 } }, "M10 tank destroyers are hunting your armour!!") },
+    { id = "recon", weight = 5, tanks = true,
+      run = vehicles({ { "spawnPuma", 1 }, { "spawnSdkfz222", 2 }, { "spawnKubel", 3 } },
+          "Cavalry recon troop: Greyhounds, M20s and Jeeps!!") },
+    { id = "trucks", weight = 5, tanks = true,
+      run = vehicles({ { "spawnOpel", 3 } }, "Deuce-and-a-halfs full of GIs are coming up the road!!") },
+}
+
+-- the game's own blitzes, held back inside its wave on this side (each counted as one due)
+G.GAME_BLITZES = { "mnb2CreateFJ", "mnb2CreateJagers", "mnb2CreateSS", "mnb2CreateWerBossWave",
+    "mnb2CreateSpecialWeaponBossWave", "mnb2CreateGoliathBossWave", "mnb2CreatePanzerBossWave",
+    "mnb2CreateSniperBossWave", "mnb2CreateAirDropBossWave", "mnb2CreateVolksBossWave",
+    "mnb2CreateGrenadierBossWave", "mnb2CreateLuftBossWave", "mnb2CreateV1BossWave", "mnb2CreateFeldBossWave" }
+
+-- the game's roll for one blitz
+function G.blitzRoll()
+    local wave = tonumber(player.currentWave) or 0
+    local logical = tonumber(player.logicalWaveCounter) or 0
+    return randNbr(15000) < wave or randNbr(15000) < logical
+end
+
+-- one blitz from the list by weight (armour left out under the no-tanks directive)
+function G.pickBlitz()
+    local noTanks = (tonumber(player.noEnemyTanks) or 0) > 0
+    local total = 0
+    for _, b in ipairs(G.AMERICAN_BLITZES) do
+        if not (noTanks and b.tanks) then total = total + b.weight end
+    end
+    if total <= 0 then return nil end
+    local roll = randNbr(total)
+    for _, b in ipairs(G.AMERICAN_BLITZES) do
+        if not (noTanks and b.tanks) then
+            roll = roll - b.weight
+            if roll <= 0 then return b end
+        end
+    end
+end
+
+function G.sendBlitz()
+    local b = G.pickBlitz()
+    if b then b.run() end
+    return b
+end
+
+-- after the wave: one blitz per game blitz held back, then the extra rolls; returns how many
+function G.americanBlitzes(due)
+    local sent = 0
+    for _ = 1, due or 0 do
+        if G.sendBlitz() then sent = sent + 1 end
+    end
+    for _ = 1, G.BLITZ.extraRolls do
+        if G.blitzRoll() and G.sendBlitz() then sent = sent + 1 end
+    end
+    return sent
+end
+
+local inGameWave, due = false, 0
+for _, name in ipairs(G.GAME_BLITZES) do
+    local fn = rawget(_G, name)
+    if type(fn) == "function" then
+        _G[name] = function(...)
+            if inGameWave and on() then
+                due = due + 1
+                return
+            end
+            return fn(...)
+        end
+    end
+end
+
+local vanillaSpawnWave = spawnMNB2Wave
+function spawnMNB2Wave(...)
+    local ours = on() and player.gameType == 1
+    inGameWave, due = ours, 0
+    local ok, results = pcall(function(...) return { vanillaSpawnWave(...) } end, ...)
+    inGameWave = false
+    if not ok then error(results, 0) end
+    if ours then G.americanBlitzes(due) end
+    return unpack(results)
+end
+
+-- ---------------------------------------------------------------- 2. the Scouts' smoke wall
+-- soldier d (index i) throws a smoke grenade in front of him, the way the game's men do
+function G.scoutSmoke(d)
+    local S = G.SCOUT
+    d.smoke = math.max(0, tonumber(d.smoke) or 0) + 1 + S.spare
+    d.lootSmoke = tonumber(d.lootSmoke) or 0
+    d.state = "fragThrow1"
+    d.fragx = d.x + S.ahead + randNbr(S.aheadRandom)
+    d.fragy = d.y + randNbr(S.spread * 2) - S.spread
+    d.grenadeType = 2
+    d.stateTimer = S.windUp + randNbr(math.max(1, math.floor(S.windUpRandom * 10))) / 10
+    d.actionTimer = 3
+    d.temporaryStop = 2
+    d.gsScout = true
+end
+
+local vanillaSpawnJagers = spawnJagers
+function spawnJagers(...)
+    local before = type(player) == "table" and type(player.deployedTroops) == "table" and #player.deployedTroops or 0
+    local results = { vanillaSpawnJagers(...) }
+    if on() then
+        for i = before + 1, #player.deployedTroops do
+            local d = player.deployedTroops[i]
+            if type(d) == "table" and d.tag == "jager" and d.faction == "axis" and type(d.x) == "number" then
+                G.scoutSmoke(d)
+            end
+        end
+    end
+    return unpack(results)
+end
+
+-- ---------------------------------------------------------------- 3. Scouts rout west
+-- true: this broken American runs west, back the way he came (a Scout behind your line)
+function G.routsBack(soldier)
+    return soldier.tag == "jager" and type(soldier.x) == "number" and soldier.x < frontLine()
+end
+
+return G

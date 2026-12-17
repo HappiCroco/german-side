@@ -27,7 +27,9 @@ function love.load()
         for _, e in ipairs(ext.hudLabels) do if label:match(e.pattern) then return e.isLocal and "local" or "host" end end
         return nil
     end
-    check(kind("otherMod_x") == "host" and #ext.hudLabels == 4, "another mod's labels kept, ours added")
+    check(kind("otherMod_x") == "host" and #ext.hudLabels == 6, "another mod's labels kept, ours added")
+    check(kind("gsRadio_horseCart") == "host", "the Pferdewagen: called on the host")
+    check(kind("gsBuild_road") == "host" and kind("gsBuild_trench") == "host", "the road and big trench: armed on the host")
     check(kind("gsReinfGroup_ss") == "local" and kind("gsReinfBack") == "local", "group and Back pages: the clicking player's own window")
     check(kind("gsReinfJob_rifle") == "host" and kind("gsReinfJob_officer") == "host", "job buttons: bought on the host")
     check(kind("gsReinfJobs") == nil and kind("mnb2Reinf") == nil, "nothing else of ours or the game's")

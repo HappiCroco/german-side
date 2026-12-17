@@ -112,7 +112,7 @@ G.originalPicture = original
 -- Your soldiers bought by group (script_reinforcements.lua, soldier.gsGroup) wear the
 -- game's pictures of that German unit; an officer keeps the officer's.
 G.GROUP_DRAW = {
-    volks = { tag = "gsVolks", from = "volks" }, luft = { tag = "gsLuft", from = "luft" },
+    volks = { tag = "gsVolks", from = "volks" }, vg = { tag = "gsVg", from = "vg" }, luft = { tag = "gsLuft", from = "luft" },
     jager = { tag = "gsJager", from = "jager" }, fj = { tag = "gsFj", from = "fj" },
     feld = { tag = "gsFeld", from = "feld" }, ss = { tag = "gsSs", from = "ss" },
     brand = { tag = "gsCommando", from = "frie" },

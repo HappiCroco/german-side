@@ -5,4 +5,4 @@ log/
 dist/
 *.zip
 # Preview pictures (made by tools/*Preview, rebuilt any time)
-tools/iconPreview/out/
+tools/*Preview/out/

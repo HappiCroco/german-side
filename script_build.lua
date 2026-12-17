@@ -1,0 +1,630 @@
+-- =========================================================
+-- germanSide: German things to build (owner, 2026-12-16: "the player should have the ability to
+-- build roads and also the big trench for a bigger cost", "build bigger buildings and set up an
+-- actual defense line", and the Feldgendarmerie, the traffic police, "has the chance of calling
+-- in a vehicle into the AO" from a road)
+-- Buttons for the game's build bar (mnb2MenuDisplay 4), on the second row above it (the game's
+-- row is full; shared with other mods, see below):
+--   Straße: one of the game's own dirt roads (createDirtRoads, mapBuild.lua:2915: the full
+--     height of the field, quiet ground, no cover) where you click. Icon drawn in code.
+--   Großer Graben: the game's big zigzag trench (createSuperTrench2, mapBuild.lua:8669: the full
+--     height of the field, 75% cover in its bends) where you click. Icon drawn in code.
+--   Buildings (G.HOUSES): the game's own map buildings, made by the game's own builders
+--     (createTinyHouse, createManor...) and moved to your click. They need two men within
+--     100 px of the spot: one with a shovel (found as loot; kept) and another with a toolbox
+--     (the Items menu, 1 TP; used up). Owner, 2026-12-16: "they need a guy with a shovel and
+--     another guy with a repair kit".
+--   Ruins (G.RUINS): the game's ruins and its old wall, which "the Germans would be using",
+--     built like the trench: a pioneer near the spot.
+--   Their icons: the game's own top-down picture of each, on the round button.
+--   The Herrenhaus (manor) is the staff's house: your men in it can radio as in the HQ tent
+--     (the game's inHQ), and an officer in it counts two ranks higher (his orders, their reach,
+--     his Iron Cross circle, the game's own rank uses) while he stays in.
+--   A building keeps the game's cover numbers: the game also recognises buildings by them
+--     (insideBuilding: air-burst shelter), so changing them would break that.
+-- Built like the game's trench (mnb2TrenchButton, main.lua:5192): the button arms a map click,
+-- the TP go through mnb2BuildCost (its ribbon 84 chance of a free build too) and count as builds.
+-- A building or ruin can't go on top of another one; trees and rocks under it are cleared.
+-- Feldgendarmerie on a road: the game's roads bring passing vehicles in its campaign
+-- (roadCheck, urb_engine.lua:42844). Here: every second, for each road (the map's or yours) with
+-- your Feldgendarmen standing on it, a (perFeld x Feldgendarmen)% chance (at most max) that they
+-- wave in one of your light vehicles; it drives in along the road from the top or the bottom
+-- and stops on the field, yours for free. Then that road rests FELD_ROAD.wait s.
+-- Classic on the German side, not the paradrop or trench modes.
+-- =========================================================
+germanSide = germanSide or {}
+local G = germanSide
+
+local function call(name, ...)
+    local fn = rawget(_G, name)
+    if type(fn) == "function" then return fn(...) end
+end
+
+-- the game's createAachenBlock picks its block with its first randNbr(5): this makes it pick one
+local function withFirstRoll(value, fn, ...)
+    local real = randNbr
+    local first = true
+    _G.randNbr = function(n, ...)
+        if first then first = false; return value end
+        return real(n, ...)
+    end
+    local ok, err = pcall(fn, ...)
+    _G.randNbr = real
+    if not ok then error(err, 0) end
+end
+
+G.BUILD = {
+    { id = "road", label = "gsBuild_road", cost = 3, prompt = 9101, icon = "road", kind = "road",
+      tip = "Straße: a road across the field; Feldgendarmen on it may wave in a vehicle [3tp]" },
+    { id = "trench", label = "gsBuild_trench", cost = 8, prompt = 9102, icon = "bigTrench", kind = "trench",
+      tip = "Großer Graben: a long zigzag trench across the field, good cover [8tp]" },
+}
+
+-- needs: "tools" (a shovel man and a toolbox man), "pioneer"; list/anchor: where the builder puts
+-- the main piece (player.buildings or player.deco) and its name; picture/scale: what the button
+-- and the ghost show; full: the full height of the field (only the click's x counts); room: the
+-- footprint kept clear of other buildings (px from its middle)
+G.HOUSES = {
+    { id = "tinyHouse", name = "Häuschen", cost = 6, room = 120, make = function() call("createTinyHouse") end,
+      what = "a small house, cover 50" },
+    { id = "bigHouse", name = "Großes Haus", cost = 9, room = 170, make = function() call("createBigHouse") end,
+      what = "an L-shaped house, cover 50" },
+    { id = "workshop", name = "Werkstatt", cost = 10, room = 200, make = function() call("createWorkshop") end,
+      what = "a workshop, cover 50, stands up to blasts" },
+    { id = "mediumGermanBuilding", name = "Stadthaus", cost = 12, room = 230,
+      make = function(x, y) call("createMediumGermanBuilding", x, y) end, what = "a stone town house, cover 50, stands up to blasts" },
+    { id = "cityBlock", name = "Häuserblock", cost = 16, room = 340, make = function(x, y) call("createCityBlock", x, y) end,
+      what = "a whole town block, cover 50" },
+    { id = "manor", name = "Herrenhaus", cost = 20, room = 280, full = true, make = function() call("createManor") end,
+      what = "staff HQ, officers +2 ranks, cover 65" },
+}
+G.RUINS = {
+    { id = "ruins1", name = "Trümmer", cost = 4, room = 100, make = function() call("createRuins1") end, what = "cover 41" },
+    { id = "ruins2", name = "Trümmerhaufen", cost = 4, room = 100, make = function() call("createRuins2") end, what = "cover 41" },
+    { id = "achRuins1", name = "Stadtruine", cost = 5, room = 130, scale = 0.7,
+      make = function(x, y) withFirstRoll(1, createAachenBlock, x, y) end, what = "cover 41" },
+    { id = "achRuins2", name = "Mauerreste", cost = 5, room = 130, scale = 0.7,
+      make = function(x, y) withFirstRoll(3, createAachenBlock, x, y) end, what = "two walls, cover 50" },
+    { id = "bigRuin", name = "Große Ruine", cost = 6, room = 160, make = function(x) call("createHogBigRuin", x) end,
+      what = "cover 40" },
+    { id = "fortRuined", name = "Turmruine", cost = 7, room = 170, scale = 0.65, iconZoom = 2,
+      make = function() call("createRuinedTower") end,
+      what = "a round ruined tower, cover 50" },
+    { id = "oldWall", name = "Alte Mauer", cost = 8, room = 90, full = true, make = function(x) call("createOldWall2", x) end,
+      what = "a stone wall across the field, cover 64" },
+}
+for _, h in ipairs(G.HOUSES) do
+    h.kind, h.needs, h.list, h.anchor, h.picture = "house", "tools", "buildings", h.id, h.id .. "_roof"
+    h.label, h.prompt = "gsBuild_" .. h.id, nil
+    h.tip = h.name .. ": " .. h.what .. ". Shovel + toolbox men [" .. h.cost .. "tp]"
+    G.BUILD[#G.BUILD + 1] = h
+end
+for _, r in ipairs(G.RUINS) do
+    r.kind, r.needs, r.list, r.anchor, r.picture = "ruin", "pioneer", "deco", r.id, r.id
+    r.label, r.prompt = "gsBuild_" .. r.id, nil
+    r.tip = r.name .. ": " .. r.what .. ", pioneer [" .. r.cost .. "tp]"
+    G.BUILD[#G.BUILD + 1] = r
+end
+
+G.FELD_ROAD = { range = 80, perFeld = 1, max = 3, wait = 120,
+    vehicles = { { "spawnJeep", 3 }, { "spawnM20", 2 }, { "spawnAmbulance", 2, one = "numberOfAmbulance" },
+        { "spawnHalfTrack", 1, one = "numberOfHalfTrack" }, { "spawnGreyHound", 1 } },
+    -- owner, 2026-12-17: "you should be able to get any vehicle, but the odds is like 1 in 1,000":
+    -- a waved-in vehicle is 1 in `rare` any of these, each as likely (every vehicle of the menu
+    -- that drives; the dug-in guns, ZB 60, Flak 38 and Pak 38, would sit stuck at the map's edge).
+    -- The tank calls come as your German tanks (script_vehicles.lua): Tiger, Panther, Panzer IV, StuG.
+    rare = 1000,
+    anyVehicle = { { "spawnJeep", 1 }, { "spawnM20", 1 }, { "spawnAmbulance", 1 }, { "spawnHalfTrack", 1 },
+        { "spawnGreyHound", 1 }, { "spawnHowitzer", 1 }, { "spawnLandMattress", 1 }, { "spawnStuart", 1 },
+        { "spawnM10", 1 }, { "spawnSherman", 1 }, { "spawnChurchill", 1 } } }
+G.MANOR = { officerRanks = 2, check = 0.5 }
+G.BUILD_REACH = 100 -- how near the builders must stand (the game's engineerNearbyBy)
+
+-- The second row: other mods put build buttons there too (classicSpecialists' sandbags,
+-- fortify, dismantle), through happiTweaks' modLibrary (AddClassicButton: one shared row,
+-- each button in the next free slot; AllocateMousePrompt: map-click numbers no two mods share).
+-- With modLibrary loaded, ours join that row and take their numbers from it; without it (this
+-- mod needs no other) we draw the same row ourselves, at the same place and spacing.
+local lib = rawget(_G, "modLibrary")
+local useLibrary = type(lib) == "table" and type(lib.AddClassicButton) == "function"
+    and type(lib.DefineVisualPreset) == "function"
+local nextOwnPrompt = 9101
+for _, b in ipairs(G.BUILD) do
+    if type(lib) == "table" and type(lib.AllocateMousePrompt) == "function" then
+        b.prompt = lib.AllocateMousePrompt()
+    else
+        b.prompt = nextOwnPrompt
+        nextOwnPrompt = nextOwnPrompt + 1
+    end
+end
+
+local BY_PROMPT = {}
+for _, b in ipairs(G.BUILD) do BY_PROMPT[b.prompt] = b end
+G.BUILD_BY_PROMPT = BY_PROMPT
+
+-- modLibrary's row (happiTweaks script_modLibrary.lua classicAnchor, size 40, spacing 6)
+local ROW_Y, FIRST_X, STEP = 610, 1160, 46
+
+local function on()
+    return G.ownReinforcements and G.ownReinforcements() and type(player.deployedTroops) == "table"
+end
+
+local function ours(d)
+    return type(d) == "table" and d.faction == "allied" and d.playerControlled == 1
+end
+
+local function sound(name, pitched)
+    local s = rawget(_G, name)
+    if s and s.clone then
+        s = s:clone()
+        if pitched and s.setPitch then s:setPitch((90 + randNbr(10)) / 100) end
+        s:play()
+    end
+end
+
+local function say(text)
+    if anounceStuff then anounceStuff(text) end
+end
+
+-- ---------------------------------------------------------------- the buttons
+local function barOpen()
+    return on() and mnb2MenuDisplay == 4 and player.gameState == 0
+end
+
+local function iconOf(b)
+    if b.icon then return G.icon and G.icon(b.icon) end
+    return G.pictureIcon and G.pictureIcon(b.picture, b.iconZoom)
+end
+
+-- added with the reinforcement bar's buttons (script_reinforcements.lua G.reinfButtons), when
+-- modLibrary isn't there to place them
+function G.buildButtons()
+    if useLibrary or not barOpen() or type(buttons) ~= "table" then return end
+    for i, b in ipairs(G.BUILD) do
+        local x = FIRST_X - (i - 1) * STEP
+        buttons[#buttons + 1] = Button.new(x + player.screenx - 23, ROW_Y + player.screeny - 23, 40, 40,
+            b.label, "active", true, b.tip)
+    end
+end
+
+for _, b in ipairs(G.BUILD) do
+    -- as the game's trench button: arm the map click, or "not enough TP"
+    _G[b.label .. "Button"] = function()
+        if on() and (tonumber(player.tp) or 0) >= b.cost then
+            sound("buffSound")
+            say(rawget(_G, "buildMNB2") or "Click where to build")
+            mousePromptLock = 1
+            mousePrompt = b.prompt
+        elseif noTp then
+            noTp()
+        end
+        buttoned = 1
+        mnb2MenuDisplay = 0
+        justClicked = 1
+    end
+end
+
+function G.drawBuildBar()
+    if useLibrary or not barOpen() then return end
+    for i, b in ipairs(G.BUILD) do
+        local icon = iconOf(b)
+        if icon then
+            love.graphics.setColor(1, 1, 1, 1)
+            love.graphics.draw(icon, FIRST_X - (i - 1) * STEP + player.screenx, ROW_Y, 0, 0.9, 0.9, 23, 23)
+        end
+    end
+end
+
+if useLibrary then
+    for _, b in ipairs(G.BUILD) do
+        -- the icon (a canvas) is made the first time it is drawn: the game's pictures may not
+        -- all be loaded yet when this file runs
+        local slot = { rot = 0, size = 41.4 }
+        local preset = { icons = { slot } }
+        setmetatable(slot, { __index = function(t, k)
+            if k ~= "img" then return nil end
+            local ok, icon = pcall(iconOf, b)
+            if ok and icon then rawset(t, "img", icon) end
+            return ok and icon or nil
+        end })
+        lib.DefineVisualPreset("germanSide_" .. b.id, preset)
+        lib.AddClassicButton { label = b.label, tooltip = b.tip, menu = 4, visual = "germanSide_" .. b.id, enabled = barOpen }
+    end
+end
+G.buildUsesLibrary = useLibrary
+
+-- ---------------------------------------------------------------- the road and the big trench
+local function addGround(x, y, width, length, name)
+    player.groundType[#player.groundType + 1] = {
+        name = name or "", incline = 0, x = x, y = y, radius = 0, width = width, length = length, offSet = 0,
+        noisy = "yes", noiseRange = 300, slowy = "no", parts = "no", smoke = "no", water = "no", cover = 0,
+        midpoint = 0, cheeseID = nil,
+    }
+    return player.groundType[#player.groundType]
+end
+
+-- a dirt road the height of the field at x, as the game lays its map roads
+function G.buildRoad(x)
+    player.road = player.road or {}
+    player.groundType = player.groundType or {}
+    local road = { name = "dirtRoad", x = x, y = 360, size = 10, rotation = 0, cheeseID = randNbr(9999999999), gsBuilt = true }
+    player.road[#player.road + 1] = road
+    addGround(x - 80, 0, 90, 720).cheeseID = road.cheeseID
+    if type(roadClear) == "function" then pcall(roadClear, road) end
+    if type(player.deco) == "table" then
+        for _ = 1, 30 do
+            player.deco[#player.deco + 1] = { name = "roadPebble" .. randNbr(3), x = x + randNbr(160) - 80, y = randNbr(720),
+                size = 10, rotation = math.rad(randNbr(360)), imunity = 1 }
+        end
+    end
+    return road
+end
+
+function G.buildTrench(x)
+    call("createSuperTrench2", x)
+end
+
+-- ---------------------------------------------------------------- the game's buildings
+-- The game's builders put a building at a random spot of their own and tidy around it there
+-- (trees, other ruins and houses near it go). So each runs on empty lists: everything it makes
+-- is caught, the map is untouched; then the pieces are moved to the click and added. Loot,
+-- soldiers and vehicles a builder makes (the manor's crates) are left out: no free loot. Every
+-- building faces the same way (setBuildingRotation 0): the game gives some only cover then.
+local ISOLATE = { "buildings", "deco", "groundType", "placeables", "lootables", "forest", "leaves", "rocks",
+    "mineField", "deployedTroops", "deployedVehicles", "road", "xmasLights" }
+local KEEP = { "buildings", "deco", "groundType", "placeables" }
+
+function G.runIsolated(fn, ...)
+    local saved = {}
+    for _, k in ipairs(ISOLATE) do saved[k] = player[k]; player[k] = {} end
+    local realRotation = rawget(_G, "setBuildingRotation")
+    _G.setBuildingRotation = function() return 0 end
+    local ok, err = pcall(fn, ...)
+    local made = {}
+    for _, k in ipairs(ISOLATE) do made[k] = player[k]; player[k] = saved[k] end
+    _G.setBuildingRotation = realRotation
+    if not ok then
+        print("[germanSide] building failed: " .. tostring(err))
+        return nil
+    end
+    return made
+end
+
+local function anchorOf(made, b)
+    for _, e in ipairs(made[b.list] or {}) do
+        if type(e) == "table" and e.name == b.anchor and type(e.x) == "number" then return e end
+    end
+end
+
+-- room for it at (x, y)? Other buildings and ruins (their own footprint, not the game's wide
+-- tidy-up radius) and other full-height things (the big trench, roads, walls) by x.
+local function footprint(e)
+    return math.min(tonumber(e.radius) or 120, 250)
+end
+
+function G.roomFor(b, x, y)
+    local function clash(e, extra)
+        if type(e) ~= "table" or type(e.x) ~= "number" then return false end
+        if b.full then return math.abs(e.x - x) < b.room + extra end
+        local ey = tonumber(e.y) or 360
+        return math.sqrt((e.x - x) ^ 2 + (ey - y) ^ 2) < b.room + extra
+    end
+    for _, e in ipairs(player.buildings or {}) do
+        if e.name ~= "camNet" and clash(e, footprint(e)) then return false end
+    end
+    for _, e in ipairs(player.deco or {}) do
+        if e.radius ~= nil or e.name == "superTrench" or e.name == "oldWall" then
+            if clash(e, e.name == "superTrench" and 110 or e.name == "oldWall" and 60 or footprint(e)) then return false end
+        end
+    end
+    return true
+end
+
+local function clearUnder(x, y, b)
+    for _, name in ipairs({ "forest", "rocks", "leaves" }) do
+        local list = player[name]
+        if type(list) == "table" then
+            for i = #list, 1, -1 do
+                local e = list[i]
+                if type(e) == "table" and type(e.x) == "number"
+                    and (b.full and math.abs(e.x - x) < b.room or math.sqrt((e.x - x) ^ 2 + ((tonumber(e.y) or 0) - y) ^ 2) < b.room) then
+                    table.remove(list, i)
+                end
+            end
+        end
+    end
+end
+
+-- the game's building b, made and moved so its middle is at (x, y); its main piece, or nil
+function G.makeGameBuilding(b, x, y)
+    local made = G.runIsolated(b.make, x, y)
+    local anchor = made and anchorOf(made, b)
+    if not anchor then return nil end
+    local dx = x - anchor.x
+    local dy = b.full and 0 or (y - (tonumber(anchor.y) or y))
+    for _, k in ipairs(KEEP) do
+        player[k] = player[k] or {}
+        for _, e in ipairs(made[k] or {}) do
+            if type(e) == "table" then
+                if type(e.x) == "number" then e.x = e.x + dx end
+                if type(e.y) == "number" then e.y = e.y + dy end
+                if type(e.midpoint) == "number" and e.midpoint ~= 0 then e.midpoint = e.midpoint + dx end
+                player[k][#player[k] + 1] = e
+            end
+        end
+    end
+    anchor.gsBuilt = true
+    clearUnder(anchor.x, tonumber(anchor.y) or y, b)
+    if b.id == "manor" and anchor.cheeseID then
+        player.gsManors = player.gsManors or {}
+        player.gsManors[#player.gsManors + 1] = anchor.cheeseID
+    end
+    return anchor
+end
+
+-- the men who build a house: one with a shovel, another with a toolbox, both near
+function G.houseBuilders(x, y)
+    local shovel, toolbox = nil, nil
+    for _, d in ipairs(player.deployedTroops) do
+        if ours(d) and (d.dead or 0) == 0 and (tonumber(d.health) or 0) > 10 and type(d.x) == "number"
+            and math.sqrt((d.x - x) ^ 2 + (d.y - y) ^ 2) < G.BUILD_REACH then
+            if not shovel and (tonumber(d.shovel) or 0) >= 1 then
+                shovel = d
+            elseif not toolbox and (tonumber(d.toolBox) or 0) >= 1 then
+                toolbox = d
+            end
+        end
+    end
+    -- the shovel man may be the only one with a toolbox too: look again with him kept apart
+    if shovel and not toolbox then
+        for _, d in ipairs(player.deployedTroops) do
+            if d ~= shovel and ours(d) and (d.dead or 0) == 0 and (tonumber(d.health) or 0) > 10 and type(d.x) == "number"
+                and (tonumber(d.toolBox) or 0) >= 1 and math.sqrt((d.x - x) ^ 2 + (d.y - y) ^ 2) < G.BUILD_REACH then
+                toolbox = d
+                break
+            end
+        end
+    end
+    if shovel and toolbox then return shovel, toolbox end
+    return nil
+end
+
+-- the armed build fired at world (wx, wy); true if it was built
+function G.placeBuild(b, wx, wy)
+    if (tonumber(player.tp) or 0) < b.cost then
+        if noTp then noTp() end
+        return false
+    end
+    local toolMan
+    if b.needs == "tools" then
+        local shovelMan
+        shovelMan, toolMan = G.houseBuilders(wx, wy)
+        if not shovelMan then
+            say("Needs a man with a shovel and another with a toolbox, both near the spot")
+            return false
+        end
+    elseif type(engineerNearbyBy) == "function" and not engineerNearbyBy(wx, wy) then
+        say(rawget(_G, "tooFarMNB2") or "A pioneer must be near")
+        return false
+    end
+    if b.kind == "road" then
+        G.buildRoad(wx)
+    elseif b.kind == "trench" then
+        G.buildTrench(wx)
+    else
+        local y = math.max(90, math.min(630, wy))
+        if not G.roomFor(b, wx, y) then
+            say("No room here: too close to another building")
+            return false
+        end
+        if not G.makeGameBuilding(b, wx, y) then
+            say("This can't be built here")
+            return false
+        end
+        if toolMan then toolMan.toolBox = 0 end
+    end
+    sound("trenchBuild" .. randNbr(7), true)
+    sound("buildSound", true)
+    screenShake, screenShakeTimer = 5, 0.2
+    if type(mnb2BuildCost) == "function" then mnb2BuildCost(b.cost) else player.tp = player.tp - b.cost end
+    player.mnb2Build = (tonumber(player.mnb2Build) or 0) + 1
+    player.mnb2BuildTotal = (tonumber(player.mnb2BuildTotal) or 0) + 1
+    return true
+end
+
+-- The click: the game handles an armed prompt in love.mousereleased (main.lua:4471) and then
+-- moves the selected men if nothing took the click (main.lua:6671). It doesn't know our
+-- prompts, so for that release it sees the prompt as locked (no prompt chain, no move); if
+-- none of its buttons took the click either, we build.
+local function wrapRelease(nextHandler)
+    return function(x, y, button, ...)
+        local b = BY_PROMPT[tonumber(mousePrompt) or 0]
+        if not b then return nextHandler(x, y, button, ...) end
+        local fire = button == 1 and mousePromptLock == 0 and type(selectionX) == "number"
+            and math.sqrt((x - selectionX) ^ 2 + (y - (selectionY or y)) ^ 2) < 25
+        mousePromptLock = 1
+        local results = { nextHandler(x, y, button, ...) }
+        if fire and buttoned == 0 and mousePrompt == b.prompt then
+            G.placeBuild(b, x + (player.screenx or 0), y + (player.screeny or 0))
+            mousePrompt = 0
+            buttoned = 1
+        end
+        return unpack(results)
+    end
+end
+
+-- behind QuarterMaster's input handler when it is in front (it calls the game's next), as the
+-- co-op does (its coop_qminput.lua)
+local function wrapInput(name, make)
+    local qm = rawget(_G, "QM")
+    local input = type(qm) == "table" and rawget(qm, "Input")
+    if type(input) == "table" and input.handleMouseReleased ~= nil and love[name] == input.handleMouseReleased then
+        input.origMouseReleased = make(input.origMouseReleased)
+        return
+    end
+    love[name] = make(love[name])
+end
+if type(love.mousereleased) == "function" then wrapInput("mousereleased", wrapRelease) end
+G.wrapBuildRelease = wrapRelease -- for the tests
+
+-- the ghost under the mouse while a build is armed, as the game draws its own (drawFiles.lua:5508)
+local GHOST = { road = { "dirtRoad", 1, 360 }, trench = { "superTrench", 0.7, 350 } }
+local vanillaPromptIcons = displayMousePromptIcons
+function displayMousePromptIcons(...)
+    local results = { vanillaPromptIcons(...) }
+    local b = BY_PROMPT[tonumber(mousePrompt) or 0]
+    if b and love.mouse then
+        local g = GHOST[b.kind]
+        local name, scale, fixedY = b.picture, b.scale or 1, b.full and (b.id == "manor" and 335 or 360) or nil
+        if g then name, scale, fixedY = g[1], g[2], g[3] end
+        local pic = rawget(_G, name)
+        if type(pic) == "userdata" then
+            local y = fixedY or math.max(90, math.min(630, love.mouse.getY() + player.screeny))
+            love.graphics.setColor(1, 1, 1, 75 / 255)
+            love.graphics.draw(pic, love.mouse.getX() + player.screenx, y, 0, scale, scale, pic:getWidth() / 2, pic:getHeight() / 2)
+            love.graphics.setColor(1, 1, 1, 1)
+        end
+    end
+    return unpack(results)
+end
+
+-- ---------------------------------------------------------------- the Herrenhaus
+-- its floor: the cover zones of every manor you built (by the cheeseID the game gave them)
+local manorZones = {}
+local function refreshManorZones()
+    local list = type(player) == "table" and player.gsManors
+    if type(list) ~= "table" or #list == 0 then manorZones = {}; return end
+    local ids = {}
+    for _, id in ipairs(list) do ids[id] = true end
+    manorZones = {}
+    for _, g in ipairs(player.groundType or {}) do
+        if type(g) == "table" and ids[g.cheeseID] and (tonumber(g.width) or 0) > 0 then manorZones[#manorZones + 1] = g end
+    end
+end
+
+function G.inOwnManor(d)
+    if type(d) ~= "table" or type(d.x) ~= "number" then return false end
+    for _, g in ipairs(manorZones) do
+        if d.x > g.x and d.x < g.x + g.width and d.y > g.y and d.y < g.y + (tonumber(g.length) or 0) then return true end
+    end
+    return false
+end
+
+-- an officer of yours in the manor counts G.MANOR.officerRanks higher; back when he leaves
+-- (gsManorBonus: what is added to germRank now; script_ranks.lua reads his own rank without it)
+function G.manorOfficers()
+    for _, d in ipairs(player.deployedTroops) do
+        if ours(d) and d.spec == "officer" and (tonumber(d.germRank) or 0) >= 1 then
+            local want = ((d.dead or 0) == 0 and G.inOwnManor(d)) and G.MANOR.officerRanks or 0
+            local had = tonumber(d.gsManorBonus) or 0
+            if want ~= had then
+                d.germRank = d.germRank - had + want
+                d.gsManorBonus = want > 0 and want or nil
+                if want > 0 and floatyText then floatyText(d, "Stab im Herrenhaus!") end
+            end
+        end
+    end
+end
+
+-- the manor is an HQ for your men in it (the game's tent: anyone in it can use the radio)
+local vanillaInHQ = inHQ
+function inHQ(dude, ...)
+    if vanillaInHQ and vanillaInHQ(dude, ...) then return true end
+    return #manorZones > 0 and ours(dude) and G.inOwnManor(dude)
+end
+
+-- ---------------------------------------------------------------- Feldgendarmerie on a road
+local function feldOn(road)
+    local n = 0
+    for _, d in ipairs(player.deployedTroops) do
+        if ours(d) and d.gsGroup == "feld" and (d.dead or 0) == 0
+            and (tonumber(d.health) or 0) > 0 and type(d.x) == "number" and math.abs(d.x - road.x) <= G.FELD_ROAD.range then
+            n = n + 1
+        end
+    end
+    return n
+end
+
+-- one of your light vehicles (1 in FELD_ROAD.rare: any vehicle), waved in along the road;
+-- the vehicle, or nil
+function G.feldVehicle(road)
+    local F = G.FELD_ROAD
+    local lucky = randNbr(F.rare) == 1
+    local pool, total = {}, 0
+    for _, v in ipairs(lucky and F.anyVehicle or F.vehicles) do
+        local spawn = rawget(_G, v[1])
+        local count = v.one and rawget(_G, v.one)
+        if type(spawn) == "function" and not (type(count) == "function" and count() > 0) then
+            pool[#pool + 1] = v
+            total = total + v[2]
+        end
+    end
+    if total == 0 then return nil end
+    local roll, pick = randNbr(total), nil
+    for _, v in ipairs(pool) do
+        roll = roll - v[2]
+        if roll <= 0 then pick = v; break end
+    end
+    local list = player.deployedVehicles
+    local before = #list
+    _G[pick[1]]()
+    if #list <= before then return nil end
+    local veh = list[#list]
+    local fromTop = randNbr(100) <= 50
+    veh.operationalTimer = 999
+    veh.x, veh.targetx = road.x, road.x
+    veh.y = fromTop and -150 or 870
+    veh.targety = 200 + randNbr(320)
+    veh.gsFeldLucky = lucky or nil
+    say(lucky and "Feldgendarmerie: look what they waved in from the road!" or "Feldgendarmerie: a vehicle waved in from the road!")
+    sound("buffSound")
+    return veh
+end
+
+local feldTimer, manorTimer = 0, 0
+function G.feldRoads(dt)
+    if not on() or type(player.road) ~= "table" or type(player.deployedVehicles) ~= "table" then return 0 end
+    local F, made = G.FELD_ROAD, 0
+    for _, road in ipairs(player.road) do
+        if type(road) == "table" and type(road.x) == "number" then
+            road.gsFeldWait = math.max(0, (tonumber(road.gsFeldWait) or 0) - (dt or 0))
+            if road.gsFeldWait <= 0 then
+                local n = feldOn(road)
+                if n > 0 and randNbr(100) <= math.min(F.max, F.perFeld * n) and G.feldVehicle(road) then
+                    road.gsFeldWait = F.wait
+                    made = made + 1
+                end
+            end
+        end
+    end
+    return made
+end
+
+local vanillaUpdate = love.update
+function love.update(dt, ...)
+    local results = { vanillaUpdate(dt, ...) }
+    feldTimer = feldTimer + (dt or 0)
+    if feldTimer >= 1 then
+        G.feldRoads(feldTimer)
+        feldTimer = 0
+    end
+    manorTimer = manorTimer + (dt or 0)
+    if manorTimer >= G.MANOR.check then
+        manorTimer = 0
+        if on() then
+            refreshManorZones()
+            G.manorOfficers()
+        else
+            manorZones = {}
+        end
+    end
+    return unpack(results)
+end
+G.refreshManorZones = refreshManorZones -- for the tests
+
+local vanillaDisplayMNB2 = displayMNB2
+function displayMNB2(...)
+    local results = { vanillaDisplayMNB2(...) }
+    G.drawBuildBar()
+    return unpack(results)
+end

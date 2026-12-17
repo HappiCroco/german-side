@@ -2,17 +2,26 @@
 -- germanSide: what the Americans see (owner, 2026-12-14: Volkssturm spam "could overwhelm
 -- the enemy"; "how many soldiers does the US see? If they see a lot of them, we're going
 -- to call in artillery, a vehicle, commandos")
--- In place of the game's 6-man rule (sizeControl, off on this side: script_hardMode.lua),
--- the Americans count your men in the open, the way the game does (squadSizer: men and
--- crewed vehicles not under a cam net), and answer a crowd above CROWD.from:
--- 1. Bigger waves: every wave brings one more American per CROWD.perExtra of your men
---    above CROWD.from (at most CROWD.maxExtra), plain riflemen at the wave's line.
--- 2. Fire missions: each second a (men - 6)/3000 chance, ten times that above
---    CROWD.burstFrom men, at most one every CROWD.missionWait s. The game's own pieces
---    (artillery, white phosphorus, airbursts: more of each the bigger the crowd, as the
---    game does, but capped at CROWD.cap men so they can't run away), a strafing run
---    20% of the time; from CROWD.vehicleFrom men a chance of a vehicle; from
---    CROWD.commandoFrom men a chance of a commando team.
+-- In place of the game's 6-man rule (sizeControl, off on this side: script_hardMode.lua)
+-- and its crowd control after wave 100 (mnb2.lua:639: a (all your men - 12)% chance each
+-- wave of a Combined Force, 3 vehicles and as many men as yours; off on this side too), the
+-- Americans count your men in the open, the way the game does (squadSizer: men and crewed
+-- vehicles not under a cam net), and get stronger the more they see. No rolls, no events
+-- between waves (owner, 2026-12-16: "the more units the US soldiers see, the stronger it
+-- becomes. That's all"; random fire missions brought vehicles three times in a row). Each
+-- wave, by the men seen at that moment above CROWD.from:
+-- 1. Bigger waves: one more American per CROWD.perExtra men (at most CROWD.maxExtra),
+--    plain riflemen at the wave's line.
+-- 2. Support with the wave: from CROWD.commandoFrom men a commando team, at most every
+--    CROWD.commandoEvery waves; from CROWD.vehicleFrom men one vehicle, at most every
+--    CROWD.vehicleEvery waves (never under the no-tanks directive); and the Americans' radio
+--    calls (G.CROWD_CALLS): one call per CROWD.callPer men above CROWD.from, at most
+--    CROWD.callMax a wave, each aimed at one of your men. The owner picked the kinds
+--    (2026-12-16, after a crowd's plain shelling: "artillery strike, heavy mortars, airburst
+--    is fine... strafe run is cool... ground attack on location is all right, or at least the
+--    translation of it"; white phosphorus "kind of mid"): the game's enemy-side versions, so
+--    the planes are the American ones on this side (its axisStrafe fighter, its Stuka run as
+--    the P-47). No bomb drop or rocket strike: the game has them only for your side.
 -- 3. Commandos: the engine's red-beret commando kit (script_costume.lua G.COMMANDO), more
 --    health and skill, a Thompson or M3, grenades that don't run out, hard to pin, and
 --    they never break (script_morale.lua G.unbreakable).
@@ -27,10 +36,25 @@ germanSide = germanSide or {}
 local G = germanSide
 
 G.CROWD = {
-    from = 12, perExtra = 3, maxExtra = 12,                 -- bigger waves
-    burstFrom = 24, missionWait = 60, cap = 60, airburstMax = 24, -- fire missions
-    strafe = 20, vehicleFrom = 30, vehicleMax = 60,         -- strafing run %, a vehicle: (men)% from 30 men
-    commandoFrom = 35, commandoMax = 80, team = 3, bigTeamFrom = 50, -- commandos: (men)% from 35 men
+    from = 12, perExtra = 3, maxExtra = 20,                 -- bigger waves
+    commandoFrom = 35, commandoEvery = 2, team = 3, bigTeamFrom = 50, -- commandos
+    vehicleFrom = 45, vehicleEvery = 3,                     -- a vehicle
+    callPer = 8, callMax = 3,                               -- radio calls on your men
+}
+-- the Americans' calls: name (for the message), weight, what it does at (x, y)
+G.CROWD_CALLS = {
+    { "artillery", 3, function(x, y) if germanArtyPrefire then germanArtyPrefire(x, y) end end },
+    { "heavy mortars", 3, function(x, y) if heavyMortars then heavyMortars(x, y, 8) end end },
+    { "an airburst", 2, function(x, y) if preAirBurst then preAirBurst(x, y, 6) end end },
+    { "a strafing run", 2, function(x)
+        local list = player.delayedAction
+        if type(list) ~= "table" then return end
+        local t = randNbr(10) + 3
+        list[#list + 1] = { action = "playAxisStrafeSound", timer = t, arg1 = 0, arg2 = 0, arg3 = 0, arg4 = 0, arg5 = 0 }
+        -- (the run starts up to 500 px right of its x and sweeps left across the field)
+        list[#list + 1] = { action = "axisStrafe", timer = t + 3, arg1 = x + 300, arg2 = 0, arg3 = 0, arg4 = 0, arg5 = 0 }
+    end },
+    { "a ground attack", 2, function(x) if stukaStrafe then stukaStrafe(x - 250) end end },
 }
 G.COMMANDO_MAN = { health = 60, skill = 12, pinResist = 75, guns = { "tommy", "tommy", "tommy", "m3", "m3" } }
 G.RANGER_GUNS = { "m1", "m1", "m1", "m1", "m1", "m1", "bar", "bar", "tommy", "tommy" }
@@ -38,15 +62,6 @@ G.RANGER_GUNS = { "m1", "m1", "m1", "m1", "m1", "m1", "bar", "bar", "tommy", "to
 local function on()
     return G.active and G.active() and type(player) == "table" and player.mnb2SubGame ~= 8
         and type(player.deployedTroops) == "table"
-end
-
-local function sound(name, pitch)
-    local s = rawget(_G, name)
-    if s and s.clone then
-        s = s:clone()
-        if pitch and s.setPitch then s:setPitch(pitch) end
-        s:play()
-    end
 end
 
 local function frontLine()
@@ -87,8 +102,8 @@ function G.extraForCrowd(seen)
     return math.min(C.maxExtra, math.ceil((seen - C.from) / C.perExtra))
 end
 
-function G.reinforceWave()
-    local extra = G.extraForCrowd(G.crowd())
+function G.reinforceWave(seen)
+    local extra = G.extraForCrowd(seen or G.crowd())
     if extra <= 0 or type(spawnAxisTroops) ~= "function" then return 0 end
     local wave = tonumber(player.currentWave) or 99
     local x = math.min(14000, frontLine() + (wave <= 10 and 750 or 1500))
@@ -99,8 +114,15 @@ end
 local vanillaSpawnWave = spawnMNB2Wave
 function spawnMNB2Wave(...)
     local results = { vanillaSpawnWave(...) }
-    if on() then G.reinforceWave() end
+    if on() then G.answerCrowd() end
     return unpack(results)
+end
+
+-- The game's crowd control (mnb2.lua:639, after wave 100) is its only caller: off here.
+local vanillaCombinedForce = spawnCombinedForce
+function spawnCombinedForce(...)
+    if on() then return end
+    return vanillaCombinedForce(...)
 end
 
 -- ---------------------------------------------------------------- 3. commandos
@@ -141,59 +163,87 @@ function dropLoot(dude, ...)
     return vanillaDropLoot(dude, ...)
 end
 
--- ---------------------------------------------------------------- 2. fire missions
-local function strafe()
-    if type(player.delayedAction) ~= "table" then return end
-    local t = randNbr(30) + 5
-    local list = player.delayedAction
-    list[#list + 1] = { action = "playAxisStrafeSound", timer = t, arg1 = 0, arg2 = 0, arg3 = 0, arg4 = 0, arg5 = 0 }
-    list[#list + 1] = { action = "axisStrafe", timer = t + 3, arg1 = frontLine() + 500, arg2 = 0, arg3 = 0, arg4 = 0, arg5 = 0 }
+-- ---------------------------------------------------------------- 2. support with the wave
+-- the last wave that brought this (in the save: player.gsCrowdCommandos / gsCrowdVehicle),
+-- so a big crowd sees commandos every CROWD.commandoEvery waves, a vehicle every vehicleEvery
+local function due(field, every)
+    local wave = tonumber(player.currentWave) or 0
+    local last = tonumber(player[field])
+    if last and wave - last < every and wave >= last then return false end
+    player[field] = wave
+    return true
 end
 
--- what a fire mission brings for this many men (rolled; returned for the tests)
-function G.fireMission(seen)
+-- one of your men in the open, for a call to aim at (a random one; none: no call). The men
+-- under a cam net (within 100 px of one, as the game's squadSizer counts) aren't seen.
+function G.crowdTarget()
+    local nets = {}
+    for _, b in ipairs(player.buildings or {}) do
+        if b.name == "camNet" and type(b.x) == "number" then nets[#nets + 1] = b end
+    end
+    local list = {}
+    for _, d in ipairs(player.deployedTroops) do
+        if d.faction == "allied" and d.playerControlled == 1 and (d.dead or 0) == 0 and (tonumber(d.health) or 0) > 0
+            and type(d.x) == "number" and type(d.y) == "number" then
+            local hidden = false
+            for _, n in ipairs(nets) do
+                if math.sqrt((n.x - d.x) ^ 2 + ((tonumber(n.y) or 0) - d.y) ^ 2) < 100 then hidden = true; break end
+            end
+            if not hidden then list[#list + 1] = d end
+        end
+    end
+    if #list == 0 then return nil end
+    return list[randNbr(#list)]
+end
+
+function G.pickCall()
+    local total = 0
+    for _, c in ipairs(G.CROWD_CALLS) do total = total + c[2] end
+    local roll = randNbr(total)
+    for _, c in ipairs(G.CROWD_CALLS) do
+        roll = roll - c[2]
+        if roll <= 0 then return c end
+    end
+    return G.CROWD_CALLS[1]
+end
+
+-- what this wave's support brings for this many men (returned for the tests)
+function G.waveSupport(seen)
     local C = G.CROWD
-    local size = math.min(seen, C.cap)
-    local front = frontLine()
-    local done = { arty = 0, wp = 0, airburst = 0, strafe = 0, vehicle = 0, commandos = 0 }
-    if anounceStuff then anounceStuff("The Americans have spotted your crowd: fire mission! Use cam nets") end
-    sound("specialWaveSound")
-    while randNbr(100) < size and type(germanArtyPrefire) == "function" do
-        germanArtyPrefire(front, randNbr(500) + 120); done.arty = done.arty + 1
+    local done = { vehicle = 0, commandos = 0, calls = {} }
+    if seen <= C.from then return done end
+    local calls = math.min(C.callMax, math.floor((seen - C.from) / C.callPer))
+    if calls > 0 then
+        local names = {}
+        for _ = 1, calls do
+            local target = G.crowdTarget()
+            if not target then break end
+            local call = G.pickCall()
+            call[3](target.x, target.y)
+            done.calls[#done.calls + 1] = call[1]
+            names[#names + 1] = call[1]
+        end
+        if #names > 0 and anounceStuff then
+            anounceStuff("The Americans see your crowd and call in " .. table.concat(names, ", ") .. "!")
+        end
     end
-    while randNbr(100) < size and type(alliedWPPrefire) == "function" do
-        alliedWPPrefire(front, randNbr(500) + 120, 1); done.wp = done.wp + 1
+    if seen >= C.commandoFrom and due("gsCrowdCommandos", C.commandoEvery) then
+        done.commandos = G.spawnCommandos(C.team + (seen >= C.bigTeamFrom and 1 or 0))
     end
-    while randNbr(100) < size and type(preAirBurst) == "function" do
-        preAirBurst(front, randNbr(500) + 120, 6 + math.min(size, C.airburstMax)); done.airburst = done.airburst + 1
-    end
-    if randNbr(100) <= C.strafe then strafe(); done.strafe = 1 end
-    if seen >= C.vehicleFrom and (tonumber(player.noEnemyTanks) or 0) <= 0
-        and randNbr(100) <= math.min(seen, C.vehicleMax) then
+    if seen >= C.vehicleFrom and (tonumber(player.noEnemyTanks) or 0) <= 0 and due("gsCrowdVehicle", C.vehicleEvery) then
         local spawn = randNbr(2) == 1 and rawget(_G, "spawnOpel") or rawget(_G, "spawnPanzer")
         if type(spawn) == "function" then spawn(); done.vehicle = 1 end
-    end
-    if seen >= C.commandoFrom and randNbr(100) <= math.min(seen, C.commandoMax) then
-        done.commandos = G.spawnCommandos(C.team + (seen >= C.bigTeamFrom and 1 or 0))
     end
     return done
 end
 
-local missionWait, checkTimer = 0, 0
-function G.watchCrowd(dt)
-    if not on() then missionWait, checkTimer = 0, 0; return end
-    missionWait = missionWait - (dt or 0)
-    checkTimer = checkTimer - (dt or 0)
-    if checkTimer > 0 or missionWait > 0 then return end
-    checkTimer = 1
+-- each wave: the men seen right now decide both
+function G.answerCrowd()
     local seen = G.crowd()
-    if seen <= G.CROWD.from then return end
-    local odds = seen - 6
-    if seen > G.CROWD.burstFrom then odds = odds * 10 end
-    if randNbr(3000) < odds then
-        missionWait = G.CROWD.missionWait
-        G.fireMission(seen)
-    end
+    local extra = G.reinforceWave(seen)
+    local done = G.waveSupport(seen)
+    done.extra = extra
+    return done
 end
 
 -- ---------------------------------------------------------------- 4. Rangers
@@ -250,6 +300,5 @@ local vanillaUpdate = love.update
 function love.update(dt, ...)
     local results = { vanillaUpdate(dt, ...) }
     G.watchRangers()
-    G.watchCrowd(dt)
     return unpack(results)
 end

@@ -1,4 +1,4 @@
--- germanSide: what the Americans see (bigger waves, fire missions, commandos, Rangers):  lovec tests/crowd
+-- germanSide: what the Americans see (bigger waves and their support, commandos, Rangers):  lovec tests/crowd
 local BASE = (love.filesystem.getSource():gsub("[/\\]+$", "")) .. "/../../"
 
 function love.load()
@@ -32,6 +32,8 @@ function love.load()
     local dropped
     function dropLoot(dude) dropped = dude.frags end
     function love.update() return "updated" end
+    local combined = 0
+    function spawnCombinedForce() combined = combined + 1 end
     germanSide = { active = function() return player.gameType == 1 and player.gsSide == "german" end }
     assert(loadfile(BASE .. "script_crowd.lua"))()
     local G = germanSide
@@ -41,47 +43,82 @@ function love.load()
 
     -- 1. bigger waves
     check(G.extraForCrowd(12) == 0 and G.extraForCrowd(13) == 1 and G.extraForCrowd(20) == 3
-        and G.extraForCrowd(35) == 8 and G.extraForCrowd(50) == 12 and G.extraForCrowd(200) == 12,
-        "one more American per 3 of your men above 12, at most 12")
+        and G.extraForCrowd(35) == 8 and G.extraForCrowd(50) == 13 and G.extraForCrowd(72) == 20 and G.extraForCrowd(200) == 20,
+        "one more American per 3 of your men above 12, at most 20")
+    heavyMortars, stukaStrafe = counter("mortars"), counter("ground")
+    local ours = { faction = "allied", playerControlled = 1, dead = 0, health = 50, x = 900, y = 300 }
+    player.deployedTroops = { ours }
     seen = 20
     spawnMNB2Wave()
-    check(waves == 1 and #player.deployedTroops == 3 and player.deployedTroops[1].x == 2500, "a wave with 20 of yours seen: +3, at the wave's line")
-    seen, player.deployedTroops = 10, {}
+    check(waves == 1 and #player.deployedTroops == 4 and player.deployedTroops[2].x == 2500, "a wave with 20 of yours seen: +3, at the wave's line")
+    -- the calls: one per 8 above 12; the weighted pick (its roll at the top: the last, the ground attack)
+    check(calls.ground == 1 and #said == 1 and said[1]:find("ground attack"), "20 seen: one American call, named: " .. tostring(said[1]))
+    check(calls.wp == nil, "never white phosphorus")
+    seen, player.deployedTroops, said, calls = 10, { ours }, {}, {}
     spawnMNB2Wave()
-    check(#player.deployedTroops == 0, "10 seen: no one extra")
+    check(#player.deployedTroops == 1 and #said == 0 and next(calls) == nil, "10 seen: no one extra, no call")
 
-    -- 2. fire missions: no rolls below 13 seen; the odds; at most one a minute
-    seen = 12
+    -- 2. support with the wave: no rolls between waves, nothing at all from the update
+    seen = 200
     rolls = { 1 }
     check(love.update(1) == "updated", "the update returns the game's result")
-    check(calls.arty == nil and #said == 0, "12 seen: never a fire mission")
-    seen = 20
-    rolls = { 14 } -- randNbr(3000) < 20 - 6 fails at 14
-    love.update(1)
-    check(#said == 0, "20 seen: the roll must be under 14 of 3000")
-    rolls = { 13, 100, 100, 100, 100, 100 } -- the mission: no shell loops (100 never < 20), no strafe (100 > 20)
-    love.update(1)
-    check(#said == 1 and said[1]:find("fire mission"), "20 seen, a roll of 13: a fire mission")
+    check(next(calls) == nil and #said == 0 and #player.deployedTroops == 1, "a huge crowd: nothing between waves")
+    local done = G.waveSupport(30)
+    check(done.vehicle == 0 and done.commandos == 0 and #done.calls == 2, "30 seen: two calls, no commandos, no vehicle")
+    calls = {}
+    done = G.waveSupport(500)
+    check(#done.calls == 3 and calls.ground == 3 and calls.wp == nil, "500 seen: at most 3 calls a wave")
+    -- every kind can come (the pick's roll set by hand), each aimed at your man
+    local kinds = {}
+    local realRoll = randNbr
+    for roll = 1, 12 do
+        function randNbr(n) if n == 12 then return roll end return n end
+        kinds[G.pickCall()[1]] = true
+    end
+    randNbr = realRoll
+    check(kinds["artillery"] and kinds["heavy mortars"] and kinds["an airburst"] and kinds["a strafing run"] and kinds["a ground attack"],
+        "artillery, heavy mortars, an airburst, a strafing run, a ground attack")
+    player.delayedAction = {}
+    G.CROWD_CALLS[4][3](900, 300)
+    check(player.delayedAction[2].action == "axisStrafe" and player.delayedAction[2].arg1 == 1200, "the strafing run: the enemy's plane, over him")
+    -- a man under a cam net isn't seen: nothing to aim at
+    player.buildings = { { name = "camNet", x = 920, y = 310 } }
+    calls, said = {}, {}
+    done = G.waveSupport(100)
+    check(#done.calls == 0 and #said == 0, "your only man under a cam net: no call")
+    player.buildings = nil
+    -- commandos every 2nd wave from 35 men; a vehicle every 3rd wave from 45
+    player.gsCrowdCommandos, player.gsCrowdVehicle, player.deployedTroops, calls = nil, nil, {}, {}
+    player.currentWave = 40
     rolls = { 1 }
-    love.update(1)
-    check(#said == 1, "then none for a minute")
-    -- what a mission brings, by crowd
-    player.deployedTroops = {}
-    -- 2 barrages, 1 WP, 1 airburst, no strafe, a vehicle (d100 1, d2 1: the halftrack), commandos
-    rolls = { 1, 1, 100, 1, 100, 1, 100, 100, 1, 1, 1 }
-    local done = G.fireMission(50)
-    check(done.arty == 2 and done.wp == 1 and done.airburst == 1 and done.strafe == 0, "50 seen: two barrages, one WP, one airburst")
-    check(done.vehicle == 1 and calls.opel == 1, "a vehicle from 30 seen")
-    check(done.commandos == 4, "a team of 4 commandos from 50 seen")
-    rolls = { 100, 100, 100, 100, 1, 1 }
-    done = G.fireMission(25)
-    check(done.vehicle == 0 and done.commandos == 0, "25 seen: no vehicle or commandos")
-    rolls = { 61, 100, 100, 100 } -- the shell loops stop at the cap: 60 men
-    done = G.fireMission(500)
-    check(done.arty == 0, "500 seen counts as 60 for the shells (a roll of 61 stops the barrages)")
+    done = G.waveSupport(50)
+    check(done.commandos == 4 and done.vehicle == 1 and calls.opel == 1, "50 seen: a team of 4 commandos, a vehicle")
+    local c = player.deployedTroops[1]
+    player.currentWave = 41
+    done = G.waveSupport(50)
+    check(done.commandos == 0 and done.vehicle == 0, "the next wave: no commandos or vehicle")
+    player.currentWave = 42
+    done = G.waveSupport(50)
+    check(done.commandos == 3 + 1 and done.vehicle == 0, "2 waves on: commandos again, still no vehicle")
+    player.currentWave = 43
+    done = G.waveSupport(50)
+    check(done.vehicle == 1, "3 waves on: a vehicle")
+    player.currentWave, player.noEnemyTanks = 46, 1
+    done = G.waveSupport(50)
+    check(done.vehicle == 0, "no vehicle under the no-tanks directive")
+    player.noEnemyTanks = 0
+    player.currentWave = 60
+    done = G.waveSupport(40)
+    check(done.commandos == 3 and done.vehicle == 0, "40 seen: a team of 3, no vehicle below 45")
+    -- the game's crowd control (Combined Force) is off on this side
+    spawnCombinedForce()
+    check(combined == 0, "no Combined Force on the German side")
+    player.gsSide = "us"
+    spawnCombinedForce()
+    check(combined == 1, "the US side keeps it")
+    player.gsSide = "german"
 
     -- 3. commandos
-    local c = player.deployedTroops[1]
     check(c.gsUsCommando and c.gsNoBreak and c.health == 210 and c.skill == 43 and c.morale == 100 and c.frags == 9999
         and c.pinResist == 75, "a commando: +60 health, +12 skill, full morale, endless grenades, hard to pin, never breaks")
     check(c.weapon.tag == "tommy" or c.weapon.tag == "m3", "with a Thompson or an M3: " .. c.weapon.tag)

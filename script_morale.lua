@@ -68,8 +68,9 @@ end
 -- game only sends allied soldiers back, so he routs here.
 -- which way is "back" for him: east, the attackers' side; west for the Americans the co-op
 -- mod's defense sends round to the west of your line (coopSide "L", mnb_coop coop_defense.lua)
+-- and for a Scout behind your line (G.routsBack, script_blitz.lua: he came in from the west)
 local function routsWest(soldier)
-    return soldier.coopSide == "L"
+    return soldier.coopSide == "L" or (G.routsBack ~= nil and G.routsBack(soldier))
 end
 
 function G.enemyBreaks(soldier)

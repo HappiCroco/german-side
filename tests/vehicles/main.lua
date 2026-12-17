@@ -49,6 +49,10 @@ function love.load()
         { panzerTrackSound = panzerTrackSound, medTankIdle = medTankIdle, tankTurretMove = tankTurretMove })
     spawnStug = german("stug", true, { health = 300, maxHealth = 300, speed = 40, armor = 2, turret = 0, bodyGun = 1, coax = 0 },
         { stugTrackSound = stugTrackSound, medTankIdle = medTankIdle, tankTurretMove = tankTurretMove })
+    function spawnFlak30() -- the game's: nothing below gainz 2 unless hardcore D-Day
+        if player.gainz > 1 or player.hardcoreDDay == 1 then add({ tag = "flak30", faction = "axis", turret = 0, bodyGun = 1 }) end
+    end
+    function spawnFlak38() add({ tag = "flak38", faction = "axis", turret = 1 }) end
     function standarize(v) v.atDam = (v.tag == "tiger" or v.tag == "panther") and 150 or 75 end
     function createReplacementVehicle(vehicle) -- the game's: knows only the US kinds
         if vehicle.tag == "sherman" then spawnSherman() elseif vehicle.tag == "m10" then spawnM10() else return end
@@ -73,10 +77,14 @@ function love.load()
     function secondTurretMainGunActionsVsInfantry() mountShots = mountShots + 1 end -- the game's aim-and-fire
     function secondTurretMainGunActionsVsVehicles() mountShots = mountShots + 1 end
     churchillIcon, playerSkillIcon4, officer_skill_3, m10Icon = "game churchill", "game sherman", "game stuart", "game m10"
-    function displayMNB2() menuIcons = { churchillIcon, playerSkillIcon4, officer_skill_3, m10Icon } end
+    function displayMNB2()
+        menuIcons = { churchillIcon, playerSkillIcon4, officer_skill_3, m10Icon }
+        shownIcons = {} -- what each of the menu's icon globals holds while the game draws it
+        for name in pairs((germanSide.MENU_ICONS or {})[mnb2MenuDisplay] or {}) do shownIcons[name] = rawget(_G, name) end
+    end
     mnb2CallChurchill, churchillTxt, mnb2CallStuart = "Call the Churchill heavy tank...", "Churchill requested!!", "Call a Stuart [12tp]"
     player = { gameType = 1, gsSide = "german", gainz = 1, tp = 20, deployedVehicles = {} }
-    for _, f in ipairs({ "script_costume.lua", "script_icons.lua", "script_vehicles.lua", "script_halftrack.lua",
+    for _, f in ipairs({ "script_costume.lua", "script_icons.lua", "script_menuIcons.lua", "script_vehicles.lua", "script_halftrack.lua",
         "script_vehicleLooks.lua" }) do
         assert(loadfile(BASE .. f))()
     end
@@ -126,6 +134,24 @@ function love.load()
     displayMNB2()
     for i = 1, 4 do check(type(menuIcons[i]) == "userdata", "buy menu shows our icon " .. i) end
     check(churchillIcon == "game churchill" and officer_skill_3 == "game stuart", "the game's icons back after the menu")
+    -- every button of both menus: ours while the menu draws, the game's after
+    for menu, list in pairs(germanSide.MENU_ICONS) do
+        for name in pairs(list) do if rawget(_G, name) == nil then _G[name] = "game " .. name end end
+        mnb2MenuDisplay = menu
+        displayMNB2()
+        local ours = 0
+        for name in pairs(list) do
+            if type(shownIcons[name]) == "userdata" then ours = ours + 1 end
+        end
+        local n = 0
+        for _ in pairs(list) do n = n + 1 end
+        check(ours == n, "menu " .. menu .. ": all " .. n .. " buttons wear our icons (" .. ours .. ")")
+        local stuck = {}
+        for name in pairs(list) do
+            if rawget(_G, name) == shownIcons[name] and type(shownIcons[name]) == "userdata" then stuck[#stuck + 1] = name end
+        end
+        check(#stuck == 0, "menu " .. menu .. ": the game's icons back after (still ours: " .. table.concat(stuck, ", ") .. ")")
+    end
 
     -- vehicle looks
     local function pic() return love.graphics.newCanvas(2, 2) end
@@ -148,6 +174,20 @@ function love.load()
     check(gsvsdkfzMountBody ~= sdkfzBody and gsvsdkfzMountBody:getHeight() > sdkfzBody:getHeight(),
         "the 251 body moved so the mount's pivot is its centre")
     check(ownPanzer.tag == "panzer4", "your real Panzer IV keeps its German look")
+    -- the hover card is drawn mid-draw, while they wear their looks
+    jeep.id, jeep.callSign, jeep.health = 901, "Always Dotty", 125
+    enemyPanzer.id, enemyPanzer.callSign, enemyPanzer.health = 902, "Easy 4", 300
+    local opel = { tag = "ambulance", faction = "allied", turret = 0, secondTurret = 0, module = 0, id = 903,
+        callSign = "Medic", health = 125 }
+    player.deployedVehicles[#player.deployedVehicles + 1] = opel
+    displayVehicle(901)
+    check(shownText:find("Kubelwagen|125 hp", 1, true), "dressed Jeep's card says Kubelwagen: " .. tostring(shownText))
+    displayVehicle(902)
+    check(shownText:find("Sherman|300 hp", 1, true), "dressed enemy Panzer IV's card says Sherman: " .. tostring(shownText))
+    displayVehicle(903)
+    check(shownText:find("Opel Blitz ambulance|125 hp", 1, true), "the ambulance's card says so: " .. tostring(shownText))
+    check(jeep.tag == "gsvkubel" and enemyPanzer.tag == "gsvsherman", "the card leaves the looks on for the rest of the draw")
+    player.deployedVehicles[#player.deployedVehicles] = nil
     germanSide.undressVehicles()
     check(enemyPanzer.tag == "panzer4" and enemyStug.tag == "stug" and enemyStug.turret == 0 and jeep.tag == "jeep",
         "tags and turret back after the draw")
@@ -202,6 +242,18 @@ function love.load()
         "the enemy's still halt for infantry")
     check(stops({ tag = "kubel", faction = "axis", gunner = 1 }) and not stops({ tag = "kubel", faction = "axis", gunner = 0 }),
         "the rest of the game's rule unchanged")
+
+    -- no Flak 30 for the Americans (the Bofors look showed only its base): a Flak 38 instead
+    player.deployedVehicles, player.gainz = {}, 3
+    spawnFlak30()
+    check(#player.deployedVehicles == 1 and player.deployedVehicles[1].tag == "flak38", "a Flak 30 spawn gives a Flak 38")
+    player.gainz = 1
+    spawnFlak30()
+    check(#player.deployedVehicles == 1, "below gainz 2 nothing, as the game")
+    player.gsSide, player.gainz = "us", 3
+    spawnFlak30()
+    check(player.deployedVehicles[2].tag == "flak30", "the US side keeps the Flak 30")
+    player.gsSide, player.gainz = "german", 1
 
     -- outside Classic nothing changes
     player.deployedVehicles = list
