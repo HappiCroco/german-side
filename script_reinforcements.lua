@@ -347,7 +347,9 @@ function G.barItems()
         items[#items + 1] = { label = "gsReinfGroup_squads", kind = "squads",
             tip = "Squads: a special group's whole squad for the price of one of its men" }
         items[#items + 1] = { label = "mnb2CallPara", kind = "image", image = "playerSkillIcon28", tip = rawget(_G, "mnb2CallPara") or "Paradrop" }
-        items[#items + 1] = { label = "mnb2CallSarge", kind = "image", image = "sargeIcon", tip = "The Sarge, a super Jäger (only one): 12 TP" }
+        -- the Sarge is your Feldwebel here: GPT's portrait of him (script_menuIcons.lua "feldwebel")
+        items[#items + 1] = { label = "mnb2CallSarge", kind = "image", image = "sargeIcon", icon = "feldwebel",
+            tip = "The Feldwebel, a super Jäger (only one): 12 TP" }
         items[#items + 1] = { label = "gsReinfBack", kind = "back", tip = "Back" }
     end
     return items
@@ -499,7 +501,14 @@ function G.drawBar()
             picture(item.job.icon, x, y)
             outlined(tostring(G.price(item.group.id, item.job.id)), x + 9, y + 5)
         elseif item.kind == "image" then
-            picture(item.image, x, y)
+            local ok, icon = false, nil
+            if item.icon and G.icon then ok, icon = pcall(G.icon, item.icon) end
+            if ok and icon then
+                lg.setColor(1, 1, 1, 1)
+                lg.draw(icon, x, y, 0, 0.9, 0.9, icon:getWidth() / 2, icon:getHeight() / 2)
+            else
+                picture(item.image, x, y) -- (the game's own, if ours can't be drawn)
+            end
         elseif item.kind == "back" then
             picture("mnb2BackIcon", x, y)
         end

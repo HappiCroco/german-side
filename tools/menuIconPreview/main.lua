@@ -34,6 +34,8 @@ local MENUS = {
     { title = "command", buttons = { { "ui/rangerTraining.png", "jaeger" } } },
     -- the vehicle menu's second row: your Flakpanzer (script_flakPanzer.lua), by the game's sprite
     { title = "second row", buttons = { { "sprites/flakPanzerBody.png", "flakPanzer" } } },
+    -- the reinforcement bar's Sarge button: your Feldwebel (script_reinforcements.lua)
+    { title = "feldwebel", buttons = { { "ui/sargeIcon.png", "feldwebel" } } },
 }
 
 function love.load()

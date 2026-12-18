@@ -981,4 +981,62 @@ local LIST = {
 }
 for name, fn in pairs(LIST) do G.addIconDrawing(name, fn) end
 
+local function feldwebel()
+    local lg = love.graphics
+    local ink, skin = "241f1b", "ffcc99"
+
+    -- Open smock and silver-edged collar.
+    shape("fill", { 5,32, 15,26, 26,29, 36,34, 37,37, 30,42,
+        22,43, 15,42, 9,38 }, "636536", ink)
+    lg.setColor(hex("393f27"))
+    lg.polygon("fill", 6,32, 11,30, 14,34, 9,36)
+    lg.polygon("fill", 29,35, 34,34, 36,37, 31,41)
+    shape("fill", { 14,24, 26,28, 27,41, 23,43, 15,34 }, skin, ink)
+    lg.setColor(hex("ae754e"))
+    lg.polygon("fill", 16,27, 26,31, 26,37, 19,33)
+    shape("fill", { 10,28, 15,26, 21,37, 20,42, 14,37 }, "485246", ink)
+    shape("fill", { 26,35, 31,32, 33,37, 28,41 }, "485246", ink)
+    stroke("ceceb9", 1.3, 12,29, 15,34, 18,37)
+    stroke("ceceb9", 1.3, 31,35, 29,38)
+
+    -- A broad cheek tapering to a blunt, stubbled chin.
+    shape("fill", { 13,14, 30,12, 33,17, 32,22, 32,30, 30,34,
+        24,34, 17,29, 13,23 }, skin, ink)
+    lg.setColor(hex("bd8257"))
+    lg.polygon("fill", 15,16, 32,15, 32,19, 21,19, 17,24)
+    lg.setColor(hex("ab8565"))
+    lg.polygon("fill", 17,25, 23,27, 31,27, 31,30, 29.5,33, 24,33, 18,29)
+    stroke(ink, 3, 13,16, 17,18, 17,24)
+    disc(14,23,3,skin,ink)
+    stroke("a16240", 1.3, 13,22, 15,22, 15,24)
+
+    -- The brow drops into the nose. A scar crosses the near cheek.
+    stroke(ink, 2, 20,18, 27,20)
+    stroke(ink, 1.35, 21,21, 26,20)
+    stroke(ink, 1.8, 30,20, 33,19)
+    stroke("ad623e", 1.2, 22,21, 20,25)
+    lg.setColor(hex(skin))
+    lg.polygon("fill", 28,20, 30,20, 34,23, 34,25, 27,25)
+    stroke(ink, 1.6, 30,20, 33.5,23, 33.5,25, 28,25, 27,24)
+    stroke(ink, 1.8, 21,29, 24,28, 31,28, 38,30)
+    paint("ff6600", 37,29, 2,2)
+    stroke("644b3a", 1, 25,30, 25,32)
+    stroke("644b3a", 1, 28,30, 28,32)
+
+    -- M43 cap, short peak and edelweiss on the left fold.
+    shape("fill", { 10,18, 11,10, 17,6, 26,4, 32,7, 33,13,
+        26,15, 16,18 }, "68746b")
+    stroke("a1ad99", 1.1, 13,10, 18,7.5, 26,5.5)
+    stroke("354138", 1.5, 11,12, 18,12, 23,14)
+    shape("fill", { 20,14, 32,12, 39,15, 36,17, 21,16 }, "3f4a44")
+    disc(15.5,13.5,3.5,"354138")
+    lg.setColor(hex("f5f3dc"))
+    for i = 0,5 do
+        local a = i * math.pi / 3
+        lg.circle("fill", 15.5 + 1.7*math.cos(a), 13.5 + 1.7*math.sin(a), 1, 12)
+    end
+    disc(15.5,13.5,1,"e5b446")
+end
+G.addIconDrawing("feldwebel", feldwebel)
+
 return G

@@ -98,6 +98,62 @@ G.OWN_NAMES = {
 
 -- The card also draws a face on faceBase (a green US shirt); your Germans get
 -- faceBase2, the game's grey-shirt base (its German commander portrait, drawFiles.lua ~5097).
+-- Your SS (owner, 2026-12-18: "completely dehumanize the SS soldiers, because the player won't be
+-- able to see their faces or names. They had call signs"): GPT's faceless card (script_ssCard.lua:
+-- the camouflage smock and helmet, or the officer's black uniform and cap, the face in shadow)
+-- made once onto faceBase2 and drawn as the card's base with no face layers; and a call sign for
+-- a name, from the man's id (the same on every co-op window).
+G.SS_CALL_WORDS = { "Wolf", "Falke", "Adler", "Luchs", "Keiler", "Dachs", "Habicht", "Marder", "Uhu", "Rabe" }
+G.SS_CARD_VARIANTS = { [1] = true, [2] = true } -- the SS man and the SS officer (3, a Wehrmacht officer: not used)
+
+function G.ssCallSign(d)
+    local id = math.floor(math.abs(tonumber(d.id) or 0))
+    local words = G.SS_CALL_WORDS
+    return words[id % #words + 1] .. " " .. (math.floor(id / 10) % 3 + 1) .. "-" .. (math.floor(id / 30) % 9 + 1)
+end
+
+local blank, ssCards = nil, {}
+local FACE_PARTS = { "eyes", "nose", "hair", "mouth" }
+
+-- the finished card for a variant: faceBase2 with the overlay drawn at 4x and halved twice
+local function ssCard(variant)
+    if ssCards[variant] ~= nil then return ssCards[variant] or nil end
+    local ok, made = pcall(function()
+        local lg, base = love.graphics, rawget(_G, "faceBase2")
+        if not (G.SS_CARD and type(base) == "userdata") then return false end
+        local w, h = base:getDimensions()
+        local big, half, top = lg.newCanvas(w * 4, h * 4), lg.newCanvas(w * 2, h * 2), lg.newCanvas(w, h)
+        big:setFilter("linear", "linear"); half:setFilter("linear", "linear")
+        local card = lg.newCanvas(w, h)
+        lg.push("all")
+        lg.origin()
+        lg.setCanvas(big); lg.clear(0, 0, 0, 0); lg.setBlendMode("alpha"); lg.setColor(1, 1, 1, 1)
+        lg.scale(4, 4)
+        G.SS_CARD.draw(variant)
+        lg.origin(); lg.setColor(1, 1, 1, 1); lg.setBlendMode("alpha", "premultiplied")
+        lg.setCanvas(half); lg.clear(0, 0, 0, 0); lg.draw(big, 0, 0, 0, 0.5, 0.5)
+        lg.setCanvas(top); lg.clear(0, 0, 0, 0); lg.draw(half, 0, 0, 0, 0.5, 0.5)
+        lg.setCanvas(card); lg.clear(0, 0, 0, 0)
+        lg.setBlendMode("alpha"); lg.draw(base, 0, 0)
+        lg.setBlendMode("alpha", "premultiplied"); lg.draw(top, 0, 0)
+        lg.pop()
+        if not blank then
+            blank = lg.newCanvas(1, 1)
+            for _, part in ipairs(FACE_PARTS) do _G["face_" .. part .. "GsNone"] = blank end
+        end
+        return card
+    end)
+    ssCards[variant] = ok and made or false
+    if not ok then print("[germanSide] SS card failed: " .. tostring(made)) end
+    return ssCards[variant] or nil
+end
+
+local function ssVariant(d)
+    local v = G.SS_CARD and G.SS_CARD.variantFor and G.SS_CARD.variantFor(d)
+    return v and G.SS_CARD_VARIANTS[v] and v or nil
+end
+G.ssCardVariant = ssVariant
+
 local vanillaNonoSquare = nonoSquare
 function nonoSquare(idz, ...)
     if not active() then return vanillaNonoSquare(idz, ...) end
@@ -106,11 +162,22 @@ function nonoSquare(idz, ...)
     if not dude then return vanillaNonoSquare(idz, ...) end
     local shown = dude.faction == "axis" and G.ENEMY_NAMES[dude.name] or G.OWN_NAMES[dude.name]
     local greyShirt = dude.faction ~= "axis" and rawget(_G, "faceBase2")
+    local variant = ssVariant(dude)
+    local faceless = variant and ssCard(variant)
+    if faceless then
+        greyShirt = faceless
+        shown = G.ssCallSign(dude)
+    end
     local real, realBase = dude.name, rawget(_G, "faceBase")
+    local realParts = {}
     if shown then dude.name = shown end
     if greyShirt then faceBase = greyShirt end
+    if faceless then
+        for _, part in ipairs(FACE_PARTS) do realParts[part] = dude[part]; dude[part] = "GsNone" end
+    end
     local results = { pcall(vanillaNonoSquare, idz, ...) }
     dude.name, faceBase = real, realBase -- always back, even if the card failed
+    if faceless then for _, part in ipairs(FACE_PARTS) do dude[part] = realParts[part] end end
     if not results[1] then error(results[2], 0) end
     return unpack(results, 2)
 end

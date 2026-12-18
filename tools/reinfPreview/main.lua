@@ -37,6 +37,8 @@ function love.load(args)
     love.update = function() end
     displayMNB2 = function() end
     assert(loadfile(BASE .. "script_reinforcements.lua"))()
+    assert(loadfile(BASE .. "script_icons.lua"))()     -- (the Feldwebel's button: GPT's drawing)
+    assert(loadfile(BASE .. "script_menuIcons.lua"))()
     local G = germanSide
     player = { gameType = 1, mnb2SubGame = 0, screenx = 0, screeny = 0 }
     mnb2MenuDisplay = G.GS_MENU

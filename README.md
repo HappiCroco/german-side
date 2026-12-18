@@ -28,6 +28,9 @@ career (stats and ribbons), so switching never touches your American one. On the
   | Fallschirmjäger | 3 | 3 | paratroopers: tougher, better shots and guns |
   | Brandenburger | 4 | 2 | commandos: endless grenades, hard to pin down |
   | SS | 4 | 3 | tough, good shots, better guns, feared; spoil the enemy's artillery and answer it |
+
+  Hover an SS man and his card shows no face and no name: a helmet, a camouflage smock and a call sign
+  (*Falke 2-7*). The Feldwebel, a super Jäger, has his own portrait on the reinforcement bar.
 - **Your officer** climbs from Leutnant to Generalfeldmarschall with experience, past the game's 100 XP. A higher rank shortens his waits and
   widens his reach. When one of your men falls near him he may call reinforcements, steady the men or order
   all-round defence, and in a fight he can rally the men round him with the Iron Cross call.
