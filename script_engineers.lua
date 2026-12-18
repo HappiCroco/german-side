@@ -260,6 +260,9 @@ function G.sendEngineers(n, x)
         local d = player.deployedTroops[#player.deployedTroops]
         if type(d) == "table" then
             d.gsEngineer = true
+            -- the engineer's gun, the game's own for its engineer recruit (mnb2.lua ~4982: the
+            -- shotgun; owner, 2026-12-18). His pack: script_costume.lua (G.engineerPacks).
+            if type(weaponCreator) == "function" and type(d.weapon) == "table" then weaponCreator(d.weapon, "shotgun") end
             made = made + 1
         end
     end

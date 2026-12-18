@@ -40,6 +40,7 @@ function love.load()
     local bro = { tag = "axis", faction = "axis", state = "idle", gsCrowd = true }
     local broZook = { tag = "axis", faction = "axis", state = "bazooka1", shrek = 1, bazooka = 0, gsCrowd = true }
     local gi = { tag = "axis", faction = "axis", state = "idle" }
+    local sapper = { tag = "axis", faction = "axis", state = "idle", spec = "", gsEngineer = true } -- an American engineer
     -- the game's throwFrag, cut down: the round US grenade for the allied side, the stick for the other
     function throwFrag(i)
         local dude = player.deployedTroops[i]
@@ -60,11 +61,11 @@ function love.load()
             usWalking = { body(usWalking), usWalking.shrek },
             belts = { grenadier.lootFrag, noFrags.lootFrag, yankFrags.lootFrag },
             bro = body(bro), broZook = body(broZook), gi = body(gi),
-            crates = { n("cargoCrate"), n("supplyCrate"), n("parachute") } }
+            crates = { n("cargoCrate"), n("supplyCrate"), n("parachute") }, sapperSpec = sapper.spec, giSpec = gi.spec }
         return "drawn"
     end
     player = { gameType = 1, gsSide = "german", particles = {},
-        deployedTroops = { lt, cdo, enemyOfficer, aiming, fired, walking, usAiming, usFired, usWalking, grenadier, noFrags, yankFrags, bro, broZook, gi } }
+        deployedTroops = { lt, cdo, enemyOfficer, aiming, fired, walking, usAiming, usFired, usWalking, grenadier, noFrags, yankFrags, bro, broZook, gi, sapper } }
     assert(loadfile(BASE .. "script_costume.lua"))()
     local ok = true
     local function check(c, m) if not c then ok = false; print("FAIL " .. m) end end
@@ -107,6 +108,8 @@ function love.load()
     check(seen.broZook == "allied_bazooka", "a crowd bazooka man aiming: the US bazooka frame (the grunt has none here)")
     check(bro.tag == "axis" and broZook.tag == "axis" and broZook.state == "bazooka1" and rawget(_G, "gsBro_idle") == nil,
         "tags, states and pictures put back after the draw")
+    -- the Americans' engineers wear the engineer's pack (spec engy) for the draw only
+    check(seen.sapperSpec == "engy" and seen.giSpec == nil and sapper.spec == "", "an American engineer drawn with the pack, put back after")
     -- crates: your airdrop German, the Americans' supplies US
     check(seen.crates[1] == "gsGermanCargoCrate" and seen.crates[2] == "cargoCrate" and seen.crates[3] == "gsSupplyChute",
         "the airdrop's crate and chute German, the Americans' supply crate US: " .. table.concat(seen.crates, ", "))

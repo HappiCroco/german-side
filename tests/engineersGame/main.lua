@@ -75,6 +75,11 @@ function love.load()
     local barricadeAt
     local made = G.sendEngineers(2, front + 1500)
     check(made == 2, "two engineers")
+    local shotguns = 0
+    for _, d in ipairs(player.deployedTroops) do
+        if d.gsEngineer and d.weapon and d.weapon.tag == "shotgun" then shotguns = shotguns + 1 end
+    end
+    check(shotguns == 2, "each with the engineer's shotgun")
     -- some riflemen in the area, to hold it
     for i = 1, 4 do spawnAxisTroops(front + 1300, 300 + i * 50, "") end
     -- (all of them tough here: this test is about the digging and the holding, not your aim)

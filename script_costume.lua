@@ -301,7 +301,29 @@ local function carryGrenades()
     end
 end
 
+-- The Americans' combat engineers (script_engineers.lua, soldier.gsEngineer; owner, 2026-12-18:
+-- "the engineers need to have their backpacks") wear the game's engineer pack (engy_pack, drawn
+-- for spec "engy": drawFiles.lua ~567). For the draw only: spec "engy" also means things to the
+-- game's rules (an engineer near your click counts as your pioneer: engineerNearbyBy).
+local packed = {} -- soldier -> his spec while the draw lasts
+
+local function engineerPacks()
+    local troops = type(player) == "table" and player.deployedTroops
+    if type(troops) ~= "table" then return end
+    for _, soldier in ipairs(troops) do
+        if soldier.gsEngineer and soldier.faction == "axis" and soldier.spec ~= "engy" then
+            packed[soldier] = soldier.spec
+            soldier.spec = "engy"
+        end
+    end
+end
+G.engineerPacks = engineerPacks
+
 local function disarm()
+    for soldier, was in pairs(packed) do
+        soldier.spec = was
+        packed[soldier] = nil
+    end
     for soldier, was in pairs(carrying) do
         soldier.lootFrag = was
         carrying[soldier] = nil
@@ -349,6 +371,7 @@ local function swapIn()
     dressSpecialists()
     armPanzerschreck()
     carryGrenades()
+    engineerPacks()
     dressCrowd() -- (after the bazooka men's states are set: theirs are made too)
     -- 3. the attackers' US uniforms
     G.dressAttackers()
