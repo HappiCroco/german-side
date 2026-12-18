@@ -20,6 +20,8 @@
 -- 3. A Scout who breaks behind your line routs west, out of the map's back edge, instead of
 --    east through your men, where a man of yours would take him prisoner (script_morale.lua
 --    asks G.routsBack).
+-- 4. The French Resistance (the game's Volkssturm wave) fight: 75 health, skill 25-30, morale
+--    not halved.
 -- =========================================================
 germanSide = germanSide or {}
 local G = germanSide
@@ -213,6 +215,34 @@ function spawnJagers(...)
         end
     end
     return unpack(results)
+end
+
+-- ---------------------------------------------------------------- 4. the French Resistance
+-- The game's Volkssturm wave (volksify) halves health and morale: on this side, 20 Frenchmen
+-- who broke at the first shot were "genuinely free 10 TP" (owner, 2026-12-18; they "should have
+-- ... 25 to 30 combat ... only 75 health, but that's still 75 health. Like, it's still nasty").
+-- Fighters who chose to be there: at least RESISTANCE.health health, skill RESISTANCE.skill,
+-- their morale not halved.
+G.RESISTANCE = { health = 75, skill = { 25, 30 } }
+
+function G.toughenResistance(d)
+    local R = G.RESISTANCE
+    d.maxHealth = math.max(tonumber(d.maxHealth) or 0, R.health)
+    d.health = math.max(tonumber(d.health) or 0, R.health)
+    local lo, hi = R.skill[1], R.skill[2]
+    d.skill = math.max(tonumber(d.skill) or 0, lo + randNbr(hi - lo + 1) - 1)
+    if type(d.morale) == "number" then d.morale = math.min(tonumber(d.maxMorale) or 100, d.morale * 2) end
+    d.gsResistance = true
+end
+
+local vanillaVolksify = volksify
+if type(vanillaVolksify) == "function" then
+    function volksify(dude, ...)
+        local was = type(dude) == "table" and dude.faction == "axis" and dude.tag == "axis"
+        local results = { vanillaVolksify(dude, ...) }
+        if was and on() and dude.tag == "volks" then G.toughenResistance(dude) end
+        return unpack(results)
+    end
 end
 
 -- ---------------------------------------------------------------- 3. Scouts rout west

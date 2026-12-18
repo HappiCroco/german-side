@@ -8,7 +8,9 @@ function love.load()
         local img = love.graphics.newImage(love.image.newImageData(1, 1))
         _G[n] = img; id[img] = n
     end
-    for _, s in ipairs({ "idle", "aim", "dead", "analyze", "brief", "bazooka", "observe", "bazooka1", "bazooka2" }) do pic("allied_" .. s) end
+    for _, s in ipairs({ "idle", "aim", "dead", "analyze", "brief", "bazooka", "bazookaFired", "observe", "bazooka1", "bazooka2" }) do
+        pic("allied_" .. s)
+    end
     for _, s in ipairs({ "idle", "aim", "dead", "observe", "bazooka1", "bazooka2" }) do pic("axis_" .. s) end
     for _, s in ipairs({ "idle", "aim", "point" }) do pic("sarge_" .. s); pic("officer_" .. s); pic("jager_" .. s) end
     pic("sarge_smoke") -- sarge-only state: keeps its own picture
@@ -16,6 +18,8 @@ function love.load()
     for _, s in ipairs({ "idle", "dead" }) do pic("para_" .. s); pic("fj_" .. s); pic("ss_" .. s); pic("vg_" .. s); pic("grunt_" .. s) end
     pic("rank_0") -- not a unit: untouched
     pic("pack_zook"); pic("pack_shrek") -- the US bazooka and the Panzerschreck on a man's back
+    pic("cargoCrate"); pic("supplyCrate"); pic("parachute") -- the crates, the drop's chute
+    pic("gsSupplyChute"); pic("gsGermanCargoCrate") -- ours (script_radio.lua)
     local seen
     local lt = { tag = "allied", spec = "officer", faction = "allied", state = "aim" }
     local cdo = { tag = "allied", spec = "commando", faction = "allied", state = "idle" }
@@ -24,6 +28,24 @@ function love.load()
     local aiming = { tag = "allied", spec = "AT", faction = "allied", playerControlled = 1, state = "bazooka", bazooka = 3, shrek = 0 }
     local fired = { tag = "allied", spec = "AT", faction = "allied", playerControlled = 1, state = "bazookaFired", bazooka = 2, shrek = 0 }
     local walking = { tag = "allied", spec = "AT", faction = "allied", playerControlled = 1, state = "idle", bazooka = 2, shrek = 0 }
+    -- the Americans' Panzerschreck men (the game's shrek): one aiming, one just fired, one walking
+    local usAiming = { tag = "axis", faction = "axis", state = "bazooka1", shrek = 1, bazooka = 0 }
+    local usFired = { tag = "axis", faction = "axis", state = "bazooka2", shrek = 1, bazooka = 0 }
+    local usWalking = { tag = "axis", faction = "axis", state = "idle", shrek = 1, bazooka = 0 }
+    -- a grenadier of yours (2 grenades), a man with none, an American with some
+    local grenadier = { tag = "allied", faction = "allied", playerControlled = 1, state = "idle", frags = 2, lootFrag = 0 }
+    local noFrags = { tag = "allied", faction = "allied", playerControlled = 1, state = "idle", frags = 0, lootFrag = 0 }
+    local yankFrags = { tag = "axis", faction = "axis", playerControlled = 0, state = "idle", frags = 2, lootFrag = 0 }
+    -- a Big Red One man the crowd brought, and a plain GI
+    local bro = { tag = "axis", faction = "axis", state = "idle", gsCrowd = true }
+    local broZook = { tag = "axis", faction = "axis", state = "bazooka1", shrek = 1, bazooka = 0, gsCrowd = true }
+    local gi = { tag = "axis", faction = "axis", state = "idle" }
+    -- the game's throwFrag, cut down: the round US grenade for the allied side, the stick for the other
+    function throwFrag(i)
+        local dude = player.deployedTroops[i]
+        local allied = dude.faction == "allied"
+        table.insert(player.particles, { sprite = allied and "frag" or "fragVc", xoffset = allied and 20 or 6, yoffset = allied and 20 or 18 })
+    end
     function drawState0()
         local function n(g) return id[_G[g]] end
         local function body(s) return id[_G[s.tag .. "_" .. s.state]] end
@@ -33,10 +55,16 @@ function love.load()
             grunt = n("grunt_idle"), rank = n("rank_0"), lt = body(lt), cdo = body(cdo), cdoAim = n("gsCommando_aim"),
             enemyOfficer = body(enemyOfficer), back = n("pack_zook"),
             aiming = { body(aiming), aiming.shrek, aiming.bazooka }, fired = { body(fired), fired.shrek, fired.bazooka },
-            walking = { body(walking), walking.shrek, walking.bazooka } }
+            walking = { body(walking), walking.shrek, walking.bazooka },
+            usBack = n("pack_shrek"), usAiming = { body(usAiming), usAiming.shrek }, usFired = { body(usFired), usFired.shrek },
+            usWalking = { body(usWalking), usWalking.shrek },
+            belts = { grenadier.lootFrag, noFrags.lootFrag, yankFrags.lootFrag },
+            bro = body(bro), broZook = body(broZook), gi = body(gi),
+            crates = { n("cargoCrate"), n("supplyCrate"), n("parachute") } }
         return "drawn"
     end
-    player = { gameType = 1, gsSide = "german", deployedTroops = { lt, cdo, enemyOfficer, aiming, fired, walking } }
+    player = { gameType = 1, gsSide = "german", particles = {},
+        deployedTroops = { lt, cdo, enemyOfficer, aiming, fired, walking, usAiming, usFired, usWalking, grenadier, noFrags, yankFrags, bro, broZook, gi } }
     assert(loadfile(BASE .. "script_costume.lua"))()
     local ok = true
     local function check(c, m) if not c then ok = false; print("FAIL " .. m) end end
@@ -65,6 +93,39 @@ function love.load()
     check(seen.walking[1] == "axis_idle" and seen.walking[2] == 0 and seen.walking[3] == 2, "walking: as he is, launcher on his back")
     check(aiming.state == "bazooka" and aiming.shrek == 0 and aiming.bazooka == 3 and fired.state == "bazookaFired"
         and id[pack_zook] == "pack_zook", "states, launchers and the back picture all put back after the draw")
+    -- the Americans' Panzerschreck men carry the US bazooka
+    check(seen.usBack == "pack_zook", "the launcher on an American's back is the bazooka")
+    check(seen.usAiming[1] == "allied_bazooka" and seen.usAiming[2] == 0,
+        "an American aiming: the US bazooka man's frame, no Panzerschreck held up: " .. tostring(seen.usAiming[1]))
+    check(seen.usFired[1] == "allied_bazookaFired" and seen.usFired[2] == 0, "just fired: the US bazooka man's second frame")
+    check(seen.usWalking[1] == "allied_idle" and seen.usWalking[2] == 1, "walking: the GI, the bazooka on his back")
+    check(usAiming.state == "bazooka1" and usAiming.shrek == 1 and usFired.state == "bazooka2" and id[pack_shrek] == "pack_shrek"
+        and rawget(_G, "axis_bazookaFired") == nil and rawget(_G, "axis_bazooka") == nil, "the Americans' states, launchers and pictures put back after the draw")
+    -- the crowd's Big Red One: the game's grunt (the Sarge model); a plain GI stays the US rifleman
+    check(seen.bro == "sarge_idle" and seen.gi == "allied_idle", "a crowd man wears the Sarge's pictures, a GI his own: "
+        .. tostring(seen.bro) .. ", " .. tostring(seen.gi))
+    check(seen.broZook == "allied_bazooka", "a crowd bazooka man aiming: the US bazooka frame (the grunt has none here)")
+    check(bro.tag == "axis" and broZook.tag == "axis" and broZook.state == "bazooka1" and rawget(_G, "gsBro_idle") == nil,
+        "tags, states and pictures put back after the draw")
+    -- crates: your airdrop German, the Americans' supplies US
+    check(seen.crates[1] == "gsGermanCargoCrate" and seen.crates[2] == "cargoCrate" and seen.crates[3] == "gsSupplyChute",
+        "the airdrop's crate and chute German, the Americans' supply crate US: " .. table.concat(seen.crates, ", "))
+    check(id[cargoCrate] == "cargoCrate" and id[supplyCrate] == "supplyCrate" and id[parachute] == "parachute",
+        "the crates and the chute put back after the draw")
+    -- grenades: on the belt of your men who have some (the game's pack_frag), for the draw only
+    check(seen.belts[1] == 1 and seen.belts[2] == 0 and seen.belts[3] == 0,
+        "a stick grenade on your grenadier's belt; not on a man with none, nor on an American")
+    check(grenadier.lootFrag == 0, "his belt put back after the draw")
+    -- thrown: your men stick grenades, the Americans round ones
+    local troops = player.deployedTroops
+    local mine, theirs
+    for i, d in ipairs(troops) do
+        if d == grenadier then mine = i elseif d == yankFrags then theirs = i end
+    end
+    throwFrag(mine); throwFrag(theirs)
+    local p1, p2 = player.particles[1], player.particles[2]
+    check(p1.sprite == "fragVc" and p1.xoffset == 6 and p1.yoffset == 18, "your man throws a stick grenade")
+    check(p2.sprite == "frag" and p2.xoffset == 20, "an American a round one")
     player.gameType = 0
     drawState0()
     check(seen.us == "allied_idle", "campaign untouched")

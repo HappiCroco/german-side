@@ -26,7 +26,9 @@
 germanSide = germanSide or {}
 local G = germanSide
 
-G.VOLKS_REFILL = { chance = 5, men = 4 }                       -- the game's numbers
+-- chance % per dead man (the game's own is randNbr(100) < 5, really 4%; owner, 2026-12-18: 10,
+-- about 0.4 men back per death, so the gamble matters without the squad never running out)
+G.VOLKS_REFILL = { chance = 10, men = 4 }
 G.VOLKS_MIMIC = { every = 2, range = 250, share = 0.5, advance = 150, join = 50, spread = 60 }
 G.LUFT_STEADY = { every = 10, perMan = 5, max = 50, range = 250 }
 G.SS_INTEL = { perMan = 10, max = 50 }
@@ -85,7 +87,7 @@ function death(dude, ...)
     local was = type(dude) == "table" and dude.dead == 0
     local results = { vanillaDeath(dude, ...) }
     if was and dude.dead == 1 and ours(dude) and dude.gsGroup == "volks" and on()
-        and randNbr(100) < G.VOLKS_REFILL.chance then
+        and randNbr(100) <= G.VOLKS_REFILL.chance then
         pendingVolks = pendingVolks + 1 -- made in the update, not in the middle of the game's loop
     end
     return unpack(results)

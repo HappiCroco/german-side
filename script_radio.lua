@@ -184,16 +184,181 @@ function G.faustDrop(x, y)
     delayed("gsFaustDrop", 7, x, y)
 end
 
+-- The Ju 52's load comes down under parachutes (owner, 2026-12-18: "it has the whole, like,
+-- parachute mechanic that the supply drop has. But instead of a US crate ... tiny German crates
+-- that are falling down with the gun"): one of the game's supply parachutes (addParticle
+-- "parachute", as createParachute) for each Panzerfaust, its load a small field-grey crate with
+-- the Panzerfaust strapped on, hanging under the canopy (G.faustChute; owner, same day: "make a
+-- circle inside the parachute and delete whatever's inside it ... put it under the parachute
+-- layer"). The game lands a "parachute" as a cargo crate (particlesSystem.lua ~34) carrying the
+-- particle's faction as its argument; ours carry FAUST_MARK, and such a crate becomes the
+-- Panzerfaust on the ground (G.landFausts, each update).
+local FAUST_MARK = "gsFaust"
+local faustChute = nil -- the picture, made once (false: no graphics)
+
+-- The hole in the canopy: the game's US cargo ball in parachute.png (323 x 323), measured: its
+-- middle 1.5 px right of and 4 px below the picture's, dark out to 27-36 px; cut a little wider
+-- so none of its rim is left. (As fractions of the picture, should it ever be another size.)
+G.CHUTE_HOLE = { x = 163 / 323, y = 165 / 323, r = 37 / 323 }
+
+-- The game's canopy with its US cargo cut out and a load of ours under it, seen through the hole:
+-- drawLoad(cw, ch) draws it round (0, 0), turned as it hangs, cw x ch the crate's size (its size
+-- as first drawn over the canopy, owner, 2026-12-18: "was completely fine", so its corners run
+-- under the canopy). A canvas, or nil without graphics. Made in an update, never mid-draw, from
+-- the game's own canopy (G.CRATE_DRAW_AS swaps "parachute" only while the battle draws).
+local function chuteWith(drawLoad)
+    local lg = love.graphics
+    local canopy = rawget(_G, "parachute")
+    if not (lg and lg.newCanvas and type(canopy) == "userdata") then return nil end
+    local w, h = canopy:getDimensions()
+    local hx, hy, hr = G.CHUTE_HOLE.x * w, G.CHUTE_HOLE.y * h, G.CHUTE_HOLE.r * w
+    lg.push("all")
+    lg.origin()
+    -- 1. the canopy with the hole: the cargo's pixels replaced by nothing
+    local holed = lg.newCanvas(w, h)
+    lg.setCanvas(holed)
+    lg.clear(0, 0, 0, 0)
+    lg.setColor(1, 1, 1, 1)
+    lg.draw(canopy, 0, 0)
+    lg.setBlendMode("replace")
+    lg.setColor(0, 0, 0, 0)
+    lg.circle("fill", hx, hy, hr, 64)
+    lg.setBlendMode("alpha")
+    -- 2. the load, then the canopy over it
+    local canvas = lg.newCanvas(w, h)
+    lg.setCanvas(canvas)
+    lg.clear(0, 0, 0, 0)
+    lg.push()
+    lg.translate(hx, hy)
+    lg.rotate(math.rad(-12))
+    drawLoad(w * 0.27, h * 0.21)
+    lg.pop()
+    lg.setColor(1, 1, 1, 1)
+    lg.draw(holed, 0, 0)
+    -- the hole's hem, inked like the canopy's own edges
+    lg.setColor(0.1, 0.1, 0.09, 1)
+    lg.setLineWidth(3)
+    lg.circle("line", hx, hy, hr, 64)
+    lg.pop()
+    return canvas
+end
+
+-- the Panzerfaust drop's: our field-grey crate with the Panzerfaust strapped along it
+function G.faustChute()
+    if faustChute ~= nil then return faustChute or nil end
+    faustChute = false
+    local lg = love.graphics
+    local faust = rawget(_G, "loot_panzerFaust")
+    if type(faust) ~= "userdata" then return nil end
+    local canvas = chuteWith(function(cw, ch)
+        -- the crate: field grey boards, darker ends
+        lg.setColor(0.1, 0.1, 0.09, 1)
+        lg.rectangle("fill", -cw / 2 - 3, -ch / 2 - 3, cw + 6, ch + 6, 4)
+        lg.setColor(0.27, 0.29, 0.25, 1) -- dark field grey
+        lg.rectangle("fill", -cw / 2, -ch / 2, cw, ch, 2)
+        lg.setColor(0.21, 0.22, 0.19, 1)
+        lg.rectangle("fill", -cw / 2, -ch / 2, cw * 0.14, ch)
+        lg.rectangle("fill", cw / 2 - cw * 0.14, -ch / 2, cw * 0.14, ch)
+        lg.setColor(0.36, 0.38, 0.33, 1)
+        lg.setLineWidth(2)
+        for k = 1, 2 do
+            local y = -ch / 2 + ch * k / 3
+            lg.line(-cw / 2 + cw * 0.14, y, cw / 2 - cw * 0.14, y)
+        end
+        -- the Panzerfaust strapped along it, the game's own loot picture, longer than the crate
+        local fw, fh = faust:getDimensions()
+        local k = (cw * 1.5) / fw
+        lg.setColor(1, 1, 1, 1)
+        lg.draw(faust, 0, 0, math.rad(-8), k, k, fw / 2, fh / 2)
+        -- two webbing straps over crate and Panzerfaust
+        lg.setColor(0.5, 0.43, 0.28, 1)
+        lg.setLineWidth(4)
+        lg.line(-cw * 0.25, -ch / 2, -cw * 0.25, ch / 2)
+        lg.line(cw * 0.2, -ch / 2, cw * 0.2, ch / 2)
+    end)
+    if not canvas then return nil end
+    faustChute = canvas
+    _G.gsFaustChute = canvas
+    return canvas
+end
+
+-- The game's own supply drop (createParachute: a "parachute" that lands as a cargoCrate) is
+-- yours too (owner, 2026-12-18: the supply crate "stops being US"): under the canopy the game's
+-- German supply crate (supplyCrate, sprites/lootCrate.png, the Balkenkreuz), as it lands
+-- (script_costume.lua G.CRATE_DRAW_AS draws this for "parachute" and that crate for cargoCrate).
+local supplyChute = nil
+function G.supplyChute()
+    if supplyChute ~= nil then return supplyChute or nil end
+    supplyChute = false
+    local crate = rawget(_G, "supplyCrate")
+    if type(crate) ~= "userdata" then return nil end
+    local canvas = chuteWith(function(cw)
+        local pw, ph = crate:getDimensions()
+        local k = cw / pw
+        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.draw(crate, 0, 0, 0, k, k, pw / 2, ph / 2)
+    end)
+    if not canvas then return nil end
+    supplyChute = canvas
+    _G.gsSupplyChute = canvas
+    -- and the crate it lands as: the German supply crate as big as the game's airdrop crate it
+    -- stands in for (cargoCrate is about 1.4 times wider), its proportions kept
+    local cargo = rawget(_G, "cargoCrate")
+    if type(cargo) == "userdata" then
+        local lg = love.graphics
+        local cw, ch = cargo:getDimensions()
+        local pw, ph = crate:getDimensions()
+        local k = math.min(cw / pw, ch / ph)
+        local big = lg.newCanvas(math.ceil(pw * k), math.ceil(ph * k))
+        lg.push("all")
+        lg.origin()
+        lg.setCanvas(big)
+        lg.clear(0, 0, 0, 0)
+        lg.setColor(1, 1, 1, 1)
+        lg.draw(crate, 0, 0, 0, k, k)
+        lg.pop()
+        _G.gsGermanCargoCrate = big
+    end
+    return canvas
+end
+
 function gsFaustDrop(x, y)
     local R = G.RADIO
-    for _ = 1, R.fausts do
-        local loot = { name = "loot_panzerFaust", x = x + randNbr(80) - 40, y = y + randNbr(80) - 40, flagged = 1,
-            faction = "allied", argument = "", size = 10, life = R.faustLife, rotation = math.rad(randNbr(360)) }
-        player.lootables[#player.lootables + 1] = loot
-        if type(screenSanity) == "function" then screenSanity(loot) end
+    local picture = G.faustChute()
+    for i = 1, R.fausts do
+        local chute = {}
+        addParticle(chute, "parachute", x + (i - 1.5) * 90 + randNbr(40) - 20, y + randNbr(60) - 30, 0)
+        if picture then chute.sprite = "gsFaustChute" end
+        chute.faction = FAUST_MARK
+        table.insert(player.topParticles, chute)
     end
-    local s = rawget(_G, "buffSound")
-    if s and s.clone then s:clone():play() end
+    local s = rawget(_G, "paraDrop")
+    if s and s.clone then
+        s = s:clone()
+        if type(ambiantScale) == "function" then pcall(s.setVolume, s, ambiantScale(x, 360)) end
+        s:play()
+    end
+end
+
+-- a landed chute of ours: the Panzerfaust on the ground, not a US cargo crate
+function G.landFausts()
+    if type(player) ~= "table" or type(player.lootables) ~= "table" then return 0 end
+    local landed = 0
+    for _, l in ipairs(player.lootables) do
+        if l.name == "cargoCrate" and l.argument == FAUST_MARK then
+            l.name, l.argument, l.life = "loot_panzerFaust", "", G.RADIO.faustLife
+            landed = landed + 1
+        end
+    end
+    return landed
+end
+
+local vanillaUpdateLand = love.update
+function love.update(...)
+    local results = { vanillaUpdateLand(...) }
+    G.landFausts()
+    if G.active and G.active() then G.supplyChute() end -- (made once, outside the draw)
+    return unpack(results)
 end
 
 -- ---------------------------------------------------------------- the Goliaths

@@ -36,7 +36,7 @@ function love.load()
     roll = 10 -- the drop roll: 10 <= beuteChance
     local a = american(800, 300)
     death(a)
-    check(#player.lootables == 1 and player.lootables[1].name == "loot_Beute" and player.lootables[1].life == 60,
+    check(#player.lootables == 1 and player.lootables[1].name == "loot_Beute" and player.lootables[1].life == 120,
         "a dead American drops a Beute crate on a roll of 10")
     check(loot_Beute == loot_ration and lootText_Beute:find("%+1 TP"), "the crate wears the K-ration picture, its hover says +1 TP")
     roll = 11

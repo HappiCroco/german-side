@@ -44,8 +44,8 @@ function love.load(args)
     mnb2MenuDisplay = G.GS_MENU
     local lg = love.graphics
     local ROW = 60
-    -- the first page, the squads' page, then each group's jobs (the Wehrmacht's first)
-    local rows = { G.GS_MENU, G.SQUADS_MENU }
+    -- the groups' page, then each group's jobs (the Wehrmacht's first)
+    local rows = { G.GS_MENU }
     for i in ipairs(G.GROUPS) do rows[#rows + 1] = G.GS_MENU + i end
     local ZOOM = 2 -- (the formations' men are small: a closer look)
     local canvas = lg.newCanvas(620 * ZOOM, ROW * #rows * ZOOM)

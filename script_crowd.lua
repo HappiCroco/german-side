@@ -5,18 +5,24 @@
 -- In place of the game's 6-man rule (sizeControl, off on this side: script_hardMode.lua)
 -- and its crowd control after wave 100 (mnb2.lua:639: a (all your men - 12)% chance each
 -- wave of a Combined Force, 3 vehicles and as many men as yours; off on this side too), the
--- Americans count your men in the open, the way the game does (squadSizer: men and crewed
--- vehicles not under a cam net), and get stronger the more they see. No rolls, no events
--- between waves (owner, 2026-12-16: "the more units the US soldiers see, the stronger it
--- becomes. That's all"; random fire missions brought vehicles three times in a row). Each
--- wave, by the men seen at that moment above CROWD.from:
--- 1. Bigger waves: one more American per CROWD.perExtra men (at most CROWD.maxExtra),
---    plain riflemen at the wave's line.
+-- Americans count your men and get stronger the more there are. No rolls, no events between
+-- waves (owner, 2026-12-16: "the more units the US soldiers see, the stronger it becomes.
+-- That's all"; random fire missions brought vehicles three times in a row).
+-- Every man counts, under a cam net or not (owner, 2026-12-18: "It's scale to the amount of men,
+-- no matter if they are under camnets or not"; the game's own crowd control counts the same
+-- way, realSquadSizer), but not vehicles (owner: the Feldgendarmerie's are for pushing to the
+-- front). A cam net still hides a man from the calls below. Each wave, by your men at that
+-- moment above CROWD.from:
+-- 1. Bigger waves: one more American per CROWD.perExtra men (at most CROWD.maxExtra), the Big
+--    Red One (owner, same day: so you see which Americans your big army brought): the game's own
+--    Big Red One riflemen, the sergeant model (script_costume.lua G.CROWD_DRAW), full morale, so they rarely
+--    break (and rarely give themselves up for TP: script_spoils.lua). Otherwise the game's men.
 -- 2. Support with the wave: from CROWD.commandoFrom men a commando team, at most every
 --    CROWD.commandoEvery waves; from CROWD.vehicleFrom men one vehicle, at most every
 --    CROWD.vehicleEvery waves (never under the no-tanks directive); and the Americans' radio
 --    calls (G.CROWD_CALLS): one call per CROWD.callPer men above CROWD.from, at most
---    CROWD.callMax a wave, each aimed at one of your men. The owner picked the kinds
+--    CROWD.callMax a wave, each aimed where your men in the open stand thickest (CROWD.cluster
+--    px round one of them: a big army bunched up is what a spotter calls fire on). The owner picked the kinds
 --    (2026-12-16, after a crowd's plain shelling: "artillery strike, heavy mortars, airburst
 --    is fine... strafe run is cool... ground attack on location is all right, or at least the
 --    translation of it"; white phosphorus "kind of mid"): the game's enemy-side versions, so
@@ -39,8 +45,10 @@ G.CROWD = {
     from = 12, perExtra = 3, maxExtra = 20,                 -- bigger waves
     commandoFrom = 35, commandoEvery = 2, team = 3, bigTeamFrom = 50, -- commandos
     vehicleFrom = 45, vehicleEvery = 3,                     -- a vehicle
-    callPer = 8, callMax = 3,                               -- radio calls on your men
+    callPer = 8, callMax = 3, cluster = 150,                -- radio calls on your men
 }
+-- the Big Red One men the crowd adds: their morale (the game's max), their look
+G.CROWD_MAN = { morale = 100 }
 -- the Americans' calls: name (for the message), weight, what it does at (x, y)
 G.CROWD_CALLS = {
     { "artillery", 3, function(x, y) if germanArtyPrefire then germanArtyPrefire(x, y) end end },
@@ -68,9 +76,8 @@ local function frontLine()
     return type(alliedFrontLine) == "function" and alliedFrontLine() or 500
 end
 
--- your men (and crewed vehicles) the Americans can see
+-- your men alive, cam net or not (the game's realSquadSizer without its crewed vehicles)
 function G.seenMen()
-    if type(squadSizer) == "function" then return squadSizer() end
     local n = 0
     for _, d in ipairs(player.deployedTroops) do
         if d.faction == "allied" and d.playerControlled == 1 and (tonumber(d.health) or 0) > 0 then n = n + 1 end
@@ -102,12 +109,26 @@ function G.extraForCrowd(seen)
     return math.min(C.maxExtra, math.ceil((seen - C.from) / C.perExtra))
 end
 
+-- one of the crowd's men: the Big Red One, full morale (not a 1-in-200 elite on top)
+function G.makeCrowdMan(d)
+    d.gsCrowd, d.gsEliteRolled = true, true
+    d.morale = math.max(tonumber(d.morale) or 0, G.CROWD_MAN.morale)
+    d.maxMorale = math.max(tonumber(d.maxMorale) or 0, G.CROWD_MAN.morale)
+end
+
 function G.reinforceWave(seen)
     local extra = G.extraForCrowd(seen or G.crowd())
     if extra <= 0 or type(spawnAxisTroops) ~= "function" then return 0 end
     local wave = tonumber(player.currentWave) or 99
     local x = math.min(14000, frontLine() + (wave <= 10 and 750 or 1500))
-    for _ = 1, extra do spawnAxisTroops(x, randNbr(720), "") end
+    for _ = 1, extra do
+        local before = #player.deployedTroops
+        spawnAxisTroops(x, randNbr(720), "")
+        for i = before + 1, #player.deployedTroops do
+            local d = player.deployedTroops[i]
+            if d.faction == "axis" and d.tag == "axis" then G.makeCrowdMan(d) end
+        end
+    end
     return extra
 end
 
@@ -174,8 +195,9 @@ local function due(field, every)
     return true
 end
 
--- one of your men in the open, for a call to aim at (a random one; none: no call). The men
--- under a cam net (within 100 px of one, as the game's squadSizer counts) aren't seen.
+-- one of your men in the open, for a call to aim at: the one with the most of your men in the
+-- open within CROWD.cluster px (a tie: any of them; none in the open: no call). The men under a
+-- cam net (within 100 px of one, as the game's squadSizer counts) aren't seen.
 function G.crowdTarget()
     local nets = {}
     for _, b in ipairs(player.buildings or {}) do
@@ -193,7 +215,15 @@ function G.crowdTarget()
         end
     end
     if #list == 0 then return nil end
-    return list[randNbr(#list)]
+    local reach2, best, most = G.CROWD.cluster ^ 2, {}, -1
+    for _, d in ipairs(list) do
+        local n = 0
+        for _, o in ipairs(list) do
+            if (o.x - d.x) ^ 2 + (o.y - d.y) ^ 2 <= reach2 then n = n + 1 end
+        end
+        if n > most then best, most = { d }, n elseif n == most then best[#best + 1] = d end
+    end
+    return best[randNbr(#best)]
 end
 
 function G.pickCall()
@@ -269,7 +299,9 @@ end
 -- fights as a Ranger: never breaks, hold fast, mostly the Garand. History: the 29th really
 -- raised a 29th Ranger Battalion (1942-43) from its own men, trained by the British
 -- Commandos, then sent them back to their companies.
-G.ELITE = { oneIn = 200, looks = { "us29th", "usBigRedOne" }, health = 45, skill = 10, morale = 45 }
+-- looks: the 29th three times as often as the Big Red One's elite (owner, 2026-12-18: the Big
+-- Red One's "more rarer than the 29"; its plain riflemen are the crowd's, above).
+G.ELITE = { oneIn = 200, looks = { "us29th", "us29th", "us29th", "usBigRedOne" }, health = 45, skill = 10, morale = 45 }
 
 function G.makeElite(d)
     local E = G.ELITE
@@ -296,9 +328,32 @@ function G.watchRangers()
     end
 end
 
+-- ---------------------------------------------------------------- 6. the bazooka men
+-- An American the game gives a Panzerschreck carries the US bazooka (its look: script_costume.lua),
+-- and like your own AT men (the game's bazooka never runs out) he never runs out of rockets
+-- (owner, 2026-12-18: "infinite rockets type of mentality"): the game's Panzerschreck has one
+-- round loaded and only a loader or an ammo box reloads it, so his is reloaded US_BAZOOKA.reload
+-- seconds after each shot.
+G.US_BAZOOKA = { reload = 10 }
+local FIRING = { bazooka1 = true, bazooka2 = true, bazooka3 = true }
+
+function G.reloadBazookas(dt)
+    if not on() then return end
+    for _, d in ipairs(player.deployedTroops) do
+        if d.faction == "axis" and d.dead == 0 and (tonumber(d.shrek) or 0) > 0 and (tonumber(d.shrekShot) or 0) <= 0
+            and not FIRING[d.state] then
+            d.gsZookReload = (tonumber(d.gsZookReload) or 0) + (dt or 0)
+            if d.gsZookReload >= G.US_BAZOOKA.reload then
+                d.shrekShot, d.gsZookReload = 1, 0
+            end
+        end
+    end
+end
+
 local vanillaUpdate = love.update
 function love.update(dt, ...)
     local results = { vanillaUpdate(dt, ...) }
     G.watchRangers()
+    G.reloadBazookas(dt)
     return unpack(results)
 end

@@ -44,10 +44,10 @@ labels[#labels + 1] = { pattern = "^gsRadio_[%w_]+$", isLocal = false }
 -- the vehicle menu's Flakpanzer (script_flakPanzer.lua): called on the host with that player's TP
 labels[#labels + 1] = { pattern = "^gsVehicle_[%w_]+$", isLocal = false }
 
--- the bar's menu pages (the first page, each group's jobs, the squads): the host only replays a
--- teammate's click on a page it knows (co-op 1.3.1; 1.3.0 knew the game's 0-8 only)
+-- the bar's menu pages (the groups, then each group's jobs): the host only replays a teammate's
+-- click on a page it knows (co-op 1.3.1; 1.3.0 knew the game's 0-8 only)
 ext.hudMenus = ext.hudMenus or {}
-ext.hudMenus[#ext.hudMenus + 1] = { G.GS_MENU or 44, G.SQUADS_MENU or 54 }
+ext.hudMenus[#ext.hudMenus + 1] = { G.GS_MENU or 44, (G.GS_MENU or 44) + (G.GROUPS and #G.GROUPS or 9) }
 
 -- a sound this mod made, by the global name it is also kept under on every machine
 function G.nameSourceForCoop(src, name)
@@ -66,6 +66,8 @@ function G.coopWatchFrame()
     if G.coopVoiceGlobals then G.coopVoiceGlobals() end
     if G.spoilsLooks then G.spoilsLooks() end -- the Beute crate's picture and hover line
     if G.gunLooks then G.gunLooks() end -- the scoped rifles' pictures, the gun menu's names
+    if G.faustChute then G.faustChute() end -- the Panzerfaust drop's parachute (gsFaustChute)
+    if G.supplyChute then G.supplyChute() end -- the supply drop's German parachute (gsSupplyChute)
     if G.updateVehicleButtons then G.updateVehicleButtons() end -- the vehicle menu's names
 end
 ext.watchFrame[#ext.watchFrame + 1] = G.coopWatchFrame

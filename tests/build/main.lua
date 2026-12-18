@@ -106,11 +106,9 @@ function love.load()
     love.mousereleased(500, 300, 1)
     check(gameLog[1] == "move", "no prompt of ours: the game's own click")
 
-    -- Feldgendarmerie on a road, by the game's rule: on the road, sees an American, none of your
-    -- crewed vehicles within 1000 px. (The weight roll gives its top: the last in the pool, the
-    -- Flakpanzer, made through script_vehicles.lua's G.spawnOwnMachine.)
-    local sees = 0
-    function enemyDetected() return sees end
+    -- Feldgendarmerie on a road: each wave, 10% for a Feldgendarm on a road whose own vehicle is
+    -- gone. (The weight roll gives its top: the last in the pool, the Flakpanzer, made through
+    -- script_vehicles.lua's G.spawnOwnMachine.)
     G.spawnOwnMachine = function(tag)
         table.insert(player.deployedVehicles, { tag = tag, faction = "allied", x = 300, y = 300, driver = 1, gunner = 1 })
         return player.deployedVehicles[#player.deployedVehicles]
@@ -126,37 +124,51 @@ function love.load()
     check(tanks / all > 0.25 and tanks / all < 0.4, "a tank about 1 call in 3 (" .. tanks .. " of " .. all .. ")")
     player.road = { { name = "dirtRoad", x = 1000, y = 360 } }
     player.deployedVehicles = {}
-    local feld = { faction = "allied", playerControlled = 1, gsGroup = "feld", dead = 0, health = 150, x = 1050, y = 300 }
+    local feld = { faction = "allied", playerControlled = 1, gsGroup = "feld", dead = 0, health = 150, x = 1050, y = 300, id = 7 }
+    local feld2 = { faction = "allied", playerControlled = 1, gsGroup = "feld", dead = 0, health = 150, x = 1020, y = 500, id = 8 }
     player.deployedTroops = { feld }
-    check(G.feldRoads(1) == 0, "on the road but no American in sight: nothing")
-    sees = 1
-    check(G.feldRoads(1) == 1, "an American in sight: a vehicle")
+    -- the game's 251 at your line and a gun: no longer in his way
+    player.deployedVehicles = { { tag = "halfTrack", faction = "allied", x = 1000, y = 300, driver = 1, gunner = 1, health = 300 },
+        { tag = "fifty", faction = "allied", x = 1100, y = 300, driver = 0, gunner = 1, health = 100 } }
+    rolls = { 11 }
+    check(G.feldRoads() == 0, "a roll of 11: nothing this wave (10%)")
+    rolls = { 10 }
+    check(G.feldRoads() == 1, "a roll of 10: a vehicle, the 251 and a gun near him or not")
     local veh = player.deployedVehicles[#player.deployedVehicles]
-    check(#player.deployedVehicles == 1 and veh.tag == "flakPanzer" and veh.x == 1000 and veh.targetx == 1000
-        and (veh.y == -150 or veh.y == 870) and veh.targety >= 200 and veh.operationalTimer == 999,
-        "the Flakpanzer driving in along the road onto the field, kept")
+    check(#player.deployedVehicles == 3 and veh.tag == "flakPanzer" and veh.x == 1000 and veh.targetx == 1000
+        and (veh.y == -150 or veh.y == 870) and veh.targety >= 200 and veh.operationalTimer == 999 and veh.gsFeldOf == 7,
+        "the Flakpanzer driving in along the road onto the field, kept, his")
     check(said[#said]:find("Feldgendarmerie"), "announced")
-    feld.gsFeldWait = 0
-    check(G.feldRoads(1) == 0, "no second one while his crewed vehicle is within 1000 px")
-    veh.driver, veh.gunner = 0, 0
-    check(G.feldRoads(1) == 1, "its crew gone: he calls again")
-    player.deployedVehicles[#player.deployedVehicles].x = 5000
-    check(G.feldRoads(1) == 0 and feld.gsFeldWait == 29, "then he rests " .. G.FELD_ROAD.wait .. " s")
-    feld.gsFeldWait = 0
-    check(G.feldRoads(1) == 1, "his vehicle far away: he calls again")
-    player.deployedVehicles[#player.deployedVehicles].x = 5000
-    feld.gsFeldWait, feld.x = 0, 1200
-    check(G.feldRoads(1) == 0, "a Feldgendarm off the road: nothing")
+    veh.health = 200
+    rolls = { 1 }
+    check(G.feldRoads() == 0, "one vehicle at a time: none while his is in the fight")
+    veh.x = 9000
+    rolls = { 1 }
+    check(G.feldRoads() == 0, "however far you drive it")
+    player.deployedTroops = { feld, feld2 }
+    rolls = { 1, 1 }
+    check(G.feldRoads() == 1 and player.deployedVehicles[#player.deployedVehicles].gsFeldOf == 8,
+        "another Feldgendarm on the road: his own one")
+    veh.health = 0
+    rolls = { 1, 1 }
+    check(G.feldRoads() == 1 and player.deployedVehicles[#player.deployedVehicles].gsFeldOf == 7,
+        "his knocked out: he may wave in another")
+    for _, v in ipairs(player.deployedVehicles) do v.health = 0 end
+    feld.x = 1200
+    player.deployedTroops = { feld }
+    rolls = { 1 }
+    check(G.feldRoads() == 0, "a Feldgendarm off the road: nothing")
     feld.x, feld.pinned = 1000, 1
-    check(G.feldRoads(1) == 0, "pinned: nothing")
+    rolls = { 1 }
+    check(G.feldRoads() == 0, "pinned: nothing")
     feld.pinned = 0
     -- without the Flakpanzer the top of the pool is the Tiger call (your Tiger on this side)
     local own = G.spawnOwnMachine
     G.spawnOwnMachine = nil
-    check(G.feldRoads(1) == 1 and player.deployedVehicles[#player.deployedVehicles].tag == "churchill",
+    rolls = { 1 }
+    check(G.feldRoads() == 1 and player.deployedVehicles[#player.deployedVehicles].tag == "churchill",
         "the Churchill call: your Tiger")
     G.spawnOwnMachine = own
-    sees = 0
 
     -- the game's buildings: its own builders, run apart from the map, moved to the click
     player.buildings, player.lootables, player.forest, player.placeables = {}, {}, {}, {}

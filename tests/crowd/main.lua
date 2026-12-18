@@ -41,6 +41,19 @@ function love.load()
     player = { gameType = 1, gsSide = "german", mnb2SubGame = 0, currentWave = 30, deployedTroops = {}, delayedAction = {},
         noEnemyTanks = 0 }
 
+    -- the count: every man of yours alive, under a cam net or not; no vehicles, no Americans
+    player.deployedTroops = {
+        { faction = "allied", playerControlled = 1, health = 50, x = 100, y = 100 },
+        { faction = "allied", playerControlled = 1, health = 50, x = 400, y = 400 }, -- under the net
+        { faction = "allied", playerControlled = 1, health = 0, x = 500, y = 500 },  -- dead
+        { faction = "axis", playerControlled = 0, health = 150, x = 900, y = 100 },
+    }
+    player.deployedVehicles = { { faction = "allied", health = 200, driver = 1, gunner = 1, x = 300, y = 300 } }
+    player.buildings = { { name = "camNet", x = 410, y = 400 } }
+    check(G.seenMen() == 2, "your men count under a cam net too, vehicles don't: " .. G.seenMen())
+    player.buildings, player.deployedVehicles, player.deployedTroops = nil, nil, {}
+    G.seenMen = function() return seen end -- (the rest of the test sets the count by hand)
+
     -- 1. bigger waves
     check(G.extraForCrowd(12) == 0 and G.extraForCrowd(13) == 1 and G.extraForCrowd(20) == 3
         and G.extraForCrowd(35) == 8 and G.extraForCrowd(50) == 13 and G.extraForCrowd(72) == 20 and G.extraForCrowd(200) == 20,
@@ -51,6 +64,9 @@ function love.load()
     seen = 20
     spawnMNB2Wave()
     check(waves == 1 and #player.deployedTroops == 4 and player.deployedTroops[2].x == 2500, "a wave with 20 of yours seen: +3, at the wave's line")
+    local bro = player.deployedTroops[2]
+    check(bro.gsCrowd and bro.morale == 100 and bro.gsEliteRolled,
+        "the crowd's men: the Big Red One, full morale, no elite roll on top")
     -- the calls: one per 8 above 12; the weighted pick (its roll at the top: the last, the ground attack)
     check(calls.ground == 1 and #said == 1 and said[1]:find("ground attack"), "20 seen: one American call, named: " .. tostring(said[1]))
     check(calls.wp == nil, "never white phosphorus")
@@ -87,6 +103,17 @@ function love.load()
     done = G.waveSupport(100)
     check(#done.calls == 0 and #said == 0, "your only man under a cam net: no call")
     player.buildings = nil
+    -- the calls aim where your men in the open stand thickest; a net hides the thickest bunch
+    local lone = { faction = "allied", playerControlled = 1, dead = 0, health = 50, x = 2000, y = 600 }
+    local bunch = {}
+    for k = 1, 4 do bunch[k] = { faction = "allied", playerControlled = 1, dead = 0, health = 50, x = 900 + k * 20, y = 200 } end
+    player.deployedTroops = { lone, bunch[1], bunch[2], bunch[3], bunch[4] }
+    local picks = {}
+    for _ = 1, 20 do local t = G.crowdTarget(); picks[t] = true end
+    check(not picks[lone] and next(picks) ~= nil, "the calls go to the bunch of 4, never the lone man")
+    player.buildings = { { name = "camNet", x = 950, y = 200 } }
+    check(G.crowdTarget() == lone, "the bunch under a cam net: the lone man in the open")
+    player.buildings, player.deployedTroops = nil, { ours }
     -- commandos every 2nd wave from 35 men; a vehicle every 3rd wave from 45
     player.gsCrowdCommandos, player.gsCrowdVehicle, player.deployedTroops, calls = nil, nil, {}, {}
     player.currentWave = 40
@@ -164,6 +191,18 @@ function love.load()
     love.update(0.1)
     check(unlucky.gsEliteRolled and not unlucky.gsEliteKit, "anything but a 1: a plain rifleman")
     randNbr = realRoll
+
+    -- 6. the bazooka men: reloaded 10 s after a shot, not while firing
+    local zook = { faction = "axis", tag = "axis", dead = 0, state = "idle", shrek = 1, shrekShot = 0, buff = {},
+        gsEliteRolled = true, weapon = { tag = "springfield" } }
+    player.deployedTroops = { zook }
+    for _ = 1, 9 do love.update(1) end
+    check(zook.shrekShot == 0, "9 s after his shot: still empty")
+    love.update(1)
+    check(zook.shrekShot == 1, "10 s: a rocket in again")
+    zook.shrekShot, zook.state, zook.gsZookReload = 0, "bazooka2", 0
+    for _ = 1, 20 do love.update(1) end
+    check(zook.shrekShot == 0, "not reloaded while still firing")
 
     -- co-op Classic (mnb_coop): the team may field twice the crowd, so it counts as one share
     seen = 30

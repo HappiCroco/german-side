@@ -70,13 +70,14 @@ local NEAREST = {
 local plan = nil
 local names = nil -- every global the plan reads or writes
 local alliedStates = nil -- the states the game has pictures for in the allied family
+local axisStates = nil -- and in the attackers' riflemen's
 
 local function isPicture(v)
     return type(v) == "userdata" and type(v.typeOf) == "function" and v:typeOf("Drawable")
 end
 
 local function buildPlan()
-    plan, names, alliedStates = {}, {}, {}
+    plan, names, alliedStates, axisStates = {}, {}, {}, {}
     local seen = {}
     local function use(name)
         if not seen[name] then seen[name] = true; names[#names + 1] = name end
@@ -86,6 +87,7 @@ local function buildPlan()
         if type(key) == "string" then tag, state = key:match("^(%a+)_(%w+)$") end
         local from = tag and G.DRAW_AS[tag]
         if tag == "allied" and isPicture(value) then alliedStates[#alliedStates + 1] = state end
+        if tag == "axis" and isPicture(value) then axisStates[#axisStates + 1] = state end
         if from and isPicture(value) then
             local source = from .. "_" .. state
             if not isPicture(rawget(_G, source)) and NEAREST[state] then source = from .. "_" .. NEAREST[state] end
@@ -146,6 +148,16 @@ G.ELITE_LOOKS = {
     usBigRedOne = { kit = "usBigRedOne", tag = "axis", name = "Big Red One veteran" },
 }
 
+-- The men the Americans add against a big army (script_crowd.lua, soldier.gsCrowd; owner,
+-- 2026-12-18: "you see the big red ones, you're like, oh shit, those guys are showing up because
+-- I have a pretty big army"): the Sarge's pictures, which the game itself uses for its Big Red
+-- One riflemen (its "First" grunts, tag grunt, named by firstNamer, the veterans the commander's
+-- Deuce brings: playerSkillText_32, "the 1st Infantry Division (Big Red One)"; all 32 grunt_*
+-- pictures are loaded from sprites/sarge_*.png, main.lua ~1085, no sprites of their own). For
+-- the draw they wear the tag CROWD_DRAW.tag, whose pictures are those (dressCrowd below). The rare
+-- elite above is the same division in the Ranger's assault kit.
+G.CROWD_DRAW = { tag = "gsBro", from = "sarge" }
+
 -- Step 3: every attacker of those units not yet in a kit gets his. A soldier
 -- in a kit of another mod's (modularVariant) is left alone. setVariant does
 -- nothing if the kit was never registered (no engine, script_look.lua off).
@@ -192,6 +204,34 @@ local function dressSpecialists()
     end
 end
 
+-- The crowd's Big Red One men (G.CROWD_DRAW): a plain American rifleman (tag "axis", no kit)
+-- with the crowd's mark wears the grunt's pictures; a state the grunt has none for keeps the
+-- picture this draw gives the attackers' riflemen (the US rifleman's).
+local function dressCrowd()
+    local troops = type(player) == "table" and player.deployedTroops
+    if type(troops) ~= "table" then return end
+    local look, made = G.CROWD_DRAW, false
+    for _, soldier in ipairs(troops) do
+        if soldier.gsCrowd and soldier.faction == "axis" and soldier.tag == "axis" and not soldier.modularVariant then
+            if not made then
+                made = true
+                local states = { "bazooka", "bazookaFired" } -- (the bazooka man's, armPanzerschreck)
+                for _, s in ipairs(axisStates) do states[#states + 1] = s end
+                for _, s in ipairs(states) do
+                    local name = look.tag .. "_" .. s
+                    local picture = original(look.from .. "_" .. s)
+                    if not isPicture(picture) and NEAREST[s] then picture = original(look.from .. "_" .. NEAREST[s]) end
+                    if not isPicture(picture) then picture = rawget(_G, "axis_" .. s) end
+                    _G[name] = picture
+                    specGlobals[#specGlobals + 1] = name
+                end
+            end
+            relabelled[soldier] = soldier.tag
+            soldier.tag = look.tag
+        end
+    end
+end
+
 -- Your AT men carry a Panzerschreck the way the game's own German gunners do (owner,
 -- 2026-12-13: not the US bazooka's look). The game draws a German gunner (soldier.shrek)
 -- with pack_shrek on his back, and while aiming and just after the shot (states bazooka1
@@ -199,36 +239,101 @@ end
 -- and no rifle (drawFiles ~521, ~609). Yours carry the US kind (soldier.bazooka, states
 -- bazooka / bazookaFired, pack_zook on the back): for the draw only, pack_zook is the
 -- Panzerschreck, and a man firing is drawn as the German gunner; all is put back after.
+-- And the other way round (owner, 2026-12-18: "get rid of the Panzerschreck on the soldiers'
+-- backs and actually make them into the AT variant"): an American the game gives a Panzerschreck
+-- (soldier.shrek: the game's German gunner) carries the US bazooka. His pack_shrek is the game's
+-- bazooka pack, and aiming, firing and stowing (bazooka1-3) he is drawn as the game's US bazooka
+-- man (allied_bazooka, allied_bazookaFired: the launcher is in the picture, no pack_shrek2 over
+-- it). His endless rockets: script_crowd.lua G.US_BAZOOKA.
 local FIRING_AS = { bazooka = "bazooka1", bazookaFired = "bazooka2" }
+local US_FIRING = { bazooka1 = "bazooka", bazooka2 = "bazookaFired", bazooka3 = "bazookaFired" }
 local armed = {}     -- soldier -> { state, shrek, bazooka } while the draw lasts
 local zookPack = nil -- the game's pack_zook while ours is in
+local shrekPack = nil -- the game's pack_shrek while the Americans' bazooka is in
 
 local function armPanzerschreck()
-    local shrekPack = rawget(_G, "pack_shrek")
-    if isPicture(shrekPack) then
-        zookPack = rawget(_G, "pack_zook")
-        _G.pack_zook = shrekPack
+    local realShrek, realZook = rawget(_G, "pack_shrek"), rawget(_G, "pack_zook")
+    if isPicture(realShrek) and isPicture(realZook) then
+        zookPack, shrekPack = realZook, realShrek
+        _G.pack_zook, _G.pack_shrek = realShrek, realZook
+    end
+    -- the US bazooka man's firing pictures under the attackers' tag, for this draw (the game
+    -- loads axis_bazooka1-3 only)
+    for _, state in ipairs({ "bazooka", "bazookaFired" }) do
+        local us = original("allied_" .. state)
+        if rawget(_G, "axis_" .. state) == nil and isPicture(us) then
+            _G["axis_" .. state] = us
+            specGlobals[#specGlobals + 1] = "axis_" .. state
+        end
     end
     local troops = type(player) == "table" and player.deployedTroops
     if type(troops) ~= "table" then return end
     for _, soldier in ipairs(troops) do
         local as = FIRING_AS[soldier.state]
+        local us = US_FIRING[soldier.state]
         if as and soldier.faction == "allied" and soldier.playerControlled == 1 and (tonumber(soldier.bazooka) or 0) > 0
             and isPicture(rawget(_G, tostring(soldier.tag) .. "_" .. as)) then
             armed[soldier] = { soldier.state, soldier.shrek, soldier.bazooka }
             soldier.state, soldier.shrek, soldier.bazooka = as, 1, 0
+        elseif us and soldier.faction == "axis" and (tonumber(soldier.shrek) or 0) > 0 and not soldier.modularVariant
+            and isPicture(rawget(_G, tostring(soldier.tag) .. "_" .. us)) then
+            armed[soldier] = { soldier.state, soldier.shrek, soldier.bazooka }
+            soldier.state, soldier.shrek = us, 0
+        end
+    end
+end
+
+-- Grenades (owner, 2026-12-18: the Brandenburgers' grenades "the stick grenades. And the
+-- soldiers would be carrying the grenades on their backs"): the game draws the stick grenade it
+-- gives a man who picked one up (pack_frag, soldier.lootFrag) at his belt. For the draw, each of
+-- your men who has grenades (soldier.frags) wears it. The thrown one: G.GRENADE_LOOKS below.
+local carrying = {} -- soldier -> his lootFrag while the draw lasts
+
+local function carryGrenades()
+    local troops = type(player) == "table" and player.deployedTroops
+    if type(troops) ~= "table" then return end
+    for _, soldier in ipairs(troops) do
+        if soldier.faction == "allied" and soldier.playerControlled == 1 and (tonumber(soldier.frags) or 0) > 0
+            and (tonumber(soldier.lootFrag) or 0) <= 0 then
+            carrying[soldier] = soldier.lootFrag
+            soldier.lootFrag = 1
         end
     end
 end
 
 local function disarm()
+    for soldier, was in pairs(carrying) do
+        soldier.lootFrag = was
+        carrying[soldier] = nil
+    end
     for soldier, was in pairs(armed) do
         soldier.state, soldier.shrek, soldier.bazooka = was[1], was[2], was[3]
         armed[soldier] = nil
     end
     if zookPack ~= nil then
-        _G.pack_zook = zookPack
-        zookPack = nil
+        _G.pack_zook, _G.pack_shrek = zookPack, shrekPack
+        zookPack, shrekPack = nil, nil
+    end
+end
+
+-- Crates (owner, 2026-12-18: the supply crate "stops being US"): each side's own. The game's
+-- airdrop is yours: its parachute ("parachute", the US cargo under the canopy) is drawn as
+-- script_radio.lua's German one, and the crate it lands as (cargoCrate, the US star) as the
+-- game's German supply crate (supplyCrate: lootCrate.png, the Balkenkreuz) at the cargo crate's
+-- size (script_radio.lua gsGermanCargoCrate); the supply crates the Americans' trucks carry and
+-- the map's caches (supplyCrate) as the US cargo crate. A name -> the global whose picture it
+-- wears for the draw (read before any is swapped; not there yet: the game's own is drawn).
+G.CRATE_DRAW_AS = { cargoCrate = "gsGermanCargoCrate", supplyCrate = "cargoCrate", parachute = "gsSupplyChute" }
+
+local function swapCrates()
+    local want = {}
+    for target, source in pairs(G.CRATE_DRAW_AS) do
+        local picture = original(source)
+        if isPicture(picture) and isPicture(original(target)) then want[target] = picture end
+    end
+    for target, picture in pairs(want) do
+        if saved[target] == nil then saved[target] = rawget(_G, target) end
+        _G[target] = picture
     end
 end
 
@@ -239,9 +344,12 @@ local function swapIn()
     for target, source in pairs(plan) do
         if saved[source] then _G[target] = saved[source] end
     end
+    swapCrates()
     -- 2. your specialists and groups, and your AT men's Panzerschreck
     dressSpecialists()
     armPanzerschreck()
+    carryGrenades()
+    dressCrowd() -- (after the bazooka men's states are set: theirs are made too)
     -- 3. the attackers' US uniforms
     G.dressAttackers()
     -- 4. vehicles and planes
@@ -277,6 +385,29 @@ end
 -- switch, script_side.lua); a US career is the game as it is.
 function G.active()
     return type(player) == "table" and player.gameType == 1 and player.gsSide == "german"
+end
+
+-- The thrown grenade: the game's throwFrag sends a round US grenade ("frag") for the allied side
+-- and a stick grenade ("fragVc") for the other (urb_engine.lua ~13697). Here it is the other way
+-- round: your men throw stick grenades, the Americans round ones. (Both blow up the same way:
+-- particlesSystem.lua ~6949 knows both.) Each with the middle the game gives that picture
+-- (particlesSystem.lua ~5808, ~6497).
+G.GRENADE_LOOKS = { frag = { "fragVc", 6, 18 }, fragVc = { "frag", 20, 20 } }
+local vanillaThrowFrag = throwFrag
+if type(vanillaThrowFrag) == "function" then
+    function throwFrag(...)
+        local list = type(player) == "table" and player.particles
+        local before = type(list) == "table" and #list or 0
+        local results = { vanillaThrowFrag(...) }
+        if G.active() and type(list) == "table" and list == player.particles then
+            for i = before + 1, #list do
+                local p = list[i]
+                local swap = type(p) == "table" and G.GRENADE_LOOKS[p.sprite]
+                if swap then p.sprite, p.xoffset, p.yoffset = swap[1], swap[2], swap[3] end
+            end
+        end
+        return unpack(results)
+    end
 end
 
 local vanillaDrawState0 = drawState0

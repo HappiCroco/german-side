@@ -77,12 +77,17 @@ function love.load()
     local loot0 = #player.lootables
     check(call(11), "air superiority button: ours")
     run(9)
-    local fausts = 0
+    local chutes = 0
+    for _, p in ipairs(player.topParticles) do if p.typez == "parachute" and p.faction == "gsFaust" then chutes = chutes + 1 end end
+    check(chutes == 2, "two parachutes coming down: " .. chutes)
+    run(7)
+    local fausts, crates = 0, 0
     for i = loot0 + 1, #player.lootables do
         local l = player.lootables[i]
         if l.name == "loot_panzerFaust" and math.abs(l.x - siggy.x) < 100 then fausts = fausts + 1 end
+        if l.name == "cargoCrate" then crates = crates + 1 end
     end
-    check(fausts == 2, "two Panzerfausts by the radio man: " .. fausts)
+    check(fausts == 2 and crates == 0, "they land as two Panzerfausts by the radio man, no US crate: " .. fausts .. ", " .. crates)
 
     -- Goliaths: an American at the spot
     local target = american(1100, 380)

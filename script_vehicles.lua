@@ -359,6 +359,14 @@ local TEXTS = {
     -- the command menu's Ranger training (owner, 2026-12-17): Sturmausbildung; the gun only
     -- replaces the plain rifle (script_weapons.lua G.TRAINING_SWAPS)
     mnb2Ranger = "Sturmausbildung: +5 cbt, +5 max hp, a Kar98k for the plain rifle [4tp]",
+    -- the reinforcement bar's own two (script_reinforcements.lua: the paradrop 8 TP since
+    -- 2026-12-18, its men Fallschirmjäger; the Sarge is your Feldwebel)
+    mnb2CallPara = "Call 4 Fallschirmjäger to drop close to your lines or on a landing zone [8tp]",
+    mnb2CallSarge = "Call the Feldwebel, hard hitting experienced hero unit (a super Jäger) \nthat buffs and unpins other soldiers. [12tp]",
+    oneSargeTxt = "there's only one Feldwebel...",
+    perkText6 = "Mentor: Each kill has 5% to call a Feldwebel the section can only have one Feldwebel",
+    -- the airdrop's crate is a German one on this side (script_costume.lua G.CRATE_DRAW_AS)
+    cargoCrateTxt = "This is a German supply drop crate!!",
     fiftyPlaceMNB2 = "Where do you want to place your ZB 60?",
     boforPlaceMNB2 = "Where do you want to place your Flak 38?",
 }

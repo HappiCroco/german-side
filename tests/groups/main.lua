@@ -48,18 +48,18 @@ function love.load()
         return d
     end
 
-    -- 1. Volkssturm: the game's rule, randNbr(100) < 5: 4 free riflemen from the top or bottom edge
+    -- 1. Volkssturm: 10% a death (the game's own is 4%), 4 free riflemen from the top or bottom edge
     local v = man("volks")
-    rolls = { 5 }
+    rolls = { 11 }
     death(v)
-    check(love.update(0.1) == "updated" and #free == 0, "a roll of 5: no one (the game's < 5)")
+    check(love.update(0.1) == "updated" and #free == 0, "a roll of 11: no one (10%)")
     local v2 = man("volks")
-    rolls = { 4, 1 } -- the refill roll, then the edge (1 < 50: the top)
+    rolls = { 10, 1 } -- the refill roll, then the edge (1 < 50: the top)
     death(v2)
     check(#free == 0, "not made in the middle of the game's death")
     love.update(0.1)
     local last = player.deployedTroops[#player.deployedTroops]
-    check(#free == 4 and free[1] == "volks rifle" and last.y == 5, "a roll of 4: 4 free Volkssturm riflemen, from the top")
+    check(#free == 4 and free[1] == "volks rifle" and last.y == 5, "a roll of 10: 4 free Volkssturm riflemen, from the top")
     check(said[#said] == volksTxt and played[1] == "volksReinf", "the game's message and sound")
     local w = man("wehr")
     rolls = { 1 }

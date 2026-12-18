@@ -19,7 +19,10 @@
 germanSide = germanSide or {}
 local G = germanSide
 
-G.SPOILS = { beuteChance = 10, beuteTp = 1, beuteLife = 60, captureRange = 50, captureTp = 1,
+-- beuteLife: seconds it sparkles (the game's loot check: a metalFlash over loot while its life
+-- lasts; then it goes once none of your men is near). 120, the game's own for loot (was 60: owner,
+-- 2026-12-18, it "tends to not shine on the floor")
+G.SPOILS = { beuteChance = 10, beuteTp = 1, beuteLife = 120, captureRange = 50, captureTp = 1,
     feldCaptureX = 2 } -- the Feldgendarmerie are military police: twice the reach (owner, 2026-12-17)
 G.BEUTE = "Beute"
 
@@ -144,6 +147,33 @@ function love.update(dt, ...)
     local results = { vanillaUpdate(dt, ...) }
     G.checkCaptures()
     return unpack(results)
+end
+
+-- The crate's hover line. The game makes a hover button for each loot (buttonEngine,
+-- urb_engine.lua ~44743), but after the buildings' 300 x 300 ones, whose line is empty, and the
+-- first button under the mouse wins: a crate within 150 px of a house showed nothing (owner,
+-- 2026-12-18: it "does not show the tooltip"). Where the game found no line, the crate's is put.
+function G.beuteHover()
+    if not on() or type(player.lootables) ~= "table" or not love.mouse then return end
+    if (rawget(_G, "mouseOverText") or "") ~= "" or (rawget(_G, "mnb2MouseOver") or "") ~= "" then return end
+    if (tonumber(rawget(_G, "mouseOverId")) or -99) > 0 or (tonumber(rawget(_G, "mouseOverId2")) or -99) > 0 then return end
+    local mx, my = love.mouse.getX() + (player.screenx or 0), love.mouse.getY() + (player.screeny or 0)
+    for _, l in ipairs(player.lootables) do
+        if l.name == "loot_" .. G.BEUTE and (tonumber(l.flagged) or 0) >= 1 and type(l.x) == "number"
+            and math.abs(mx - l.x) < 25 and math.abs(my - l.y) < 25 then
+            mouseOverText = rawget(_G, "lootText_" .. G.BEUTE) or ""
+            return
+        end
+    end
+end
+
+local vanillaButtonEngine = buttonEngine
+if type(vanillaButtonEngine) == "function" then
+    function buttonEngine(...)
+        local results = { vanillaButtonEngine(...) }
+        G.beuteHover()
+        return unpack(results)
+    end
 end
 
 -- A crate can be on the ground before one drops this session: a battle loaded from a save

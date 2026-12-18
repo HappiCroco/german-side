@@ -6,12 +6,15 @@ local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local BASE = HERE .. "/../../"
 
 function love.errorhandler(msg)
-    print("ERROR: " .. tostring(msg) .. "\n" .. debug.traceback())
+    io.write("ERROR " .. tostring(msg) .. "\n" .. debug.traceback("", 2) .. "\n")
+    io.flush()
+    os.exit(1)
 end
 
 local KITS = {
     { "usRanger", "ss", "Ranger" }, { "us29th", "axis", "29th assault" },
-    { "usBigRedOne", "axis", "Big Red One" }, { "usCommando", "axis", "Commando" },
+    { "usBigRedOne", "axis", "Big Red One" },
+    { "usCommando", "axis", "Commando" },
 }
 -- pose, scale (the engine's frames are twice the game's size: 1 here is the game x2), cell width
 local POSES = { { "idle", 5, 260 }, { "idle", 1.5, 110 }, { "aim", 1.5, 130 }, { "proneAim", 1.2, 190 } }

@@ -660,6 +660,39 @@ engine.
     Menu pages 44 (first), 45-53 (jobs), 54 (squads; co-op's hudMenus 44-54). Same day: the V-1 call aims at
     a clicked spot and sends 5; the 251 lost its one-day prisoner-taking (it is your spawn point).
 
+23. **Back to squads by group** (2026-12-18, owner, after playing 0.17.x: "the way it was before was
+    better, but instead of 3 TP for 3 Wehrmacht, it was 2 TP for 3 Wehrmacht"; "Volkssturm costing only
+    1 TP, you're asking for Volkssturm spam": three men, 75 effective health, three rifles). Step 22 undone:
+    one page of groups again, each a squad, its jobs closed per group as in step 21 (noJobs). Wehrmacht
+    3 men for 2 TP; the other groups at their step-21 prices (owner picked "old prices": Volkssturm 2,
+    Luft/Feld/VG/Jäger 4, FJ 5, Brandenburger 6, SS 7). Kept from 22: the formations in the medallions
+    (now with the price on them again). Menu pages 44 (groups), 45-53 (jobs); co-op's hudMenus 44-53.
+
+24. **The Americans answer a big army** (2026-12-18, owner's balance talk: "make it so that the player can
+    still keep this whole system where they're going to have huge numbers, but the US side is going to be
+    more and more dangerous"). Built the same day:
+    - Crowd (script_crowd.lua): every man counts, cam net or not ("that's what I've been asking for some
+      time"), vehicles not (the Feld's are for pushing forward). The extra men are the Big Red One: the
+      game's own sergeant-model grunt pictures (G.CROWD_DRAW; a drawn kit of mine was thrown out, owner:
+      "check the same model that Sarge uses"), at 100 morale: owner wanted to see which Americans the big army
+      brought, and the same rules for all (no "no TP" exceptions); their morale is what closes the TP loop
+      (few surrender). The calls aim where the men in the open stand thickest (150 px); nets hide from them.
+    - The rare elite: the 29th 3 times as often as the Big Red One's (owner: "more rarer than the 29").
+    - Prices: Volksgrenadier 3, Luftwaffe 3. Volkssturm: the man you buy has a Panzerfaust, each free man
+      25%; refill 10% a death (the game's is randNbr(100) < 5, 4%; owner had believed 25%).
+    - Paradrop 8 TP (was 12: "how weak the soldiers are"), its men Fallschirmjäger. Owner offered 6; 8 so
+      the drop isn't cheaper than the FJ squad.
+    - Feldgendarmerie: one vehicle each, 10% a wave on a road while his is gone. The game's 1000 px rule
+      never fired on our side (the 251 and every gun you call are crewed vehicles near your line).
+    - The French Resistance (the game's Volkssturm blitz): 75 health, skill 25-30, morale not halved
+      ("genuinely free 10 TP" before).
+    - American Panzerschreck men carry the US bazooka (look) and reload every 10 s; your men carry and throw
+      stick grenades, the Americans round ones (script_costume.lua).
+    - Beute: sparkles 120 s like the game's loot (was 60); its hover line shows next to houses too.
+    Ideas not built (owner liked): an American command post (engineers pitch the game's HQ tent: its inHQ
+    radio rule), a forward observer, blitzes that read your army (vehicles -> anti-tank), flankers,
+    demolition engineers; the wave-50 ramp of the crowd's free men (20 -> 12 by wave 100).
+
 ## Later
 - US-style enemy waves and support (the "brains" where the feel needs them).
 - Blitz Challenge in the middle of the map: happiTweaks/DESIGN.md. Then Round 2.

@@ -122,6 +122,24 @@ function love.load()
         check(n >= 2 and player.tp == tp + 10, id .. ": its vehicles and +10 TP")
     end
 
+    -- the French Resistance: the game's own wave, then made to fight
+    local beforeR = #player.deployedTroops
+    local okR, rerr = pcall(mnb2CreateVolksBossWave, alliedFrontLine() + 1500)
+    check(okR, "the Resistance wave runs: " .. tostring(rerr))
+    local frenchies, weak = 0, 0
+    for i = beforeR + 1, #player.deployedTroops do
+        local d = player.deployedTroops[i]
+        if d.tag == "volks" then
+            frenchies = frenchies + 1
+            if not (d.gsResistance and d.health >= 75 and d.maxHealth >= 75 and d.skill >= 25 and d.morale >= 20) then
+                weak = weak + 1
+                print("  weak Frenchman: health " .. d.health .. ", skill " .. d.skill .. ", morale " .. d.morale)
+            end
+        end
+    end
+    -- (the game makes 2% of them officers, who stay officers)
+    check(frenchies >= 17 and weak == 0, "20 Frenchmen, each 75+ health, skill 25+, morale not halved: " .. frenchies .. ", weak " .. weak)
+
     -- the M10s: hull and turret, the game's M10 turret
     local m10s = {}
     for _, v in ipairs(player.deployedVehicles) do if v.tag == "stug" and v.faction ~= "allied" then m10s[#m10s + 1] = v end end
