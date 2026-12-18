@@ -17,7 +17,8 @@
 -- Where (G.pickWorkSite), scored over a grid in front of your line:
 --   + where Americans have been dying (a death map that fades, half life deathHalfLife s):
 --     they dig in on the approaches you have been killing them on;
---   + line of sight (the game's los2 rules, G.sees) to your men within `sight`: a work is a firing position,
+--   + line of sight (the game's los2 rules, G.sees; TrueSight's rays when that mod is on) to your
+--     men within `sight`: a work is a firing position,
 --     one that sees none of your men is no use;
 --   - never within tooClose of your men, inside a building, in water, on cover already there,
 --     or within `apart` of another of their works.
@@ -74,6 +75,49 @@ end
 
 local function frontLine()
     return type(alliedFrontLine) == "function" and alliedFrontLine() or 500
+end
+
+-- ---------------------------------------------------------------- other mods
+-- Wayfinder (Gamiseus's pathfinding mod) moves a man's destination off ground it counts solid (a
+-- barricade's planks) to the nearest free spot, up to 96 px away. An engineer told to stand on
+-- his barricade was moved off it, out of reach of his work, and sent back every check: the bunker
+-- never got built. With it, the works' spots are picked free here, so it has nothing to move.
+local function wayfinder()
+    local pf = rawget(_G, "pathfinding")
+    if type(pf) == "table" and type(pf.findSafeDestination) == "function"
+        and type(pf.isWalkableWorld) == "function" then return pf end
+    return nil
+end
+
+-- free ground to Wayfinder: walkable and cheap (its findSafeDestination's test, cost under 5)
+local function freeGround(pf, x, y, unit)
+    local ok, walkable, cost = pcall(pf.isWalkableWorld, x, y, unit)
+    return ok and walkable and (tonumber(cost) or 0) < 5
+end
+
+-- Wayfinder's nearest free spot to (x, y), or (x, y) itself without it
+local function nearestFree(x, y, unit)
+    local pf = wayfinder()
+    if not pf then return x, y end
+    local ok, fx, fy = pcall(pf.findSafeDestination, x, y, unit)
+    if ok and type(fx) == "number" and type(fy) == "number" then return fx, fy end
+    return x, y
+end
+
+-- the ground changed under Wayfinder (a work went up or came down): its grid is built again now,
+-- not at its next look (it compares counts of things every 0.75 s; a barricade giving way to a
+-- bunker can leave them the same)
+local function groundChanged()
+    local pf = wayfinder()
+    if pf and type(pf.markDirty) == "function" then pcall(pf.markDirty) end
+end
+
+-- TrueSight (Gamiseus's line of sight mod) answers the game's los/los2 by rays against the real
+-- shapes of things; the works see with it too, when it is on
+local function trueSight()
+    local ls = rawget(_G, "los_physics")
+    if type(ls) == "table" and type(ls.checkLOS) == "function" then return ls end
+    return nil
 end
 
 -- ---------------------------------------------------------------- where they die
@@ -161,6 +205,11 @@ local function inBox(w, x, y)
 end
 
 function G.sees(x1, y1, x2, y2, w)
+    local ts = trueSight()
+    if ts then
+        local ok, clear = pcall(ts.checkLOS, x1, x2, y1, y2) -- (the game's los argument order)
+        if ok then return clear == true end
+    end
     local d = math.sqrt(dist2(x1, y1, x2, y2))
     if d < 50 then return true end
     local n = math.floor(d / SIGHT_STEP)
@@ -316,6 +365,7 @@ local function dig(w, amount)
         local p = player.placeables[#player.placeables]
         w.cheese = p and p.cheeseID
         w.stage = 1
+        groundChanged()
     elseif w.stage == 1 and w.dug >= E.foxhole + E.trench then
         if type(createMNB2WoodBunker) ~= "function" then return end
         -- the barricade gives way to the bunker
@@ -328,6 +378,7 @@ local function dig(w, amount)
         local b = player.buildings[#player.buildings]
         w.cheese = b and b.cheeseID
         w.stage = 2
+        groundChanged()
     end
 end
 
@@ -361,10 +412,11 @@ function G.updateEngineers(dt)
         end
         w = e.gsWork
         if w then
-            if dist2(e.x, e.y, w.x, w.y) > E.siteReach ^ 2 then
-                e.targetx, e.targety = w.x, w.y
+            local sx, sy = nearestFree(w.x, w.y, e) -- (the site itself without Wayfinder)
+            if dist2(e.x, e.y, sx, sy) > E.siteReach ^ 2 then
+                e.targetx, e.targety = sx, sy
             else
-                e.targetx, e.targety = e.x, e.y
+                if wayfinder() then e.targetx, e.targety = sx, sy else e.targetx, e.targety = e.x, e.y end
                 e.momentum = -30
                 if not w.smoked then
                     w.smoked = true
@@ -376,6 +428,21 @@ function G.updateEngineers(dt)
         end
     end
     G.holdWorks(dt)
+end
+
+-- A holder's place at (x, y). With Wayfinder and its barricades solid, the barricade's planks
+-- fill most of its east strip of cover (x+10..x+40): the free ground in that strip nearest its
+-- far edge, else Wayfinder's nearest free spot. (Without Wayfinder, or on a bunker's floor,
+-- which it walks: the place itself.)
+function G.holdPlace(w, x, y, h)
+    local pf = wayfinder()
+    if not pf or freeGround(pf, x, y, h) then return x, y end
+    if w.stage < 2 then
+        for px = w.x + 38, w.x + 12, -4 do
+            if freeGround(pf, px, y, h) then return px, y end
+        end
+    end
+    return nearestFree(x, y, h)
 end
 
 -- the men in each work: up to `holders`, kept there while it sees your men. A work that sees
@@ -433,7 +500,8 @@ function G.holdWorks(dt)
                 local top, long = w.stage >= 2 and w.y - 85 or w.y - 55, w.stage >= 2 and 170 or 110
                 for i, h in ipairs(w.holders) do
                     local slotY = top + (i - 0.5) * long / E.holders
-                    if dist2(h.x, h.y, slotX, slotY) > 30 ^ 2 then h.targetx, h.targety = slotX, slotY end
+                    local px, py = G.holdPlace(w, slotX, slotY, h)
+                    if dist2(h.x, h.y, px, py) > 30 ^ 2 then h.targetx, h.targety = px, py end
                     h.momentum = -30
                 end
             end

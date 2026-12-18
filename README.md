@@ -69,6 +69,12 @@ With [Mud and Blood Co-op](https://github.com/HappiCroco/mnb-coop) 1.3.0 or newe
 plays the German side with teammates: everyone sees the Germans and the Americans, and each player buys squads from
 the German bar with their own TP. Every player needs this mod, in the same version.
 
+## Other mods
+
+Works with Gamiseus's **Wayfinder** (pathfinding) and **TrueSight** (line of sight). With Wayfinder the American
+engineers stand beside their barricade, since Wayfinder makes it solid. With TrueSight they pick their sites by
+TrueSight's line of sight.
+
 ## Install
 
 In the QuarterMaster launcher: Mods > Browse, find German Side, install it and tick it in your profile.
