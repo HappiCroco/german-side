@@ -56,10 +56,10 @@ function love.load()
     check(#buttons == 0, "no build buttons with the bar closed")
     mnb2MenuDisplay = 4
     G.buildButtons()
-    check(#buttons == #G.BUILD and #G.BUILD == 15 and buttons[1].label == "gsBuild_road" and buttons[2].label == "gsBuild_trench"
-        and buttons[1].y == 610 - 23 and buttons[1].x - buttons[2].x == 46,
-        "without modLibrary: road, big trench, 6 buildings, 7 ruins on modLibrary's own second row (y 610, 46 apart)")
-    check(buttons[15].x + 23 - player.screenx > 400, "all 15 fit on the screen")
+    check(#buttons == #G.BUILD and #G.BUILD == 16 and buttons[1].label == "gsBuild_road" and buttons[2].label == "gsBuild_trench"
+        and buttons[3].label == "gsBuild_bush" and buttons[1].y == 610 - 23 and buttons[1].x - buttons[2].x == 46,
+        "without modLibrary: road, big trench, bushes, 6 buildings, 7 ruins on modLibrary's own second row (y 610, 46 apart)")
+    check(buttons[16].x + 23 - player.screenx > 400, "all 16 fit on the screen")
     check(buttons[1].tip:find("3tp") and buttons[2].tip:find("16tp"), "their prices on the tooltips")
     check(G.BUILD[2].cost == 16 and G.RUINS[#G.RUINS].id == "oldWall" and G.RUINS[#G.RUINS].cost == 14
         and G.RUINS[#G.RUINS].tip:find("14tp"), "the big trench 16 TP, the old wall 14 (good cover over much ground)")
@@ -105,6 +105,34 @@ function love.load()
     gameLog = {}
     love.mousereleased(500, 300, 1)
     check(gameLog[1] == "move", "no prompt of ours: the game's own click")
+
+    -- bushes: a man of yours near the spot (the game's alliedNearby2, as the cam net), 5 TP
+    player.forest, player.tp = {}, 20
+    local near = 0
+    function alliedNearby2() return near end
+    gsBuild_bushButton(); mousePromptLock = 0
+    selectionX, selectionY = 500, 300
+    love.mousereleased(500, 300, 1)
+    check(#player.forest == 0 and player.tp == 20 and said[#said]:find("men must be near"), "no man near: no bush, nothing taken")
+    near = 1
+    rolls = { 1 } -- (the first outcome: one bush like the owner's example)
+    gsBuild_bushButton(); mousePromptLock = 0
+    love.mousereleased(500, 300, 1)
+    local bush = player.forest[1]
+    check(#player.forest == 1 and player.tp == 15 and bush.x == 600 and bush.y == 300 and (bush.type == 6 or bush.type == 7)
+        and bush.size >= 4 and bush.size <= 5 and bush.radius > 15 and bush.gsPlanted, "one of the game's bushes where you clicked, for 5 TP")
+    -- every outcome over many plantings: one, a clump of small ones, one big
+    local kinds = {}
+    for _ = 1, 300 do
+        rolls = { math.random(100) }
+        local made = G.plantBushes(1000, 300)
+        local big = made[1].type <= 5
+        kinds[#made > 1 and "clump" or big and "big" or "one"] = true
+        for _, b in ipairs(made) do
+            check(b.y >= 20 and b.y <= 700 and math.abs(b.x - 1000) < 90, "a bush near the spot")
+        end
+    end
+    check(kinds.one and kinds.clump and kinds.big, "one bush, a clump of small ones, one big bush all come up")
 
     -- Feldgendarmerie on a road: each wave, 10% for a Feldgendarm on a road whose own vehicle is
     -- gone. (The weight roll gives its top: the last in the pool, the Flakpanzer, made through
@@ -274,7 +302,7 @@ function love.load()
     }
     nextPrompt = 903 -- (three already taken by another mod)
     assert(loadfile(BASE .. "script_build.lua"))()
-    check(#added == 15 and added[1].label == "gsBuild_road" and added[1].menu == 4 and presets[added[1].visual],
+    check(#added == 16 and added[1].label == "gsBuild_road" and added[1].menu == 4 and presets[added[1].visual],
         "all registered with modLibrary for the build menu, with a visual")
     check(G.BUILD[1].prompt == 903 and G.BUILD[2].prompt == 904 and G.BUILD_BY_PROMPT[903] == G.BUILD[1],
         "prompt numbers from modLibrary's allocator: " .. G.BUILD[1].prompt)

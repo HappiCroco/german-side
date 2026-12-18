@@ -197,7 +197,9 @@ end
 
 -- one of your men in the open, for a call to aim at: the one with the most of your men in the
 -- open within CROWD.cluster px (a tie: any of them; none in the open: no call). The men under a
--- cam net (within 100 px of one, as the game's squadSizer counts) aren't seen.
+-- cam net (within 100 px of one, as the game's squadSizer counts) aren't seen, nor the men inside
+-- a tree or bush (within its radius: no one sees into it, the game's los; owner, 2026-12-18, the
+-- Gebüsch you plant: script_build.lua).
 function G.crowdTarget()
     local nets = {}
     for _, b in ipairs(player.buildings or {}) do
@@ -210,6 +212,13 @@ function G.crowdTarget()
             local hidden = false
             for _, n in ipairs(nets) do
                 if math.sqrt((n.x - d.x) ^ 2 + ((tonumber(n.y) or 0) - d.y) ^ 2) < 100 then hidden = true; break end
+            end
+            if not hidden then
+                for _, t in ipairs(player.forest or {}) do
+                    local r = tonumber(t.radius) or 0
+                    if t.type == 8 then r = r / 4 end -- (a big tree hides only behind its trunk, as in los)
+                    if type(t.x) == "number" and (t.x - d.x) ^ 2 + ((tonumber(t.y) or 0) - d.y) ^ 2 < r * r then hidden = true; break end
+                end
             end
             if not hidden then list[#list + 1] = d end
         end

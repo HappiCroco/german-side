@@ -43,7 +43,8 @@ career (stats and ribbons), so switching never touches your American one. On the
 - **Radio:** German calls, sorted from cheap to strong: Storch recon, Fw 190, Stuka, Me 262, mortars, artillery,
   and new ones: Goliaths, a Nebelwerfer salvo, five V-1s on a spot you click, and a Ju 52 Panzerfaust drop. Supply
   drops come down under German parachutes as German crates.
-- **Building:** roads, a big trench, and houses and ruins of the game's own (a shovel man and a toolbox man, or a
+- **Building:** roads, a big trench, bushes to hide in (5 TP, the game's own: one bush, a clump or a big one;
+  a man inside can't be seen and can't see out), and houses and ruins of the game's own (a shovel man and a toolbox man, or a
   pioneer), each with its own drawn icon. The manor is your staff HQ: officers inside count two ranks higher.
 - **Guns:** your men carry German guns and the gun menu sells them, at about half the game's prices (an MG 42 is 4).
   *Sturmausbildung* (the game's Ranger training) gives a man +5 combat and health, and a Kar98k in place of the plain
@@ -59,7 +60,8 @@ career (stats and ribbons), so switching never touches your American one. On the
 - **They attack with force:** their own blitzes (Rangers, paratroopers, a Sherman platoon, M10s, cavalry recon,
   truck-borne GIs and more) come about twice as often as the game's. Their Scouts lay a smoke wall as they come in.
   A carrier of actionable intel who sees your men bunched up turns them into partisans. From wave 10 their combat
-  engineers come too: they dig foxholes and trenches where your fire has hurt them most, under smoke, and hold them.
+  engineers come too: under smoke, by their leading men, they put up a barricade and then a wooden bunker where
+  your fire has hurt them most, and hold it. A shell or grenade blows them apart.
 
 ## Co-op
 

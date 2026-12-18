@@ -113,7 +113,12 @@ function love.load()
     check(not picks[lone] and next(picks) ~= nil, "the calls go to the bunch of 4, never the lone man")
     player.buildings = { { name = "camNet", x = 950, y = 200 } }
     check(G.crowdTarget() == lone, "the bunch under a cam net: the lone man in the open")
-    player.buildings, player.deployedTroops = nil, { ours }
+    player.buildings = nil
+    player.forest = { { type = 6, x = 2000, y = 600, radius = 28 } }
+    check(G.crowdTarget() ~= lone, "the lone man inside a bush is hidden too: the bunch again")
+    player.buildings = { { name = "camNet", x = 950, y = 200 } }
+    check(G.crowdTarget() == nil, "the bunch under the net, the lone man in the bush: no call")
+    player.buildings, player.forest, player.deployedTroops = nil, nil, { ours }
     -- commandos every 2nd wave from 35 men; a vehicle every 3rd wave from 45
     player.gsCrowdCommandos, player.gsCrowdVehicle, player.deployedTroops, calls = nil, nil, {}, {}
     player.currentWave = 40

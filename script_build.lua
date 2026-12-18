@@ -64,6 +64,12 @@ G.BUILD = {
     -- ground): the game's trench is 4 TP for 200 px (mnb2Trench), this one spans the field
     { id = "trench", label = "gsBuild_trench", cost = 16, prompt = 9102, icon = "build_trench", kind = "trench",
       tip = "Großer Graben: a long zigzag trench across the field, good cover [16tp]" },
+    -- Gebüsch (owner, 2026-12-18: "similar to the ChemNet, but when you place it down, it's
+    -- random ... the player basically slowly develops coverage for himself"; 5 TP like the net):
+    -- the game's own bushes (player.forest), placed where you click with a man of yours near (as
+    -- the cam net, main.lua ~5478). G.BUSHES decides what grows.
+    { id = "bush", label = "gsBuild_bush", cost = 5, kind = "bush", needs = "man", picture = "tree6", scale = 0.5,
+      tip = "Gebüsch: bushes to hide in, one big or a few small; a man of yours near the spot [5tp]" },
 }
 
 -- needs: "tools" (a shovel man and a toolbox man), "pioneer"; list/anchor: where the builder puts
@@ -273,6 +279,67 @@ function G.buildTrench(x)
     call("createSuperTrench2", x)
 end
 
+-- ---------------------------------------------------------------- bushes
+-- What a Gebüsch grows, by chance in %: the game's bush pictures (tree3-5 big, tree6-7 small;
+-- the same types the map's woods use, mapBuild.lua ~478), size in tenths. The owner's example
+-- (a bush the size of tree6/7 at size 4-5, about 60 px across) is the usual one; sometimes a clump
+-- of small ones, sometimes one big. They are the game's own trees in every way: a man inside one
+-- can't be seen nor see out past 50 px (los, los2: urb_engine.lua ~3912, ~4002), the Americans
+-- throw grenades at men they know are in them (forestFighting), fire and blasts take them.
+G.BUSHES = {
+    { chance = 50, count = { 1, 1 }, types = { 6, 7 }, size = { 4, 5 }, spread = 0 },   -- one, as the example
+    { chance = 30, count = { 2, 3 }, types = { 6, 7 }, size = { 3, 4 }, spread = 55 },  -- a clump of small ones
+    { chance = 20, count = { 1, 1 }, types = { 3, 4, 5 }, size = { 4, 4 }, spread = 0 }, -- one big
+}
+-- a bush's reach (what hides a man and blocks sight) as a share of the half-width it is drawn at:
+-- the game's own radius for these types (40 and 20) is about this share of theirs at size 4
+G.BUSH_REACH = 0.8
+
+local function between(r) return r[1] + randNbr(r[2] - r[1] + 1) - 1 end
+
+-- one of the game's bushes at (x, y); its entry in player.forest
+function G.plantBush(x, y, kind, size)
+    local pic = rawget(_G, "tree" .. kind)
+    local width = (type(pic) == "userdata" and pic:getWidth()) or (kind <= 5 and 240 or 145)
+    local bush = { type = kind, x = x, y = y, size = size, rotation = math.rad(randNbr(360)),
+        radius = math.floor(width * size / 10 / 2 * G.BUSH_REACH + 0.5), gsPlanted = true }
+    player.forest = player.forest or {}
+    player.forest[#player.forest + 1] = bush
+    if type(spawnSomeLeaves) == "function" then pcall(spawnSomeLeaves, 3 + randNbr(4), x, y) end
+    return bush
+end
+
+-- a Gebüsch at (x, y): what grows is rolled from G.BUSHES; the bushes made
+function G.plantBushes(x, y)
+    local roll, pick = randNbr(100), G.BUSHES[#G.BUSHES]
+    for _, o in ipairs(G.BUSHES) do
+        if roll <= o.chance then pick = o; break end
+        roll = roll - o.chance
+    end
+    local made = {}
+    for k = 1, between(pick.count) do
+        local bx, by = x, y
+        if k > 1 or pick.spread > 0 then
+            local a = math.rad(randNbr(360))
+            local r = pick.spread * (0.5 + randNbr(50) / 100)
+            bx, by = x + math.cos(a) * r, y + math.sin(a) * r
+        end
+        made[#made + 1] = G.plantBush(bx, math.max(20, math.min(700, by)), pick.types[randNbr(#pick.types)], between(pick.size))
+    end
+    sound("bushMove" .. randNbr(5), true)
+    return made
+end
+
+-- a man of yours near the spot (the game's own check for the cam net, alliedNearby2)
+local function manNear(x, y)
+    if type(alliedNearby2) == "function" then return alliedNearby2(x, y) > 0 end
+    for _, d in ipairs(player.deployedTroops) do
+        if ours(d) and (d.dead or 0) == 0 and type(d.x) == "number"
+            and math.sqrt((d.x - x) ^ 2 + (d.y - y) ^ 2) < G.BUILD_REACH then return true end
+    end
+    return false
+end
+
 -- ---------------------------------------------------------------- the game's buildings
 -- The game's builders put a building at a random spot of their own and tidy around it there
 -- (trees, other ruins and houses near it go). So each runs on empty lists: everything it makes
@@ -412,12 +479,19 @@ function G.placeBuild(b, wx, wy)
             say("Needs a man with a shovel and another with a toolbox, both near the spot")
             return false
         end
+    elseif b.needs == "man" then
+        if not manNear(wx, wy) then
+            say("One of your men must be near the spot")
+            return false
+        end
     elseif type(engineerNearbyBy) == "function" and not engineerNearbyBy(wx, wy) then
         say(rawget(_G, "tooFarMNB2") or "A pioneer must be near")
         return false
     end
     if b.kind == "road" then
         G.buildRoad(wx)
+    elseif b.kind == "bush" then
+        G.plantBushes(wx, math.max(20, math.min(700, wy)))
     elseif b.kind == "trench" then
         G.buildTrench(wx)
     else

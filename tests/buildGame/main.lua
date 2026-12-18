@@ -88,6 +88,30 @@ function love.load()
     check(okFeld, "wave-ins and 30 s of battle: " .. tostring(ferr))
     check(made >= 40 and #kinds >= 8, "many kinds came: " .. #kinds)
 
+    -- a Gebüsch: the game's own bush, with the game's own sight rules
+    local bx, by = 9000, 200
+    local bush = G.plantBush(bx, by, 6, 5)
+    print(string.format("bush: type %d, size %d, radius %d", bush.type, bush.size, bush.radius))
+    -- (stand-ins for one of your men and an American: a real soldier of each side, moved)
+    local yours, theirs
+    for _, d in ipairs(player.deployedTroops) do
+        if d.faction == "allied" and not yours then yours = d end
+        if d.faction == "axis" and not theirs then theirs = d end
+    end
+    if not theirs then spawnAxisTroops(bx + 3000, by, ""); theirs = player.deployedTroops[#player.deployedTroops] end
+    local function man(faction, x, y)
+        return setmetatable({ x = x, y = y }, { __index = faction == "allied" and yours or theirs })
+    end
+    local hidden, outside, american = man("allied", bx, by), man("allied", bx + 200, by), man("axis", bx + 400, by)
+    check(los2(american, outside) and not los2(american, hidden), "an American sees your man in the open, not the one in the bush")
+    check(not los2(hidden, american), "and the man in the bush can't see out either (the game's rule)")
+    check(los2(man("axis", bx + 40, by), hidden), "an American who comes within 50 px sees him")
+    local okBush, berr = pcall(function()
+        for _ = 1, 3 do G.plantBushes(bx + 500, 400) end
+        for _ = 1, 300 do love.update(0.1) end
+    end)
+    check(okBush, "bushes planted and 30 s of battle: " .. tostring(berr))
+
     print(ok and "buildGame: all checks pass" or "buildGame: FAILED")
     love.event.quit(ok and 0 or 1)
 end

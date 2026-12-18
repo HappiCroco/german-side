@@ -55,12 +55,24 @@ function love.load()
         check(G.deathsNear(site.x, site.y) > 4, "covering the stretch where they died (" .. G.deathsNear(site.x, site.y) .. ")")
         check(seen > 0 and not close, "it sees your men, not too near them")
     end
+    -- their leading man already at front + 400: no site further back than 200 behind him
+    spawnAxisTroops(front + 400, 360, "")
+    local lead = player.deployedTroops[#player.deployedTroops]
+    lead.x, lead.targetx = front + 400, front + 400
+    local near = G.pickWorkSite()
+    print(string.format("with an American at front + 400: site at front + %s", near and tostring(near.x - front) or "none"))
+    check(near and near.x <= front + 600, "a site by their leading men, not behind them")
+    for i, d in ipairs(player.deployedTroops) do if d == lead then table.remove(player.deployedTroops, i) break end end
 
     -- an engineer team comes in
     local trench0, fox0 = 0, 0
     for _, d in ipairs(player.deco) do
         if d.name == "trench" then trench0 = trench0 + 1 elseif d.name == "improvisedTrench" then fox0 = fox0 + 1 end
     end
+    local barricades0, bunkers0 = 0, 0
+    for _, p in ipairs(player.placeables) do if p.name == "barricade" then barricades0 = barricades0 + 1 end end
+    for _, b in ipairs(player.buildings) do if b.name == "bunker1" then bunkers0 = bunkers0 + 1 end end
+    local barricadeAt
     local made = G.sendEngineers(2, front + 1500)
     check(made == 2, "two engineers")
     -- some riflemen in the area, to hold it
@@ -79,26 +91,33 @@ function love.load()
             for _, b in ipairs(player.losBlockers) do if b.type == "smoke" then s = s + 1 end end
             smokeMax = math.max(smokeMax, s)
             local w = G.works[1]
-            if w and w.stage >= 1 and not foxAt then foxAt = step / 10 end
+            if w and w.stage >= 1 and not foxAt then
+                foxAt = step / 10
+                for _, p in ipairs(player.placeables) do if p.name == "barricade" and p.cheeseID == w.cheese then barricadeAt = p end end
+            end
             if w and w.stage >= 2 and not trenchAt then trenchAt = step / 10 end
             if trenchAt and step / 10 > trenchAt + 10 then break end
         end
     end)
     check(okRun, "the battle ran: " .. tostring(err))
     local w = G.works[1]
-    print(string.format("work: %s; foxhole after %s s, trench after %s s", w and ("x " .. w.x .. " y " .. w.y) or "none",
+    print(string.format("work: %s; barricade after %s s, bunker after %s s", w and ("x " .. w.x .. " y " .. w.y) or "none",
         tostring(foxAt), tostring(trenchAt)))
-    check(w and foxAt and trenchAt, "a foxhole, then a trench")
+    check(w and foxAt and trenchAt, "a barricade, then a wooden bunker")
+    check(barricadeAt ~= nil and barricadeAt.x == w.x, "the game's own barricade at the site first")
     check(w and w.smoked and smokeMax > smoke0, "the site was screened with smoke first")
-    local trench1, fox1, cover76 = 0, 0, false
+    local trench1, fox1, cover65, barricades1, bunkers1 = 0, 0, false, 0, 0
     for _, d in ipairs(player.deco) do
         if d.name == "trench" then trench1 = trench1 + 1 elseif d.name == "improvisedTrench" then fox1 = fox1 + 1 end
     end
+    for _, p in ipairs(player.placeables) do if p.name == "barricade" then barricades1 = barricades1 + 1 end end
+    for _, b in ipairs(player.buildings) do if b.name == "bunker1" then bunkers1 = bunkers1 + 1 end end
     for _, g in ipairs(player.groundType) do
-        if w and g.cover == 76 and math.abs(g.x + 20 - w.x) < 2 then cover76 = true end
+        if w and g.cover == 65 and g.cheeseID == w.cheese then cover65 = true end
     end
-    check(fox1 == fox0 + 1 and trench1 == trench0 + 1, "the game's own works on the map")
-    check(cover76, "with the trench's cover (76)")
+    check(fox1 == fox0 and trench1 == trench0, "no foxholes or trenches any more (they never went away)")
+    check(bunkers1 == bunkers0 + 1 and barricades1 == barricades0, "the game's wooden bunker, the barricade gone for it")
+    check(cover65, "with the bunker's cover (65)")
     if w then
         local inPlace = 0
         for _, h in ipairs(w.holders) do
@@ -108,10 +127,41 @@ function love.load()
         check(#w.holders >= 2 and inPlace >= 2, "men hold it")
     end
 
-    -- your men gone from its sight: they are let go
-    for _, d in ipairs(mine) do d.x, d.targetx = -2000, -2000 end
-    love.update(1.1)
-    check(w and #w.holders == 0, "nothing in sight: they push on")
+    -- your men gone from its sight: held a few seconds, then let go (no in-out-in)
+    local at = {}
+    for _, d in ipairs(mine) do at[d] = { d.x, d.targetx }; d.x, d.targetx = -2000, -2000 end
+    for _ = 1, 3 do love.update(1.01) end
+    check(w and #w.holders >= 2, "3 s with nothing in sight: still held")
+    for _ = 1, 4 do love.update(1.01) end
+    check(w and #w.holders == 0, "7 s with nothing in sight: they push on")
+    -- your men back in sight at once: the men just let go aren't called back into it
+    for d, p in pairs(at) do d.x, d.targetx = p[1], p[2] end
+    for _ = 1, 3 do love.update(1.01) end
+    check(w and #w.holders == 0, "the men just let go aren't pulled back into it at once: " .. (w and #w.holders or -1))
+    -- a man ahead of the work (west, nearer your line) is never pulled back to it
+    spawnAxisTroops(w.x - 150, w.y, "")
+    local ahead = player.deployedTroops[#player.deployedTroops]
+    ahead.x, ahead.y, ahead.targetx, ahead.health = w.x - 150, w.y, w.x - 150, 5000
+    love.update(1.01)
+    check(not ahead.gsHolding, "a man ahead of the work isn't pulled back into it")
+    -- a fresh man behind it is taken
+    spawnAxisTroops(w.x + 120, w.y, "")
+    local fresh = player.deployedTroops[#player.deployedTroops]
+    fresh.x, fresh.y, fresh.targetx, fresh.health = w.x + 120, w.y, w.x + 120, 5000
+    love.update(1.01)
+    check(fresh.gsHolding == w, "a fresh man behind it takes a place")
+
+    -- a shell on the bunker: the game's destruction takes it and its cover; the work is forgotten
+    local okBoom, berr = pcall(destruction, w.x, w.y, 100)
+    check(okBoom, "the blast ran: " .. tostring(berr))
+    local standing, coverLeft = false, false
+    for _, b in ipairs(player.buildings) do if b.cheeseID == w.cheese then standing = true end end
+    for _, g in ipairs(player.groundType) do if g.cheeseID == w.cheese then coverLeft = true end end
+    check(not standing and not coverLeft, "the bunker and its cover are gone")
+    love.update(1.01)
+    local still = false
+    for _, x in ipairs(G.works) do if x == w then still = true end end
+    check(not still and not fresh.gsHolding, "the work forgotten, its men let go")
 
     print(ok and "engineersGame: all checks pass" or "engineersGame: FAILED")
     love.event.quit(ok and 0 or 1)

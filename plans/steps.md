@@ -689,6 +689,14 @@ engine.
     - American Panzerschreck men carry the US bazooka (look) and reload every 10 s; your men carry and throw
       stick grenades, the Americans round ones (script_costume.lua).
     - Beute: sparkles 120 s like the game's loot (was 60); its hover line shows next to houses too.
+    After 0.18.0 (same day): Gebüsch on the build bar (5 TP, a man near: the game's own bushes, one /
+    a clump / one big; hidden and blind, the game's rule; hidden from the crowd's calls). Engineers:
+    sites near the Americans' leading men (were often behind them), and holding with memory (only men
+    at or behind the work, let go after 6 s blind, not taken again for 20 s): they went in and out.
+    Then (owner: trenches are "indestructible and it stays there permanently"; "wooden bunkers and
+    barricades"): the works are the game's barricade (createBarricade, cover 45), then its wooden
+    bunker (createMNB2WoodBunker, cover 65); any blast takes them and the work is forgotten. Holders'
+    places sit inside the cover zones (the game's AI holds under cover; outside it walks to other cover).
     Ideas not built (owner liked): an American command post (engineers pitch the game's HQ tent: its inHQ
     radio rule), a forward observer, blitzes that read your army (vehicles -> anti-tank), flankers,
     demolition engineers; the wave-50 ramp of the crowd's free men (20 -> 12 by wave 100).

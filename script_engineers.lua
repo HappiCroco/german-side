@@ -3,10 +3,15 @@
 -- spawn and build things like trenches in a way that allows them to hold position, and it uses
 -- data such as where death happens, lines of sight, etc.")
 --
--- The game's Germans never build, so this is ours, but every work is the game's own:
---   a foxhole first (createImprovisedTrench, mapBuild.lua: a 20 x 80 strip of cover 45),
---   then, if they live, a fire trench on the same spot (createMNB2Trench, mnb2.lua: 40 x 200,
---   cover 76, the trench you build yourself). Cover is cover to anyone in it, either side's.
+-- The game's Germans never build, so this is ours, but every work is the game's own, and wooden:
+-- it can be blown apart (owner, 2026-12-18: trenches are "indestructible and it stays there
+-- permanently ... I'm fine with them making things like wooden bunkers and barricades"):
+--   a barricade first (createBarricade, mapBuild.lua ~10984: crates and planks, two strips of
+--   cover 45; the one you build for 3 TP), then, if they live, a wooden bunker on the same spot
+--   (createMNB2WoodBunker, mnb2.lua ~3706: planks and sandbags, 70 x 180 of cover 65). Any blast
+--   on it (shells, grenades, a tank) takes it, as yours (the game's destruction()); its men are let
+--   go and the work is forgotten, so the engineers may pick a new site. (Until 2026-12-18 a foxhole
+--   and a fire trench: cover that never went away.) Cover is cover to anyone in it, either side's.
 -- Who: from wave ENGINEERS.fromWave each wave has ENGINEERS.waveChance % to bring a team of
 --   ENGINEERS.team; the "Combat engineers" blitz (script_blitz.lua) brings more.
 -- Where (G.pickWorkSite), scored over a grid in front of your line:
@@ -30,14 +35,25 @@ local G = germanSide
 G.ENGINEERS = {
     fromWave = 10, waveChance = 25, team = 2,     -- the teams the waves bring
     band = { 350, 1200 }, step = 100, rows = { 80, 640, 80 }, -- where they look, ahead of your front line
+    behind = 200,        -- ... and no further back than this behind their own leading men
     sight = 750, seeMax = 3, tooClose = 320, apart = 260,
-    foxhole = 8, trench = 25,                       -- seconds of one man's digging for each stage
-    holders = 5, holdReach = 450,
+    foxhole = 8, trench = 25,                       -- seconds of one man's work: the barricade, then the bunker
+    holders = 5, holdReach = 300,
+    holdBehind = 40,     -- a holder is only taken from men at the work or behind it (never pulled back)
+    blindRelease = 6,    -- seconds a work must see none of your men before its holders are let go
+    holdAgain = 20,      -- seconds before a man let go may be taken to hold a work again
     deathRadius = 300, deathHalfLife = 180, deathWeight = 3, sightWeight = 2,
-    safeWeight = 2,      -- a site further from your men (up to `sight`) scores up to this much more
+    frontWeight = 2,     -- a site at their leading men's line scores up to this much more
     smokeShare = 0.35,   -- the first to reach a site screens it: smoke this far toward your nearest man
     maxWorks = 6, check = 1, siteReach = 40,
 }
+-- Owner, 2026-12-18: "the engineers are placing the trenches way too far behind. And the AI is
+-- fighting itself ... they keep moving back and forward". The sites used to prefer ground far
+-- from your men (up to 750 px), often behind where the Americans were already fighting, and a
+-- work called back every American within 450 px, those who had pushed past it too, then let them
+-- all go the moment it saw none of your men (a man stepping into a bush, smoke): in, out, in.
+-- Now a site is near their leading men (frontWeight, behind), and holding has a memory
+-- (holdBehind, blindRelease, holdAgain).
 
 local function on()
     if not (G.active and G.active() and type(player) == "table" and player.mnb2SubGame ~= 8
@@ -98,7 +114,7 @@ function death(dude, ...)
 end
 
 -- ---------------------------------------------------------------- where to dig
-G.works = {} -- { x, y, stage (0 marked, 1 foxhole, 2 trench), dug, holders = {} }
+G.works = {} -- { x, y, stage (0 marked, 1 barricade, 2 wooden bunker), dug, cheese (its piece's cheeseID), holders = {} }
 
 local function yourMen()
     local list = {}
@@ -203,8 +219,11 @@ function G.pickWorkSite()
     if #men == 0 then return nil end
     local front = frontLine()
     local world = G.sightWorld()
+    -- their leading men's line (the game's axisFrontLine: the American furthest west)
+    local theirs = type(axisFrontLine) == "function" and axisFrontLine() or (front + E.band[2])
+    local last = math.max(front + E.band[1], math.min(front + E.band[2], theirs + E.behind))
     local best, bestScore
-    for x = front + E.band[1], front + E.band[2], E.step do
+    for x = front + E.band[1], last, E.step do
         for y = E.rows[1], E.rows[2], E.rows[3] do
             local farEnough = true
             for _, w in ipairs(G.works) do
@@ -213,10 +232,8 @@ function G.pickWorkSite()
             if farEnough and not badGround(x, y) then
                 local seen, close = G.spotSees(x, y, men, world)
                 if seen > 0 and not close then
-                    local nearest = math.huge
-                    for _, m in ipairs(men) do nearest = math.min(nearest, dist2(m.x, m.y, x, y)) end
-                    local safe = math.min(1, math.sqrt(nearest) / E.sight)
-                    local score = E.deathWeight * G.deathsNear(x, y) + E.sightWeight * seen + E.safeWeight * safe
+                    local atFront = math.max(0, 1 - math.abs(x - theirs) / 400)
+                    local score = E.deathWeight * G.deathsNear(x, y) + E.sightWeight * seen + E.frontWeight * atFront
                     if not bestScore or score > bestScore then best, bestScore = { x = x, y = y }, score end
                 end
             end
@@ -272,14 +289,41 @@ function G.screenWork(e, w)
     return true
 end
 
+-- the work's own piece: the barricade (a placeable) or the bunker (a building), by its cheeseID
+local function piece(w)
+    local list = w.stage >= 2 and player.buildings or player.placeables
+    for _, p in ipairs(list or {}) do
+        if type(p) == "table" and p.cheeseID == w.cheese then return p end
+    end
+    return nil
+end
+
+-- still standing? (a blast takes it with its cover: the game's destruction, deleteRelatedCover)
+function G.workStands(w)
+    if w.stage < 1 then return true end
+    return w.cheese ~= nil and piece(w) ~= nil
+end
+
 local function dig(w, amount)
     local E = G.ENGINEERS
     w.dug = w.dug + amount
     if w.stage == 0 and w.dug >= E.foxhole then
-        if type(createImprovisedTrench) == "function" then createImprovisedTrench(w.x, w.y) end
+        if type(createBarricade) ~= "function" then return end
+        createBarricade(w.x, w.y)
+        local p = player.placeables[#player.placeables]
+        w.cheese = p and p.cheeseID
         w.stage = 1
     elseif w.stage == 1 and w.dug >= E.foxhole + E.trench then
-        if type(createMNB2Trench) == "function" then createMNB2Trench(w.x, w.y) end
+        if type(createMNB2WoodBunker) ~= "function" then return end
+        -- the barricade gives way to the bunker
+        local old = piece(w)
+        for i = #player.placeables, 1, -1 do
+            if player.placeables[i] == old then table.remove(player.placeables, i) end
+        end
+        if w.cheese and type(deleteRelatedCover) == "function" then deleteRelatedCover(w.cheese) end
+        createMNB2WoodBunker(w.x, w.y)
+        local b = player.buildings[#player.buildings]
+        w.cheese = b and b.cheeseID
         w.stage = 2
     end
 end
@@ -328,21 +372,42 @@ function G.updateEngineers(dt)
             end
         end
     end
-    G.holdWorks()
+    G.holdWorks(dt)
 end
 
--- the men in each work: up to `holders`, kept there while it sees your men
-function G.holdWorks()
+-- the men in each work: up to `holders`, kept there while it sees your men. A work that sees
+-- none of your men for blindRelease s lets them go to push on; a man let go isn't taken again
+-- for holdAgain s; a man is only taken from the work's own spot or behind it (east of it).
+G.holdClock = 0
+function G.holdWorks(dt)
     local E = G.ENGINEERS
+    G.holdClock = G.holdClock + (dt or E.check)
+    local now = G.holdClock
+    -- a work blown apart: its men go, it is forgotten (the engineers may dig in elsewhere)
+    for i = #G.works, 1, -1 do
+        local w = G.works[i]
+        if not G.workStands(w) then
+            for _, h in ipairs(w.holders) do h.gsHolding = nil end
+            for _, d in ipairs(player.deployedTroops) do
+                if d.gsWork == w then d.gsWork = nil end
+            end
+            table.remove(G.works, i)
+        end
+    end
     local men = yourMen()
     local world = #G.works > 0 and G.sightWorld() or nil
     for _, w in ipairs(G.works) do
         if w.stage >= 1 then
             local seen = G.spotSees(w.x, w.y, men, world)
+            w.blind = seen > 0 and 0 or (w.blind or 0) + (dt or E.check)
+            local letGo = w.blind >= E.blindRelease
             for i = #w.holders, 1, -1 do
                 local h = w.holders[i]
-                if not alive(h) or h.faction ~= "axis" or h.gsRout or seen == 0 then
-                    if alive(h) and seen == 0 then h.momentum = 50 end -- nothing to hold for: push on
+                if not alive(h) or h.faction ~= "axis" or h.gsRout or letGo then
+                    if alive(h) and letGo then -- nothing to hold for: push on
+                        h.momentum = 50
+                        h.gsHoldAgain = now + E.holdAgain
+                    end
                     h.gsHolding = nil
                     table.remove(w.holders, i)
                 end
@@ -352,15 +417,17 @@ function G.holdWorks()
                 for _, d in ipairs(player.deployedTroops) do
                     if #w.holders >= E.holders then break end
                     if d.faction == "axis" and alive(d) and not d.gsRout and not d.gsHolding and not d.gsWork
+                        and d.x >= w.x - E.holdBehind and (tonumber(d.gsHoldAgain) or 0) <= now
                         and dist2(d.x, d.y, w.x, w.y) < reach2 then
                         d.gsHolding = w
                         w.holders[#w.holders + 1] = d
                     end
                 end
-                -- places along the cover: the trench's strip is x-20..x+20, y-100..y+100; the
-                -- foxhole's x..x+20, y-43..y+37
-                local slotX = w.stage >= 2 and w.x or w.x + 10
-                local top, long = w.stage >= 2 and w.y - 90 or w.y - 38, w.stage >= 2 and 180 or 70
+                -- places along the cover: the bunker's is x-35..x+35, y-92..y+88; the
+                -- barricade's two strips x-40..x-10 and x+10..x+40, y-60..y+60: the east one, the
+                -- side away from your men
+                local slotX = w.stage >= 2 and w.x or w.x + 25
+                local top, long = w.stage >= 2 and w.y - 85 or w.y - 55, w.stage >= 2 and 170 or 110
                 for i, h in ipairs(w.holders) do
                     local slotY = top + (i - 0.5) * long / E.holders
                     if dist2(h.x, h.y, slotX, slotY) > 30 ^ 2 then h.targetx, h.targety = slotX, slotY end
