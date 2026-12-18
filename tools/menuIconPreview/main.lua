@@ -32,6 +32,8 @@ local MENUS = {
         { "ui/playerSkillIcon23.png", "me262" }, { "ui/groundAttack.png", "stuka" } } },
     -- the command menu's Ranger training, Sturmausbildung here (script_vehicles.lua MATCH_PICTURES)
     { title = "command", buttons = { { "ui/rangerTraining.png", "jaeger" } } },
+    -- the vehicle menu's second row: your Flakpanzer (script_flakPanzer.lua), by the game's sprite
+    { title = "second row", buttons = { { "sprites/flakPanzerBody.png", "flakPanzer" } } },
 }
 
 function love.load()

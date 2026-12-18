@@ -93,6 +93,21 @@ function love.load()
     player.deployedTroops = { hurt, downed }
     love.update(0.1)
     check(not hurt.gsCaptured, "a man of yours who is down takes no prisoner")
+    -- a Feldgendarm reaches twice as far (100 px): 80 px off is his, not a rifleman's
+    local fled, fled2 = american(300, 300), american(900, 300)
+    fled.gsRout, fled2.gsRout = 1, 1
+    local mp = mine(380, 300); mp.gsGroup = "feld"
+    player.deployedTroops = { fled, fled2, mp, mine(980, 300) }
+    love.update(0.1)
+    check(fled.gsCaptured and not fled2.gsCaptured, "a Feldgendarm takes him at 80 px; a rifleman doesn't")
+
+    -- vehicles take no prisoners (the 251 did for a day: it pulled the spawn into the enemy)
+    local r1 = american(1000, 300); r1.gsRout = 5
+    player.deployedTroops = { r1 }
+    player.deployedVehicles = { { tag = "halfTrack", faction = "allied", dead = 0, health = 300, driver = 1, x = 1000, y = 290 } }
+    love.update(0.1)
+    check(not r1.gsCaptured, "a routing American by your 251: no prisoner")
+    player.deployedVehicles = {}
 
     -- not on the US side, not in trench mode
     for _, case in ipairs({ { "us", 0 }, { "german", 8 } }) do

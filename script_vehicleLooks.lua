@@ -36,6 +36,8 @@ G.ENEMY_VEHICLE_LOOK = {
     puma = "greyHound", sdkfz222 = "m20", kubel = "jeep", sdkfz = "halfTrack", opel = "deuce", sdkfz2 = "weasel",
     pak36 = "m5", pak38 = "m5", pak88 = "m5", germHowitzer = "howitzer", nebel = "landMattress",
     flak38 = "bofor", flak30 = "bofor", zb60 = "m2hb",
+    -- their Flakpanzer as the US quad-.50 halftrack, the M16 (owner, 2026-12-18); yours stays German
+    flakPanzer = "halfTrack",
 }
 
 local PARTS = { "Body", "Turret", "Driver", "Gunner", "SecondTurret1", "SecondTurret2", "SecondTurretGunner",

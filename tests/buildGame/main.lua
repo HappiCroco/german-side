@@ -25,6 +25,7 @@ function love.load()
 
     germanSide = { active = function() return true end }
     germanSide.ownReinforcements = function() return true end
+    assert(loadfile(BASE .. "script_vehicles.lua"))() -- (your German tanks and the Flakpanzer)
     assert(loadfile(BASE .. "script_build.lua"))()
     local G = germanSide
 
@@ -69,9 +70,8 @@ function love.load()
     end)
     check(okRun, "a minute of battle with them: " .. tostring(err))
 
-    -- the Feldgendarmerie's lucky roll (1 in 1000, forced here): every vehicle it can wave in,
-    -- the game's own spawns, come off a road and the battle runs on with them
-    G.FELD_ROAD.rare = 1
+    -- the Feldgendarmerie: every vehicle it can wave in, the game's own spawns, come off a road
+    -- and the battle runs on with them
     local road = { name = "dirtRoad", x = 1500, y = 360 }
     local tags, made = {}, 0
     local okFeld, ferr = pcall(function()
@@ -81,12 +81,11 @@ function love.load()
         end
         for _ = 1, 300 do love.update(0.1) end
     end)
-    G.FELD_ROAD.rare = 1000
     local kinds = {}
     for tag, n in pairs(tags) do kinds[#kinds + 1] = tag .. " " .. n end
     table.sort(kinds)
-    print("lucky wave-ins: " .. made .. " (" .. table.concat(kinds, ", ") .. ")")
-    check(okFeld, "lucky wave-ins and 30 s of battle: " .. tostring(ferr))
+    print("wave-ins: " .. made .. " (" .. table.concat(kinds, ", ") .. ")")
+    check(okFeld, "wave-ins and 30 s of battle: " .. tostring(ferr))
     check(made >= 40 and #kinds >= 8, "many kinds came: " .. #kinds)
 
     print(ok and "buildGame: all checks pass" or "buildGame: FAILED")

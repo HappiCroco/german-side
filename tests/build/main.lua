@@ -39,6 +39,7 @@ function love.load()
     local function spawner(tag) return function() table.insert(player.deployedVehicles, { tag = tag, faction = "allied", x = 300, y = 300 }) end end
     spawnJeep, spawnM20, spawnAmbulance, spawnHalfTrack, spawnGreyHound =
         spawner("jeep"), spawner("m20"), spawner("ambulance"), spawner("halfTrack"), spawner("greyHound")
+    spawnM10, spawnStuart, spawnSherman, spawnChurchill = spawner("m10"), spawner("stuart"), spawner("sherman"), spawner("churchill")
 
     player = { gameType = 1, gameState = 0, gsSide = "german", mnb2SubGame = 0, tp = 2, screenx = 100, screeny = 0,
         deployedTroops = {}, deployedVehicles = {}, road = {}, groundType = {}, deco = {}, mnb2Build = 0, mnb2BuildTotal = 0 }
@@ -105,54 +106,57 @@ function love.load()
     love.mousereleased(500, 300, 1)
     check(gameLog[1] == "move", "no prompt of ours: the game's own click")
 
-    -- Feldgendarmerie on a road
+    -- Feldgendarmerie on a road, by the game's rule: on the road, sees an American, none of your
+    -- crewed vehicles within 1000 px. (The weight roll gives its top: the last in the pool, the
+    -- Flakpanzer, made through script_vehicles.lua's G.spawnOwnMachine.)
+    local sees = 0
+    function enemyDetected() return sees end
+    G.spawnOwnMachine = function(tag)
+        table.insert(player.deployedVehicles, { tag = tag, faction = "allied", x = 300, y = 300, driver = 1, gunner = 1 })
+        return player.deployedVehicles[#player.deployedVehicles]
+    end
+    local tanks = 0
+    for _, v in ipairs(G.FELD_ROAD.vehicles) do
+        if v[1] == "spawnM10" or v[1] == "spawnStuart" or v[1] == "spawnSherman" or v[1] == "spawnChurchill" or v.own then
+            tanks = tanks + v[2]
+        end
+    end
+    local all = 0
+    for _, v in ipairs(G.FELD_ROAD.vehicles) do all = all + v[2] end
+    check(tanks / all > 0.25 and tanks / all < 0.4, "a tank about 1 call in 3 (" .. tanks .. " of " .. all .. ")")
     player.road = { { name = "dirtRoad", x = 1000, y = 360 } }
+    player.deployedVehicles = {}
     local feld = { faction = "allied", playerControlled = 1, gsGroup = "feld", dead = 0, health = 150, x = 1050, y = 300 }
     player.deployedTroops = { feld }
-    rolls = { 2 }
-    check(G.feldRoads(1) == 0, "one Feldgendarm: 1%, a roll of 2 fails")
-    rolls = { 1, 1, 1 } -- the chance, the vehicle (weight roll is its top: the last), from the top
-    local before = #player.deployedVehicles
-    check(G.feldRoads(1) == 1, "a roll of 1: a vehicle")
+    check(G.feldRoads(1) == 0, "on the road but no American in sight: nothing")
+    sees = 1
+    check(G.feldRoads(1) == 1, "an American in sight: a vehicle")
     local veh = player.deployedVehicles[#player.deployedVehicles]
-    check(#player.deployedVehicles == before + 1 and veh.x == 1000 and veh.targetx == 1000 and (veh.y == -150 or veh.y == 870)
-        and veh.targety >= 200 and veh.operationalTimer == 999, "driving in along the road onto the field, kept")
+    check(#player.deployedVehicles == 1 and veh.tag == "flakPanzer" and veh.x == 1000 and veh.targetx == 1000
+        and (veh.y == -150 or veh.y == 870) and veh.targety >= 200 and veh.operationalTimer == 999,
+        "the Flakpanzer driving in along the road onto the field, kept")
     check(said[#said]:find("Feldgendarmerie"), "announced")
-    rolls = { 1 }
-    check(G.feldRoads(1) == 0 and player.road[1].gsFeldWait == 119, "then the road rests")
-    player.road[1].gsFeldWait = 0
-    feld.x = 1200
-    rolls = { 1 }
+    feld.gsFeldWait = 0
+    check(G.feldRoads(1) == 0, "no second one while his crewed vehicle is within 1000 px")
+    veh.driver, veh.gunner = 0, 0
+    check(G.feldRoads(1) == 1, "its crew gone: he calls again")
+    player.deployedVehicles[#player.deployedVehicles].x = 5000
+    check(G.feldRoads(1) == 0 and feld.gsFeldWait == 29, "then he rests " .. G.FELD_ROAD.wait .. " s")
+    feld.gsFeldWait = 0
+    check(G.feldRoads(1) == 1, "his vehicle far away: he calls again")
+    player.deployedVehicles[#player.deployedVehicles].x = 5000
+    feld.gsFeldWait, feld.x = 0, 1200
     check(G.feldRoads(1) == 0, "a Feldgendarm off the road: nothing")
-    feld.x = 1000
-    -- (the weight roll gives its top: the last vehicle in the pool; without the Puma that is the
-    -- halftrack, unless one is already out)
-    local puma = spawnGreyHound
-    spawnGreyHound = nil
-    player.road[1].gsFeldWait = 0
-    rolls = { 1 }
-    G.feldRoads(1)
-    check(player.deployedVehicles[#player.deployedVehicles].tag == "halfTrack", "a halftrack when none is out")
-    halftracks = 1
-    player.road[1].gsFeldWait = 0
-    rolls = { 1 }
-    G.feldRoads(1)
-    check(player.deployedVehicles[#player.deployedVehicles].tag == "ambulance", "no second halftrack (the game allows one)")
-    spawnGreyHound = puma
-    -- 1 in 1000 (here: 1 in 1) any vehicle; the weight roll's top is the last, the Churchill call
-    -- (your Tiger on this side, script_vehicles.lua)
-    check(G.FELD_ROAD.rare == 1000, "any vehicle: 1 in 1000")
-    local realChurchill = spawnChurchill
-    spawnChurchill = function() player.deployedVehicles[#player.deployedVehicles + 1] = { tag = "churchill", x = 0, y = 0 } end
-    G.FELD_ROAD.rare = 1
-    player.road[1].gsFeldWait = 0
-    rolls = { 1 }
-    G.feldRoads(1)
-    local lucky = player.deployedVehicles[#player.deployedVehicles]
-    check(lucky.tag == "churchill" and lucky.gsFeldLucky and lucky.x == 1000 and said[#said]:find("look what"),
-        "the lucky roll: a heavy tank waved in off the road")
-    G.FELD_ROAD.rare = 1000
-    spawnChurchill = realChurchill
+    feld.x, feld.pinned = 1000, 1
+    check(G.feldRoads(1) == 0, "pinned: nothing")
+    feld.pinned = 0
+    -- without the Flakpanzer the top of the pool is the Tiger call (your Tiger on this side)
+    local own = G.spawnOwnMachine
+    G.spawnOwnMachine = nil
+    check(G.feldRoads(1) == 1 and player.deployedVehicles[#player.deployedVehicles].tag == "churchill",
+        "the Churchill call: your Tiger")
+    G.spawnOwnMachine = own
+    sees = 0
 
     -- the game's buildings: its own builders, run apart from the map, moved to the click
     player.buildings, player.lootables, player.forest, player.placeables = {}, {}, {}, {}

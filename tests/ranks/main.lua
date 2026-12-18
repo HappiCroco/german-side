@@ -17,7 +17,9 @@ function love.load()
     function death(dude) if dude.health <= 0 and dude.dead == 0 then dude.dead = 1 end end
     function drawState0() end
     function love.update() end
-    germanSide = { active = function() return player.gameType == 1 and player.gsSide == "german" end }
+    function giveXp(dude, xp) dude.xp = dude.xp + xp end
+    local function sanity(dude) if dude.xp > 100 then dude.xp = 100 end end -- the game's cap
+    germanSide ={ active = function() return player.gameType == 1 and player.gsSide == "german" end }
     local freeMen = 0
     assert(loadfile(BASE .. "script_ranks.lua"))()
     local G = germanSide
@@ -46,11 +48,23 @@ function love.load()
     local shoutsBefore = #floaties
     G.officerMaxed = function(o) maxed[#maxed + 1] = o end
     local marshal = man("officer", 1000)
-    marshal.xp = 249
+    marshal.xp = 90
     player.deployedTroops = { marshal }
+    giveXp(marshal, 30)
+    sanity(marshal)
+    check(marshal.xp == 100 and marshal.gsXpOver == 20 and G.officerXp(marshal) == 120,
+        "XP past the game's cap of 100 is kept for him: " .. tostring(marshal.gsXpOver))
+    giveXp(marshal, 50)
+    giveXp(marshal, 79) -- two in one frame, before the game's cap
+    sanity(marshal)
     love.update(0.1)
     check(marshal.germRank == 10 and #maxed == 0, "Generaloberst at 249 XP: no ribbon yet")
-    marshal.xp = 250
+    local plain = man("rifle", 0)
+    plain.xp = 95
+    giveXp(plain, 30)
+    check(plain.gsXpOver == nil, "only officers keep XP past 100")
+    giveXp(marshal, 1)
+    sanity(marshal)
     love.update(0.1)
     love.update(0.1)
     check(marshal.germRank == 11 and #maxed == 1 and maxed[1] == marshal, "Generalfeldmarschall at 250 XP: the ribbons, once")

@@ -47,6 +47,8 @@
 # SS counter-intelligence and counter-battery, Volkssturm mimic: script_groups.lua); roads and the
 # big trench to build, Feldgendarmerie waving vehicles in from a road (script_build.lua); the
 # Americans' horse cart with US riders, your Pferdewagen on the radio menu (script_horseCart.lua).
+# Your Puma brings 4 Jäger on its hull; right click it to drop them off (script_puma.lua). A
+# Flakpanzer IV of your own on the vehicle menu's second row (script_flakPanzer.lua).
 # Blitzes about twice as often; the Scouts lay a smoke wall as they come in and rout back west
 # (script_blitz.lua). An American carrying actionable intel turns your bunched-up men into
 # partisans, the game's own item used against you (script_turncoats.lua). The radio menu is
@@ -56,7 +58,7 @@
 # Needs no other mod. The mod.json id is german-side (the registry wants lowercase ids);
 # the Lua global and the module names stay germanSide.
 [manifest]
-version = "0.16.0"
+version = "0.17.0"
 priority = 25
 
 [publish]
@@ -178,6 +180,18 @@ name = "includes/mods/germanSide/build"
 source = "script_horseCart.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/horseCart"
+
+[[patches]]
+[patches.module]
+source = "script_puma.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/puma"
+
+[[patches]]
+[patches.module]
+source = "script_flakPanzer.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/flakPanzer"
 
 [[patches]]
 [patches.module]
@@ -410,6 +424,8 @@ require("includes/mods/germanSide/reinforcements")
 require("includes/mods/germanSide/groups")
 require("includes/mods/germanSide/build")
 require("includes/mods/germanSide/horseCart")
+require("includes/mods/germanSide/puma")
+require("includes/mods/germanSide/flakPanzer")
 require("includes/mods/germanSide/morale")
 require("includes/mods/germanSide/ranks")
 require("includes/mods/germanSide/ribbons")

@@ -650,6 +650,16 @@ engine.
     gap over its rifleman (medic/crew/officer 0, pioneer/radio/AT +1, MG/sniper/mortar +2), so a
     Wehrmacht squad costs the game's price for one man. If it plays too tight: cut all by a third.
 
+22. **Wehrmacht alone, squads for the price of one** (2026-12-18, owner, after a wave-10 wipe: "if a
+    Wehrmacht is the worth of a Frenchie, which is 1 TP, then 3 TP does not make any sense"; "the extra
+    units should not go into the price. What should go to the price is their potential"). The bar's first
+    page: Wehrmacht (one man, any job: 1 / 2 / 3 TP by job) and Squads (the other groups, each a whole
+    squad for one man's worth: Volkssturm 1, Luft/Feld/VG/Jäger 2, FJ 3, Brandenburger and SS 4; leader
+    rifleman/medic/officer +0, pioneer/radio man +1; the heavy jobs the Wehrmacht's alone: G.SQUAD_JOBS).
+    Squad size shown by its men in the medallion (G.FORMATIONS: a pair, an arrow of 3, a 2x2), no numbers.
+    Menu pages 44 (first), 45-53 (jobs), 54 (squads; co-op's hudMenus 44-54). Same day: the V-1 call aims at
+    a clicked spot and sends 5; the 251 lost its one-day prisoner-taking (it is your spawn point).
+
 ## Later
 - US-style enemy waves and support (the "brains" where the feel needs them).
 - Blitz Challenge in the middle of the map: happiTweaks/DESIGN.md. Then Round 2.

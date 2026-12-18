@@ -53,6 +53,11 @@ function love.load()
         if player.gainz > 1 or player.hardcoreDDay == 1 then add({ tag = "flak30", faction = "axis", turret = 0, bodyGun = 1 }) end
     end
     function spawnFlak38() add({ tag = "flak38", faction = "axis", turret = 1 }) end
+    function spawnBike() add({ tag = "bike", faction = "axis" }) end
+    function spawnBenz() add({ tag = "benz", faction = "axis" }) end
+    function spawnKubel() -- the game's: nothing below gainz 2 (unless hardcore D-Day or trench mode)
+        if player.gainz > 1 then add({ tag = "kubel", faction = "axis" }) end
+    end
     function standarize(v) v.atDam = (v.tag == "tiger" or v.tag == "panther") and 150 or 75 end
     function createReplacementVehicle(vehicle) -- the game's: knows only the US kinds
         if vehicle.tag == "sherman" then spawnSherman() elseif vehicle.tag == "m10" then spawnM10() else return end
@@ -254,6 +259,22 @@ function love.load()
     spawnFlak30()
     check(player.deployedVehicles[2].tag == "flak30", "the US side keeps the Flak 30")
     player.gsSide, player.gainz = "german", 1
+
+    -- no German motorbike or Benz for the Americans: a Kubelwagen (the Jeep look) instead
+    player.deployedVehicles, player.gainz = {}, 3
+    spawnBike()
+    spawnBenz()
+    check(#player.deployedVehicles == 2 and player.deployedVehicles[1].tag == "kubel"
+        and player.deployedVehicles[2].tag == "kubel", "a motorbike or Benz spawn gives a Kubelwagen")
+    player.gainz = 1
+    spawnBike()
+    check(#player.deployedVehicles == 3 and player.deployedVehicles[3].tag == "bike",
+        "no Kubelwagen to be had: the game's own bike, still one vehicle")
+    player.gsSide, player.gainz = "us", 3
+    spawnBenz()
+    check(player.deployedVehicles[4].tag == "benz", "the US side keeps the Benz")
+    player.gsSide, player.gainz = "german", 1
+    check(germanSide.ENEMY_VEHICLE_NAMES.flakPanzer == "M16 AA halftrack", "their Flakpanzer is called the M16")
 
     -- outside Classic nothing changes
     player.deployedVehicles = list

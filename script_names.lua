@@ -177,10 +177,21 @@ function G.americanAnnouncement(text)
     return text
 end
 
+local ownText = false
 local vanillaAnounceStuff = anounceStuff
 function anounceStuff(text, ...)
-    if active() then text = G.americanAnnouncement(text) end
+    if active() and not ownText then text = G.americanAnnouncement(text) end
     return vanillaAnounceStuff(text, ...)
+end
+
+-- An announcement about your own men, kept as written: "Feldgendarmerie: a vehicle waved
+-- in", "SS counter-battery" are yours, not the Americans' Military Police or Rangers.
+function G.announceOwn(text, ...)
+    ownText = true
+    local results = { pcall(anounceStuff, text, ...) }
+    ownText = false
+    if not results[1] then error(results[2], 0) end
+    return unpack(results, 2)
 end
 
 -- The attackers' Volkssturm wear the Frenchies' look here, so their blitz is the

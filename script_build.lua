@@ -25,11 +25,13 @@
 -- Built like the game's trench (mnb2TrenchButton, main.lua:5192): the button arms a map click,
 -- the TP go through mnb2BuildCost (its ribbon 84 chance of a free build too) and count as builds.
 -- A building or ruin can't go on top of another one; trees and rocks under it are cleared.
--- Feldgendarmerie on a road: the game's roads bring passing vehicles in its campaign
--- (roadCheck, urb_engine.lua:42844). Here: every second, for each road (the map's or yours) with
--- your Feldgendarmen standing on it, a (perFeld x Feldgendarmen)% chance (at most max) that they
--- wave in one of your light vehicles; it drives in along the road from the top or the bottom
--- and stops on the field, yours for free. Then that road rests FELD_ROAD.wait s.
+-- Feldgendarmerie on a road, by the game's rule for its own (feldAI, ai.lua ~8844; owner,
+-- 2026-12-17: he should be able to pull in a Panther, and "1,000 pixels is also pretty fair"):
+-- a Feldgendarm of yours standing on a road (the map's or yours), not pinned or burning, who
+-- sees an American and has none of your crewed vehicles within 1000 px, waves one in. It
+-- drives in along the road from the top or the bottom and stops on the field, yours for free.
+-- So each Feldgendarm keeps about one free vehicle: he calls again once it is knocked out or
+-- gone. (After a call he rests FELD_ROAD.wait s, so a vehicle lost at once isn't replaced at once.)
 -- Classic on the German side, not the paradrop or trench modes.
 -- =========================================================
 germanSide = germanSide or {}
@@ -111,17 +113,16 @@ for _, r in ipairs(G.RUINS) do
     G.BUILD[#G.BUILD + 1] = r
 end
 
-G.FELD_ROAD = { range = 80, perFeld = 1, max = 3, wait = 120,
+-- The game's list for its Feldgendarmen (each 1 in 13: motorbike, Kubelwagen, Opel, 251, StuG,
+-- Panzer IV, 222, Tiger, Flakpanzer, Panther, horse cart, Benz, Puma) as your vehicles, without
+-- the motorbike, Benz and horse cart (owner: no use for the first two, the cart "pretty crazy"),
+-- weighted so a tank (StuG, Panzer IV, Panther, Tiger, Flakpanzer: the US calls come as your
+-- German tanks, script_vehicles.lua) is about 1 call in 3, as in the game. The Puma comes empty.
+G.FELD_ROAD = { range = 100, vehicleRange = 1000, wait = 30,
     vehicles = { { "spawnJeep", 3 }, { "spawnM20", 2 }, { "spawnAmbulance", 2, one = "numberOfAmbulance" },
-        { "spawnHalfTrack", 1, one = "numberOfHalfTrack" }, { "spawnGreyHound", 1 } },
-    -- owner, 2026-12-17: "you should be able to get any vehicle, but the odds is like 1 in 1,000":
-    -- a waved-in vehicle is 1 in `rare` any of these, each as likely (every vehicle of the menu
-    -- that drives; the dug-in guns, ZB 60, Flak 38 and Pak 38, would sit stuck at the map's edge).
-    -- The tank calls come as your German tanks (script_vehicles.lua): Tiger, Panther, Panzer IV, StuG.
-    rare = 1000,
-    anyVehicle = { { "spawnJeep", 1 }, { "spawnM20", 1 }, { "spawnAmbulance", 1 }, { "spawnHalfTrack", 1 },
-        { "spawnGreyHound", 1 }, { "spawnHowitzer", 1 }, { "spawnLandMattress", 1 }, { "spawnStuart", 1 },
-        { "spawnM10", 1 }, { "spawnSherman", 1 }, { "spawnChurchill", 1 } } }
+        { "spawnHalfTrack", 2, one = "numberOfHalfTrack" }, { "spawnGreyHound", 2 },
+        { "spawnM10", 1 }, { "spawnStuart", 1 }, { "spawnSherman", 1 }, { "spawnChurchill", 1 },
+        { "flakPanzer", 1, own = true } } }
 G.MANOR = { officerRanks = 2, check = 0.5 }
 G.BUILD_REACH = 100 -- how near the builders must stand (the game's engineerNearbyBy)
 
@@ -167,8 +168,9 @@ local function sound(name, pitched)
     end
 end
 
-local function say(text)
-    if anounceStuff then anounceStuff(text) end
+local function say(text) -- (about your own men: kept as written, script_names.lua)
+    local announce = G.announceOwn or anounceStuff
+    if announce then announce(text) end
 end
 
 -- ---------------------------------------------------------------- the buttons
@@ -539,27 +541,21 @@ function inHQ(dude, ...)
 end
 
 -- ---------------------------------------------------------------- Feldgendarmerie on a road
-local function feldOn(road)
-    local n = 0
-    for _, d in ipairs(player.deployedTroops) do
-        if ours(d) and d.gsGroup == "feld" and (d.dead or 0) == 0
-            and (tonumber(d.health) or 0) > 0 and type(d.x) == "number" and math.abs(d.x - road.x) <= G.FELD_ROAD.range then
-            n = n + 1
-        end
+local function spawnerOf(v)
+    if v.own then
+        return G.spawnOwnMachine and function() return G.spawnOwnMachine(v[1]) end or nil
     end
-    return n
+    local spawn = rawget(_G, v[1])
+    return type(spawn) == "function" and spawn or nil
 end
 
--- one of your light vehicles (1 in FELD_ROAD.rare: any vehicle), waved in along the road;
--- the vehicle, or nil
+-- one of your vehicles (FELD_ROAD.vehicles), waved in along the road; the vehicle, or nil
 function G.feldVehicle(road)
     local F = G.FELD_ROAD
-    local lucky = randNbr(F.rare) == 1
     local pool, total = {}, 0
-    for _, v in ipairs(lucky and F.anyVehicle or F.vehicles) do
-        local spawn = rawget(_G, v[1])
+    for _, v in ipairs(F.vehicles) do
         local count = v.one and rawget(_G, v.one)
-        if type(spawn) == "function" and not (type(count) == "function" and count() > 0) then
+        if spawnerOf(v) and not (type(count) == "function" and count() > 0) then
             pool[#pool + 1] = v
             total = total + v[2]
         end
@@ -572,7 +568,7 @@ function G.feldVehicle(road)
     end
     local list = player.deployedVehicles
     local before = #list
-    _G[pick[1]]()
+    spawnerOf(pick)()
     if #list <= before then return nil end
     local veh = list[#list]
     local fromTop = randNbr(100) <= 50
@@ -580,25 +576,50 @@ function G.feldVehicle(road)
     veh.x, veh.targetx = road.x, road.x
     veh.y = fromTop and -150 or 870
     veh.targety = 200 + randNbr(320)
-    veh.gsFeldLucky = lucky or nil
-    say(lucky and "Feldgendarmerie: look what they waved in from the road!" or "Feldgendarmerie: a vehicle waved in from the road!")
+    say("Feldgendarmerie: a vehicle waved in from the road!")
     sound("buffSound")
     return veh
+end
+
+local function dist(a, b)
+    if type(distanceCheck2) == "function" then return distanceCheck2(a, b) end
+    return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2)
+end
+
+-- a crewed vehicle of yours within FELD_ROAD.vehicleRange of him (the game's check)
+local function ownVehicleNear(d)
+    for _, v in ipairs(player.deployedVehicles) do
+        if type(v) == "table" and v.faction == "allied" and (tonumber(v.driver) or 0) + (tonumber(v.gunner) or 0) > 0
+            and type(v.x) == "number" and dist(v, d) < G.FELD_ROAD.vehicleRange then
+            return true
+        end
+    end
+    return false
+end
+
+-- the road he stands on, or nil
+local function roadUnder(d)
+    for _, road in ipairs(player.road) do
+        if type(road) == "table" and type(road.x) == "number" and math.abs(d.x - road.x) <= G.FELD_ROAD.range then
+            return road
+        end
+    end
+    return nil
 end
 
 local feldTimer, manorTimer = 0, 0
 function G.feldRoads(dt)
     if not on() or type(player.road) ~= "table" or type(player.deployedVehicles) ~= "table" then return 0 end
     local F, made = G.FELD_ROAD, 0
-    for _, road in ipairs(player.road) do
-        if type(road) == "table" and type(road.x) == "number" then
-            road.gsFeldWait = math.max(0, (tonumber(road.gsFeldWait) or 0) - (dt or 0))
-            if road.gsFeldWait <= 0 then
-                local n = feldOn(road)
-                if n > 0 and randNbr(100) <= math.min(F.max, F.perFeld * n) and G.feldVehicle(road) then
-                    road.gsFeldWait = F.wait
-                    made = made + 1
-                end
+    for _, d in ipairs(player.deployedTroops) do
+        if ours(d) and d.gsGroup == "feld" and (d.dead or 0) == 0 and type(d.x) == "number" then
+            d.gsFeldWait = math.max(0, (tonumber(d.gsFeldWait) or 0) - (dt or 0))
+            local road = d.gsFeldWait <= 0 and (tonumber(d.health) or 0) > 10 and (tonumber(d.onFire) or 0) <= 0
+                and (tonumber(d.pinned) or 0) <= 0 and roadUnder(d)
+            if road and not ownVehicleNear(d) and type(enemyDetected) == "function" and enemyDetected(d) > 0
+                and G.feldVehicle(road) then
+                d.gsFeldWait = F.wait
+                made = made + 1
             end
         end
     end

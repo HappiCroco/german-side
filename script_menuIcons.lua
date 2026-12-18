@@ -142,6 +142,37 @@ local function puma()
     for _, x in ipairs({ 9.8, 15.6, 23.2, 29 }) do tyre(x, 27.6, 2.9, c) end
 end
 
+-- Flakpanzer IV: the Panzer IV's hull and running gear in the game sprite's camouflage, an
+-- open-topped many-sided turret, and its 2 cm guns raised toward the sky (the game's sprite
+-- shows two barrels)
+local function flakPanzer()
+    local c, lg = YELLOW, love.graphics
+    frame(1.06, 1.5)
+    lg.translate(0, 2) -- (the raised guns need the room above)
+    K.runningGear(6, 33, 25.4, 6, 2.2, c)
+    shape("fill", { 5.6, 20.4, 30.4, 20.4, 31.2, 22.4, 33.4, 23.3, 32.8, 25.6, 6.2, 25.6, 5.4, 23 }, c.base)
+    lg.setColor(hex(c.camo, 0.9))
+    lg.polygon("fill", 8, 21, 12, 21, 10.4, 25, 7, 25)
+    lg.polygon("fill", 25, 21, 29.6, 21, 31, 25, 26.6, 25)
+    shape("fill", { 5.2, 24.2, 32.4, 24.2, 32.4, 25.2, 5.2, 25.2 }, c.shade) -- track guard
+    -- the guns first, so the turret's armour sits in front of their breeches
+    bar({ 18.4, 16.2, 30.2, 8.2 }, 0.9, METAL)
+    bar({ 19.8, 18, 32.2, 9.6 }, 0.9, METAL)
+    shape("fill", { 29.4, 7.2, 31.4, 6, 32.4, 7.6, 30.4, 8.8 }, METAL)   -- flash hiders
+    shape("fill", { 31.4, 8.6, 33.4, 7.4, 34.4, 9, 32.4, 10.2 }, METAL)
+    -- the turret: sloped plates, open on top
+    shape("fill", { 11.6, 20.4, 12.8, 15.2, 23.4, 15.2, 25, 20.4 }, c.base)
+    lg.setColor(hex(c.camo, 0.9))
+    lg.polygon("fill", 15, 15.8, 18.4, 15.8, 17.6, 19.8, 14, 19.8)
+    lg.setColor(hex(c.shade))
+    lg.setLineWidth(1)
+    lg.line(17.4, 15.4, 17.2, 20.2)
+    lg.line(21.2, 15.4, 22, 20.2)
+    lg.setColor(hex(INK))
+    lg.setLineWidth(1.4)
+    lg.line(12.9, 15.2, 23.3, 15.2) -- the open rim
+end
+
 -- ZB 60: the heavy machine gun on its tripod over a mound, an ammunition box hung on it
 local function zb60()
     ground("6f6a45")
@@ -943,7 +974,7 @@ local LIST = {
     build_manor = build_manor,
     jaeger = jaeger,
     kubel = kubel, pak38 = pak38, puma = puma, zb60 = zb60, flak38 = flak38, opel = opel, sdkfz251 = sdkfz251,
-    nebelwerfer = nebelwerfer, leFH18 = leFH18, sdkfz222 = sdkfz222,
+    nebelwerfer = nebelwerfer, leFH18 = leFH18, sdkfz222 = sdkfz222, flakPanzer = flakPanzer,
     storch = storch, smoke = smoke, airburst = airburst, mortar = mortar, precision = precision,
     nebelSalvo = nebelSalvo, v1 = v1, fw190 = fw190, goliath = goliath, leFHStrike = leFHStrike,
     faustDrop = faustDrop, lagebericht = lagebericht, me262 = me262, stuka = stuka,

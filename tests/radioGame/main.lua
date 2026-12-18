@@ -108,22 +108,39 @@ function love.load()
     check(target.health < 50 or target.dead ~= 0, "on the enemy")
     check(siggy.dead == 0, "not on your radio man, 700 px back")
 
-    -- the V-1
+    -- the V-1s: the button waits for a click on the map; the click gives a radio man the call
+    -- and takes 6 TP; five V-1s come in round the spot
+    siggy.spec, siggy.callID = "comms", 0
+    player.tp = 5
+    mnb2B17Button()
+    check(mousePrompt ~= G.V1_PROMPT and player.tp == 5, "5 TP: no V-1s")
+    player.tp = 10
+    mnb2B17Button()
+    check(mousePrompt == G.V1_PROMPT and player.tp == 10, "6 TP and a radio man: waiting for the click, nothing paid yet")
+    mousePromptLock = 0
+    selectionX, selectionY = 2000 - player.screenx, 300 - player.screeny
+    love.mousereleased(selectionX, selectionY, 1)
+    check(mousePrompt == 0 and player.tp == 4 and siggy.callID == 10 and siggy.callx == 2000 and siggy.cally == 300,
+        "the click: the radio man calls the spot, 6 TP: " .. tostring(siggy.callID) .. " " .. tostring(siggy.callx))
     blasts = {}
-    check(call(10, 2000, 360), "B-17 button: ours")
+    siggy.callID = 0
+    check(call(10, 2000, 300), "the call: ours")
     local own
     local okV, verr = pcall(function()
-        for _ = 1, 3000 do -- real frames: the V-1 flies 3250 px/s
+        for _ = 1, 4000 do -- real frames: the V-1 flies 3250 px/s
             love.update(1 / 30)
             for i = 1, #player.planes do if player.planes[i].gsOwn then own = player.planes[i] end end
-            if count("v1Explosion") > 0 then break end
+            if count("v1Explosion") >= G.RADIO.v1s then break end
         end
     end)
-    check(okV, "the battle ran with it: " .. tostring(verr))
-    check(own and own.sprite == "gsOwnV1" and gsOwnV1 == v1, "our V-1 keeps the V-1 picture")
-    local hit
-    for _, b in ipairs(blasts) do if b.kind == "v1Explosion" then hit = b end end
-    check(hit and math.abs(hit.x - 2000) < 200, "it lands on the line: " .. tostring(hit and hit.x))
+    check(okV, "the battle ran with them: " .. tostring(verr))
+    check(own and own.sprite == "gsOwnV1" and gsOwnV1 == v1, "our V-1s keep the V-1 picture")
+    local off = 0
+    for _, b in ipairs(blasts) do
+        if b.kind == "v1Explosion" and (math.abs(b.x - 2000) > 250 or math.abs(b.y - 300) > 250) then off = off + 1 end
+    end
+    print(string.format("V-1s: %d landed, %d off the spot", count("v1Explosion"), off))
+    check(count("v1Explosion") == G.RADIO.v1s and off == 0, "five V-1s land round the spot")
 
     -- the radio menu's order: the game's own button rebuild, then ours
     mnb2MenuDisplay = 3

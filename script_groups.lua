@@ -74,7 +74,8 @@ function G.volksReinforce()
     end
     if made > 0 then
         sound("volksReinf")
-        if anounceStuff then anounceStuff(rawget(_G, "volksTxt") or "Volkssturm element has been reinforced!!") end
+        local announce = G.announceOwn or anounceStuff -- (yours: not the Americans' French Resistance)
+        if announce then announce(rawget(_G, "volksTxt") or "Volkssturm element has been reinforced!!") end
     end
     return made
 end
@@ -170,7 +171,8 @@ function germanArtyPrefire(artyx, artyy, ...)
     if ss == 0 then return vanillaArty(artyx, artyy, ...) end
     if randNbr(100) <= math.min(G.SS_INTEL.max, G.SS_INTEL.perMan * ss) and type(axisFrontLine) == "function" then
         sound("callCancelled")
-        if anounceStuff then anounceStuff("SS counter-intelligence: the American barrage falls on their own line!") end
+        local announce = G.announceOwn or anounceStuff -- (your SS: not the Americans' Rangers)
+        if announce then announce("SS counter-intelligence: the American barrage falls on their own line!") end
         return vanillaArty(axisFrontLine(), artyy, ...)
     end
     local results = { vanillaArty(artyx, artyy, ...) }
@@ -179,7 +181,8 @@ function germanArtyPrefire(artyx, artyy, ...)
         and type(alliedArtyPrefire) == "function" and type(axisFrontLine) == "function" then
         barrages = 0
         alliedArtyPrefire(axisFrontLine(), randNbr(500) + 120)
-        if anounceStuff then anounceStuff("SS counter-battery: our guns answer the American artillery!") end
+        local announce = G.announceOwn or anounceStuff
+        if announce then announce("SS counter-battery: our guns answer the American artillery!") end
     end
     return unpack(results)
 end

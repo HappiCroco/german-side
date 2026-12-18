@@ -8,6 +8,7 @@ local DEFAULT_SRC = HERE .. "/../../../../vanilla-src"
 
 function love.errorhandler(msg)
     print("ERROR: " .. tostring(msg) .. "\n" .. debug.traceback())
+    os.exit(1) -- (no error screen waiting for Esc)
 end
 
 local function image(path)
@@ -23,7 +24,7 @@ function love.load(args)
     os.execute('mkdir "' .. out:gsub("/", "\\") .. '" 2>nul')
     for _, n in ipairs({ "spec_rifle", "spec_medic", "spec_engy", "spec_comms", "spec_AT", "spec_gunner", "spec_sniper",
         "spec_mortarMan", "spec_crew", "spec_officer", "axis_idle", "volks_idle", "luft_idle", "jager_idle", "fj_idle",
-        "feld_idle", "ss_idle", "frie_idle" }) do
+        "feld_idle", "ss_idle", "frie_idle", "vg_idle" }) do
         _G[n] = image(src .. "/sprites/" .. n .. ".png")
     end
     for _, n in ipairs({ "playerSkillIcon1", "playerSkillIcon28", "sargeIcon", "mnb2BackIcon" }) do
@@ -41,14 +42,17 @@ function love.load(args)
     mnb2MenuDisplay = G.GS_MENU
     local lg = love.graphics
     local ROW = 60
-    local rows = { false }
-    for _, g in ipairs(G.GROUPS) do rows[#rows + 1] = g.id end
-    local canvas = lg.newCanvas(620, ROW * #rows)
+    -- the first page, the squads' page, then each group's jobs (the Wehrmacht's first)
+    local rows = { G.GS_MENU, G.SQUADS_MENU }
+    for i in ipairs(G.GROUPS) do rows[#rows + 1] = G.GS_MENU + i end
+    local ZOOM = 2 -- (the formations' men are small: a closer look)
+    local canvas = lg.newCanvas(620 * ZOOM, ROW * #rows * ZOOM)
     lg.setCanvas(canvas)
     lg.clear(0.34, 0.4, 0.26, 1)
-    for i, group in ipairs(rows) do
-        mnb2MenuDisplay = G.GS_MENU + (i - 1) -- (row 1 the groups, then each group's jobs)
+    for i, menu in ipairs(rows) do
+        mnb2MenuDisplay = menu
         lg.push()
+        lg.scale(ZOOM, ZOOM)
         lg.translate(-560, (i - 1) * ROW - 660) -- the bar sits at x 560-1160, y 690
         G.drawBar()
         lg.pop()

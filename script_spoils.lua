@@ -10,14 +10,17 @@
 --    click it, as any loot) gets +1 TP, through the game's giveTp.
 -- 2. Gefangene: an American who broke (script_morale.lua: routing, or still shaken and
 --    keeping to cover after it) gives himself up when one of your men reaches him
---    (SPOILS.captureRange px): "Hände hoch!", he leaves the field (the way the game takes a
---    man off at the left edge) and you get +1 TP.
+--    (SPOILS.captureRange px; a Feldgendarm twice that): "Hände hoch!", he leaves the field (the way the game takes a
+--    man off at the left edge) and you get +1 TP. (Vehicles take none: the 251 did for a day,
+--    owner 2026-12-18: it pulls your spawn forward into the enemy, "the truck should not have
+--    the ability to capture soldiers".)
 -- Not in trench mode, which has its own rules.
 -- =========================================================
 germanSide = germanSide or {}
 local G = germanSide
 
-G.SPOILS = { beuteChance = 10, beuteTp = 1, beuteLife = 60, captureRange = 50, captureTp = 1 }
+G.SPOILS = { beuteChance = 10, beuteTp = 1, beuteLife = 60, captureRange = 50, captureTp = 1,
+    feldCaptureX = 2 } -- the Feldgendarmerie are military police: twice the reach (owner, 2026-12-17)
 G.BEUTE = "Beute"
 
 local function on()
@@ -122,13 +125,15 @@ function G.checkCaptures()
         if a.faction == "axis" and a.dead == 0 and (tonumber(a.health) or 0) > 0 and not a.gsCaptured then
             if a.gsRout then a.gsBroken = true end
             if G.broken(a) then
+                local captor
                 for _, d in ipairs(troops) do
-                    if ours(d) and d.dead == 0 and (tonumber(d.health) or 0) > 10
-                        and distanceCheck2(d, a) < G.SPOILS.captureRange then
-                        G.capture(d, a)
+                    if ours(d) and d.dead == 0 and (tonumber(d.health) or 0) > 10 and distanceCheck2(d, a)
+                        < G.SPOILS.captureRange * (d.gsGroup == "feld" and G.SPOILS.feldCaptureX or 1) then
+                        captor = d
                         break
                     end
                 end
+                if captor then G.capture(captor, a) end
             end
         end
     end

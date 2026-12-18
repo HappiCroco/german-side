@@ -11,21 +11,26 @@
 -- the group's changes, taken from what the game does to its own German specials
 -- (ai.lua createSS, createFJs, createFelds, luftefy, volksify, jagerify). His look
 -- follows the group (script_costume.lua, soldier.gsGroup).
--- A purchase is a squad (owner, 2026-11-27: "we are gaining them through numbers"): the man
--- you chose plus the group's extras (men - 1), random jobs from EXTRA_JOBS, for no more TP.
--- Sizes and prices from a balance check: a man's worth ~ sqrt(aim x health), a Wehrmacht
--- man = 1, an attacker ~2.6; the vanilla game gives ~2.4 of those per TP against its own
--- attackers, these give ~1.3-2.2 (hard, not hopeless; plans/steps.md step 13). A squad
--- counts as one deploy toward the Victoria Cross's 2,500 (player.mnb2vcDeploy).
+-- Two ways to buy (owner, 2026-12-18: "the Wehrmacht is the base unit"; "if you need to spam
+-- some units, you use the Wehrmacht. If you want to buy a special squad, you purchase the squad
+-- and you get like 2 extra soldiers out of the price as a sort of bonus. The extra units should
+-- not go into the price. What should go to the price is their potential"):
+-- 1. Wehrmacht: one man, any job, priced by the job (rifleman 1 ... mortar 3).
+-- 2. Squads: a special group's whole squad, priced as ONE man of it (its potential), the rest
+--    free. A squad only has the plain jobs (rifleman, medic, pioneer, radio man, officer: the man
+--    you chose); the heavy jobs (MG, Panzerschreck, sniper, mortar, crew) are the Wehrmacht's.
+-- The other men are riflemen (EXTRA_JOBS: a rare other job). A purchase counts as one deploy
+-- toward the Victoria Cross's 2,500 (player.mnb2vcDeploy).
 -- The paradrop and the Sarge (the "super Jäger", only one) keep their own buttons.
 -- =========================================================
 germanSide = germanSide or {}
 local G = germanSide
 
--- mnb2MenuDisplay values of our bar (classicSpecialists uses 41 and 42): GS_MENU the groups,
--- GS_MENU + i the jobs of group i (45-52). The open group lives in the menu number, not in
--- a variable of ours, so co-op's host knows which page each teammate has open (it replays
--- their click with their menu number: script_coop.lua).
+-- mnb2MenuDisplay values of our bar (classicSpecialists uses 41 and 42): GS_MENU the first page
+-- (Wehrmacht, Squads), GS_MENU + i the jobs of group i (45-53; the Wehrmacht is 1), SQUADS_MENU
+-- (after them) the squads. The open page lives in the menu number, not in a variable of ours,
+-- so co-op's host knows which page each teammate has open (it replays their click with their
+-- menu number: script_coop.lua).
 G.GS_MENU = 44
 
 -- the group whose jobs are open, or nil
@@ -35,9 +40,9 @@ function G.openGroupId()
     return i >= 1 and g and g.id or nil
 end
 
--- our bar is showing (the groups or a group's jobs)
+-- our bar is showing (the first page, the squads or a group's jobs)
 function G.inOurBar()
-    return mnb2MenuDisplay == G.GS_MENU or G.openGroupId() ~= nil
+    return mnb2MenuDisplay == G.GS_MENU or mnb2MenuDisplay == G.SQUADS_MENU or G.openGroupId() ~= nil
 end
 
 -- Groups, cheapest first. health/skill/morale: added (or "x" multiplied) to the German
@@ -47,68 +52,56 @@ end
 -- the Volkssturm scrapes by), and the lists are the game's own for that German unit
 -- (ai.lua createFJs, createFelds, createLuft, createSS, createVolksSturm, jagerify; their
 -- MGs come with the MG job), the Jäger's widened by the owner with the MP 40 and FG 42.
--- Prices (owner, 2026-12-17: "the Wehrmacht costs 3 TP and we start from there"; "if you get
--- prisoners and the supplies, it's doable"): a Wehrmacht squad costs what the game asks for
--- one man of that job (rifleman 3 ... mortar 5), and the other groups are priced by their worth
--- next to it: sqrt(skill x health) x men, plus their traits. (Before: 1 TP a Wehrmacht squad,
--- from the first test of 2026-11-27, when the men were 2 a squad and weaker.)
+-- Prices (owner, 2026-12-18): cost is what ONE man of the group is worth, a Wehrmacht man 1 TP;
+-- a squad's other men come free. The groups' worth next to him: sqrt(skill x health) and their
+-- traits (guns, hold fast, endless grenades...), never below 2 for a field group, so a squad is
+-- a better deal than lone Wehrmacht men, not a cheaper one; the Volkssturm 1 (half-strength old
+-- men and boys). (Before: whole squads priced, a Wehrmacht squad of 3 for 3 TP, owner: "if a
+-- Wehrmacht is the worth of a Frenchie, which is 1 TP, then 3 TP does not make any sense".)
 -- skill: the group's combat skill, a plain roll between the two (G.rollSkill, script_hardMode.lua;
 -- since 2026-12-17, owner: "a straightforward number", no rare sharpshooter), then the job's
 -- change (medic and crew half, sniper and officer +5). The levels (owner, 2026-12-14: "buying a
 -- more expensive unit makes more sense"; Volkssturm ~10, Wehrmacht ~15, Luftwaffe ~13, Feld ~10,
 -- Fallschirmjäger 20-25, Brandenburger ~30; the Jäger's and the SS's are ours), each +-3.
 -- The game's own Germans are nearly all skill 6, so these differences are ours, kept on purpose.
--- The infantry tree (2026-12-16, owner; plans/steps.md step 20): the Wehrmacht is the main unit
--- (every job); the Volkssturm loses the heavy jobs (noJobs), but its dead may
--- bring 4 more for free, the game's own Volkssturm rule (script_groups.lua); the Luftwaffe
--- loses the sniper and the mortar, and its hold fast spreads (script_groups.lua).
--- Jobs (owner, 2026-12-17: the Wehrmacht "the only one" with the mortar, the marksman "and so
--- on"; the others are bought for what they do themselves): the sniper and the mortar are the
--- Wehrmacht's alone; the MG stays where the game's own unit carries MGs (createLuft, createFJs,
--- createSS, createVolksGrenadier: MG 15 / MG 34 / MG 42 gunners), not the Jäger, Feldgendarmerie
--- or Brandenburgers (the game gives them none); the Panzerschreck stays with the Wehrmacht, the
--- Volkssturm (the Panzerfaust's own men) and the Volksgrenadiers. Medic, pioneer, radio man, crew
--- and officer for every group but the Volkssturm's pioneer.
--- The bar's order (owner, 2026-12-17: "the Wehrmacht on the first", "the purchase order"): the
--- Wehrmacht first, then by price; at the same price the weaker first.
--- Squads of 3 (owner, same day: "you're always buying for a group of 3"), but the
--- Volksgrenadiers' 4, the Feldgendarmerie's 2 (150 health each: "300 effective health") and the
--- Brandenburgers' 2 (commandos, endless grenades: three would be too strong).
+-- The infantry tree (2026-12-16, owner; plans/steps.md step 20): the Volkssturm's dead may bring
+-- 4 more for free, the game's own Volkssturm rule (script_groups.lua); the Luftwaffe's hold fast
+-- spreads (script_groups.lua).
+-- Jobs (owner, 2026-12-18): the Wehrmacht takes every job; a squad only the plain ones
+-- (SQUAD_JOBS), the leader's job, the rest riflemen.
+-- The order (owner, 2026-12-17: "the purchase order"): by price; at the same price the weaker first.
+-- Squad sizes: 3 (owner, 2026-12-17: "a group of 3"), but the Volksgrenadiers' 4, the
+-- Feldgendarmerie's 2 (150 health each: "300 effective health") and the Brandenburgers' 2
+-- (commandos, endless grenades: three would be too strong). The Wehrmacht man comes alone.
 G.GROUPS = {
-    { id = "wehr", name = "Wehrmacht", cost = 3, men = 3, skill = { 12, 18 }, tip = "the plain German soldier" },
-    { id = "volks", name = "Volkssturm", cost = 2, men = 3, look = "volks", healthX = 0.5, moraleX = 0.5, skill = { 7, 13 },
+    { id = "wehr", name = "Wehrmacht", cost = 1, men = 1, skill = { 12, 18 }, tip = "the plain German soldier" },
+    { id = "volks", name = "Volkssturm", cost = 1, men = 3, look = "volks", healthX = 0.5, moraleX = 0.5, skill = { 7, 13 },
       guns = { chance = 40, "g98", "g98", "g98", "vg15", "vg15", "mp40", "m38", "g43", "stg44" },
-      noJobs = { gunner = true, sniper = true, mortar = true, engy = true },
       tip = "old men and boys: half health and morale, poor shots, their dead may be replaced" },
-    { id = "luft", name = "Luftwaffe", cost = 4, men = 3, look = "luft", health = 25, skill = { 10, 16 }, holdFast = true,
+    { id = "luft", name = "Luftwaffe", cost = 2, men = 3, look = "luft", health = 25, skill = { 10, 16 }, holdFast = true,
       guns = { chance = 100, "mp40", "mp40", "mp40", "m38", "g43", "g43", "stg44", "stg44" },
-      noJobs = { at = true, sniper = true, mortar = true },
       tip = "airmen on foot: tougher, poorer shots, they hold fast and steady the men near them" },
-    { id = "feld", name = "Feldgendarmerie", cost = 4, men = 2, look = "feld", health = 100, morale = 25, skill = { 7, 13 },
+    { id = "feld", name = "Feldgendarmerie", cost = 2, men = 2, look = "feld", health = 100, morale = 25, skill = { 7, 13 },
       guns = { chance = 100, "mp41", "mp41", "mp41", "mp40", "mp40", "m38", "g43", "stg44", "g33" },
-      noJobs = { gunner = true, at = true, sniper = true, mortar = true },
-      tip = "military police: very tough, poor shots" },
+      tip = "military police: very tough, poor shots, wave in vehicles from a road, take prisoners at twice the reach" },
     -- Volksgrenadiers (owner, 2026-12-16: "we're missing the Volksgrenadier"): the game's own
     -- (createVolksGrenadier, ai.lua:2357) are Wehrmacht numbers in bigger groups, 30% with a
     -- better gun from its list; "eager, inexperienced" (its unit text): a little more morale,
     -- a little less skill
-    { id = "vg", name = "Volksgrenadier", cost = 4, men = 4, look = "vg", skill = { 10, 16 }, morale = 10,
+    { id = "vg", name = "Volksgrenadier", cost = 2, men = 4, look = "vg", skill = { 10, 16 }, morale = 10,
       guns = { chance = 30, "mp40", "mp40", "m38", "g43", "g98", "stg44", "stg44" },
-      noJobs = { sniper = true, mortar = true },
       tip = "the last field troops: bigger squads, some better guns, eager but green" },
-    { id = "jager", name = "Jäger", cost = 4, men = 3, look = "jager", speed = 10, detectX = 2, skill = { 15, 21 },
+    { id = "jager", name = "Jäger", cost = 2, men = 3, look = "jager", speed = 10, detectX = 2, skill = { 15, 21 },
       guns = { chance = 100, "g33", "g33", "g33", "mp40", "mp40", "fg42" },
-      noJobs = { gunner = true, at = true, sniper = true, mortar = true }, tip = "light infantry: quick, sharp-eyed" },
-    { id = "fj", name = "Fallschirmjäger", cost = 5, men = 3, look = "fj", health = 25, skill = { 19, 25 }, morale = 25,
+      tip = "light infantry: quick, sharp-eyed" },
+    { id = "fj", name = "Fallschirmjäger", cost = 3, men = 3, look = "fj", health = 25, skill = { 19, 25 }, morale = 25,
       guns = { chance = 100, "mp40", "mp40", "mp40", "m38", "g43", "g43", "stg44", "stg44", "fg42", "fg42", "fg42", "fg42" },
-      noJobs = { at = true, sniper = true, mortar = true },
       tip = "paratroopers: tougher, better shots and guns" },
     -- pinResist: the game rolls it twice before a miss can pin a man, so 50 pins him a
     -- quarter as often (no German panics on this side, so that is their edge instead).
     -- Guns: the game's commando carries an SMG (the M3, the Beretta 38 here)
-    { id = "brand", name = "Brandenburger", cost = 6, men = 2, look = "frie", health = 35, skill = { 27, 33 }, morale = 30,
+    { id = "brand", name = "Brandenburger", cost = 4, men = 2, look = "frie", health = 35, skill = { 27, 33 }, morale = 30,
       endlessFrags = true, pinResist = 50, guns = { chance = 100, "mp40", "mp40", "m38", "stg44", "stg44" },
-      noJobs = { gunner = true, at = true, sniper = true, mortar = true },
       tip = "commandos: endless grenades, hard to pin down" },
     -- SS: 3 men since 2026-12-14 (owner: "pretty weak"; at 2 they were the worst buy per TP),
     -- harder to pin, and their fire scares the Americans more (script_morale.lua G.FEAR).
@@ -116,11 +109,13 @@ G.GROUPS = {
     -- only once, a bug, but German soldiers aren't healed, so they simply have 140). Owner,
     -- 2026-12-16: "it feels like a feature": ours 140, max health too (a little below the
     -- Feldgendarmerie's 150).
-    { id = "ss", name = "SS", cost = 7, men = 3, look = "ss", health = 90, skill = { 22, 28 }, morale = 45, pinResist = 25,
+    { id = "ss", name = "SS", cost = 4, men = 3, look = "ss", health = 90, skill = { 22, 28 }, morale = 45, pinResist = 25,
       guns = { chance = 100, "mp40", "mp40", "mp40", "m38", "g43", "g43", "stg44", "stg44", "stg44", "stg44" },
-      noJobs = { at = true, sniper = true, mortar = true },
       tip = "tough, good shots, better guns, feared; counter-intelligence and counter-battery" },
 }
+-- the jobs a squad's leader can take (owner, 2026-12-18: "rifleman, medic, engineer, signaler,
+-- and finally, officer"); the Wehrmacht man takes any
+G.SQUAD_JOBS = { rifle = true, medic = true, engy = true, comms = true, officer = true }
 
 -- the squad's other men: riflemen, but a 1-in-EXTRA_JOB_DIE chance to roll for a job at all
 -- (owner, 2026-12-17: "a 1%, and then we roll for another job"), then by chance in % (never an
@@ -130,8 +125,9 @@ G.EXTRA_JOBS = { { "rifle", 75 }, { "gunner", 10 }, { "medic", 10 }, { "at", 5 }
 
 -- Jobs: the game's recruit type and the TP added to the group's price (extra): the game's own
 -- price for that job less its rifleman's 3 (mnb2CallMedic 3, Engy 4, Siggy 4, AT 4, Crew 3,
--- Officer 3, Gunner 5, Sniper 5, Mortar 5; localisation.lua), so a Wehrmacht squad costs what the
--- game asks for one man. By price (owner, 2026-12-17): the cheaper first.
+-- Officer 3, Gunner 5, Sniper 5, Mortar 5; localisation.lua), so a Wehrmacht man costs 1, 2 or 3
+-- (owner, 2026-12-18: "a rifleman is like 1, a medic is 1, an engineer is 2, a signaler is 2").
+-- By price (owner, 2026-12-17): the cheaper first.
 G.JOBS = {
     { id = "rifle", name = "Schütze", type = "rifle", extra = 0, icon = "spec_rifle", tip = "rifleman" },
     { id = "medic", name = "Sanitäter", type = "medic", extra = 0, icon = "spec_medic", tip = "medic" },
@@ -159,11 +155,15 @@ function G.price(groupId, jobId)
     return GROUP[groupId].cost + j.extra
 end
 
--- can this group take this job?
+-- can this group take this job? (the Wehrmacht any; a squad the plain ones)
 function G.jobAllowed(groupId, jobId)
     local g = GROUP[groupId]
-    return g ~= nil and JOB[jobId] ~= nil and not (g.noJobs and g.noJobs[jobId])
+    if not (g and JOB[jobId]) then return false end
+    return groupId == "wehr" or G.SQUAD_JOBS[jobId] == true
 end
+
+-- the squads' page, after the groups' job pages
+G.SQUADS_MENU = G.GS_MENU + #G.GROUPS + 1
 
 local function on()
     return G.active and G.active() and type(player) == "table" and player.mnb2SubGame ~= 7 and player.mnb2SubGame ~= 8
@@ -313,7 +313,10 @@ local BAR_Y, FIRST_X, STEP = 690, 1160, 50
 
 local function close() justClicked, buttoned = 1, 1 end
 
--- what the bar shows: { label, tooltip, draw = function(x) } from the right
+-- the squads' button: a few of the special groups' men together
+G.SQUADS_LOOKS = { "fj", "ss", "jager" }
+
+-- what the bar shows: { label, kind, tip, ... } from the right
 function G.barItems()
     local items = {}
     local open = G.openGroupId()
@@ -321,19 +324,28 @@ function G.barItems()
         local g = GROUP[open]
         local others = (g.men or 1) - 1
         local plus = others > 0 and (" + " .. others .. " more") or ""
+        local backTip = open == "wehr" and "Back" or "Back to the squads"
         for _, j in ipairs(G.JOBS) do
             if G.jobAllowed(g.id, j.id) then
                 items[#items + 1] = { label = "gsReinfJob_" .. j.id, kind = "job", job = j, group = g,
                     tip = g.name .. " " .. j.name .. " (" .. j.tip .. ")" .. plus .. ": " .. G.price(g.id, j.id) .. " TP" }
             end
         end
-        items[#items + 1] = { label = "gsReinfBack", kind = "group", group = g, lit = true, tip = "Back to the groups" }
-        items[#items + 1] = { label = "gsReinfBack", kind = "back", tip = "Back to the groups" }
-    else
+        items[#items + 1] = { label = "gsReinfBack", kind = "group", group = g, lit = true, tip = backTip }
+        items[#items + 1] = { label = "gsReinfBack", kind = "back", tip = backTip }
+    elseif mnb2MenuDisplay == G.SQUADS_MENU then
         for _, g in ipairs(G.GROUPS) do
-            items[#items + 1] = { label = "gsReinfGroup_" .. g.id, kind = "group", group = g,
-                tip = g.name .. ", " .. (g.men or 1) .. " men: " .. g.tip .. ". " .. g.cost .. " TP + the job" }
+            if g.id ~= "wehr" then
+                items[#items + 1] = { label = "gsReinfGroup_" .. g.id, kind = "group", group = g,
+                    tip = g.name .. ", " .. (g.men or 1) .. " men for the price of one: " .. g.tip .. ". " .. g.cost .. " TP + the job" }
+            end
         end
+        items[#items + 1] = { label = "gsReinfBack", kind = "back", tip = "Back" }
+    else
+        items[#items + 1] = { label = "gsReinfGroup_wehr", kind = "group", group = GROUP.wehr,
+            tip = "Wehrmacht: one soldier, any job, from 1 TP" }
+        items[#items + 1] = { label = "gsReinfGroup_squads", kind = "squads",
+            tip = "Squads: a special group's whole squad for the price of one of its men" }
         items[#items + 1] = { label = "mnb2CallPara", kind = "image", image = "playerSkillIcon28", tip = rawget(_G, "mnb2CallPara") or "Paradrop" }
         items[#items + 1] = { label = "mnb2CallSarge", kind = "image", image = "sargeIcon", tip = "The Sarge, a super Jäger (only one): 12 TP" }
         items[#items + 1] = { label = "gsReinfBack", kind = "back", tip = "Back" }
@@ -344,6 +356,7 @@ end
 for i, g in ipairs(G.GROUPS) do
     _G["gsReinfGroup_" .. g.id .. "Button"] = function() mnb2MenuDisplay = G.GS_MENU + i; close() end
 end
+function gsReinfGroup_squadsButton() mnb2MenuDisplay = G.SQUADS_MENU; close() end
 for _, j in ipairs(G.JOBS) do
     _G["gsReinfJob_" .. j.id .. "Button"] = function()
         local open = G.openGroupId()
@@ -351,8 +364,16 @@ for _, j in ipairs(G.JOBS) do
         close()
     end
 end
+-- back a page: a squad's jobs -> the squads -> the first page -> closed
 function gsReinfBackButton()
-    if G.openGroupId() then mnb2MenuDisplay = G.GS_MENU else mnb2MenuDisplay = 0 end
+    local open = G.openGroupId()
+    if open and open ~= "wehr" then
+        mnb2MenuDisplay = G.SQUADS_MENU
+    elseif open or mnb2MenuDisplay == G.SQUADS_MENU then
+        mnb2MenuDisplay = G.GS_MENU
+    else
+        mnb2MenuDisplay = 0
+    end
     close()
 end
 
@@ -361,6 +382,7 @@ end
 function G.reinfButtons()
     if G.buildButtons then G.buildButtons() end -- the build bar's row of ours (script_build.lua)
     if G.radioButtons then G.radioButtons() end -- the radio menu's (script_horseCart.lua)
+    if G.vehicleMenuButtons then G.vehicleMenuButtons() end -- the vehicle menu's (script_flakPanzer.lua)
     if not G.inOurBar() then return end
     if not on() or type(buttons) ~= "table" then return end
     for i, item in ipairs(G.barItems()) do
@@ -398,8 +420,36 @@ local function outlined(text, x, y)
     love.graphics.print(text, x, y)
 end
 
--- a medallion like the game's bar icons (46 px, drawn at 0.9) with the group's soldier
-local function medallion(x, y, g, lit)
+-- How many men a squad is, shown by the men themselves (owner, 2026-12-18: "if it's 4, it makes
+-- like a 2x2 group. If it's 3, it makes like an arrow"): each man's place in the disc and the
+-- picture's scale. Back to back (owner, same day: "positioned as if back-to-back"): each man
+-- faces out from the middle, his back to the others, a pair left and right, three a triangle,
+-- four looking out over the corners. The game's pictures face down (their hands and gun at the
+-- bottom), so a man facing out along angle a is turned by a - 90 degrees.
+local function backToBack(n, r, turn, scale)
+    local f = { scale = scale }
+    for k = 0, n - 1 do
+        local a = turn + k * 2 * math.pi / n
+        f[#f + 1] = { r * math.cos(a), r * math.sin(a), a - math.pi / 2 }
+    end
+    return f
+end
+G.FORMATIONS = {
+    [1] = { scale = 0.5, { 0, 0, 0 } },
+    [2] = backToBack(2, 9, 0, 0.3), -- (owner: "give them some space")
+    [3] = backToBack(3, 10, 0, 0.27),
+    [4] = backToBack(4, 10.5, math.pi / 4, 0.25),
+}
+
+local function soldierPicture(look)
+    local name = (look or "axis") .. "_idle"
+    local pic = G.originalPicture and G.originalPicture(name) or rawget(_G, name) -- not the battle draw's swap
+    return type(pic) == "userdata" and pic or nil
+end
+
+-- a medallion like the game's bar icons (46 px, drawn at 0.9) with the group's men in their
+-- formation; looks: one look per man (the squads' button mixes groups), else the group's
+local function medallion(x, y, g, lit, looks)
     local lg = love.graphics
     local r = 20.5
     lg.setColor(0.13, 0.13, 0.12, 1)
@@ -408,13 +458,17 @@ local function medallion(x, y, g, lit)
     lg.circle("fill", x, y, r)
     lg.setColor(0.6, 0.6, 0.53, 1)
     lg.circle("fill", x, y + 3, r - 4)
-    -- the game's top-down picture of the unit, small enough to sit inside the disc
+    -- the game's top-down pictures of the men, small enough to sit inside the disc
     -- (no stencil: the battle may be drawn into a canvas without one)
-    local name = (g.look or "axis") .. "_idle"
-    local pic = G.originalPicture and G.originalPicture(name) or rawget(_G, name) -- not the battle draw's swap
-    if type(pic) == "userdata" then
-        lg.setColor(1, 1, 1, 1)
-        lg.draw(pic, x + 1, y + 3, 0, 0.5, 0.5, pic:getWidth() / 2, pic:getHeight() / 2)
+    local men = looks and #looks or math.max(1, math.min(4, (g and g.men) or 1))
+    local f = G.FORMATIONS[men] or G.FORMATIONS[1]
+    lg.setColor(1, 1, 1, 1)
+    for k, at in ipairs(f) do
+        local pic = soldierPicture(looks and looks[k] or (g and g.look))
+        if pic then
+            local up = men > 1 and 0 or 3 -- (a group a little higher than the lone man: owner, 2026-12-18)
+            lg.draw(pic, x + 1 + at[1], y + up + at[2], at[3] or 0, f.scale, f.scale, pic:getWidth() / 2, pic:getHeight() / 2)
+        end
     end
     lg.setColor(0.13, 0.13, 0.12, 1)
     lg.setLineWidth(2)
@@ -438,9 +492,9 @@ function G.drawBar()
     for i, item in ipairs(G.barItems()) do
         local x, y = FIRST_X - (i - 1) * STEP + player.screenx, BAR_Y
         if item.kind == "group" then
-            medallion(x, y, item.group, item.lit)
-            if not item.lit then outlined(tostring(item.group.cost), x + 9, y + 5) end
-            outlined("x" .. (item.group.men or 1), x - 21, y - 23) -- the squad's size
+            medallion(x, y, item.group, item.lit) -- (its size in its men, its price on the jobs)
+        elseif item.kind == "squads" then
+            medallion(x, y, nil, false, G.SQUADS_LOOKS)
         elseif item.kind == "job" then
             picture(item.job.icon, x, y)
             outlined(tostring(G.price(item.group.id, item.job.id)), x + 9, y + 5)

@@ -27,7 +27,9 @@ function love.load()
         for _, e in ipairs(ext.hudLabels) do if label:match(e.pattern) then return e.isLocal and "local" or "host" end end
         return nil
     end
-    check(kind("otherMod_x") == "host" and #ext.hudLabels == 6, "another mod's labels kept, ours added")
+    check(kind("otherMod_x") == "host" and #ext.hudLabels == 7, "another mod's labels kept, ours added")
+    check(kind("gsVehicle_flakPanzer") == "host", "the Flakpanzer: called on the host")
+    check(kind("gsReinfGroup_squads") == "local", "the squads' page: the clicking player's own window")
     check(kind("gsRadio_horseCart") == "host", "the Pferdewagen: called on the host")
     check(kind("gsBuild_road") == "host" and kind("gsBuild_trench") == "host", "the road and big trench: armed on the host")
     check(kind("gsReinfGroup_ss") == "local" and kind("gsReinfBack") == "local", "group and Back pages: the clicking player's own window")
@@ -35,7 +37,8 @@ function love.load()
     check(kind("gsReinfJobs") == nil and kind("mnb2Reinf") == nil, "nothing else of ours or the game's")
     -- the bar's pages, so the host replays a teammate's job click on the page they had open
     local pages = ext.hudMenus and ext.hudMenus[#ext.hudMenus]
-    check(pages and pages[1] == 44 and pages[2] == 52, "pages 44-52 listed (without them the host refused every teammate's purchase)")
+    check(pages and pages[1] == 44 and pages[2] == 54,
+        "pages 44-54 listed, the squads' page last (without them the host refused every teammate's purchase)")
 
     -- a teammate's frame: the looks only, and only on the German side
     check(#ext.watchFrame == 1, "one teammate-frame function")

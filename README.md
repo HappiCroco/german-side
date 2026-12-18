@@ -11,34 +11,34 @@ career (stats and ribbons), so switching never touches your American one. On the
 - **Your men** wear the game's German uniforms and carry German names, ranks (Schütze to Feldwebel) and voices.
   They have the Germans' numbers and the attackers have the Americans', so it is hard. Your men never panic, and the
   attackers can break and run.
-- **Reinforcements** come as squads: first pick a group, then the job of the man you choose. The rest of the squad
-  come free, nearly always riflemen.
+- **Reinforcements**, two ways:
+  - **Wehrmacht:** one soldier of any job. Rifleman, medic, crew or officer 1 TP; pioneer, radio man or Panzerschreck
+    2; MG gunner, sniper or mortar 3.
+  - **Squads:** a special group's whole squad for the price of one of its men. Pick its leader's job (rifleman,
+    medic, officer 0, pioneer or radio man +1 TP); the others come free, nearly always riflemen. The heavy jobs
+    are the Wehrmacht's alone. Each button shows the squad's men in their formation.
 
-  | Group | TP | Men | What they are |
+  | Squad | TP | Men | What they are |
   |---|---|---|---|
-  | Wehrmacht | 3 | 3 | the plain German soldier, every job |
-  | Volkssturm | 2 | 3 | old men and boys: half health and morale; sometimes refill themselves, follow better troops |
-  | Luftwaffe | 4 | 3 | airmen on foot: tougher, poorer shots, they hold fast and steady the men round them |
-  | Feldgendarmerie | 4 | 2 | military police: very tough; on a road they wave in vehicles |
-  | Volksgrenadier | 4 | 4 | late-war infantry, many with assault rifles |
-  | Jäger | 4 | 3 | light infantry: quick, sharp-eyed |
-  | Fallschirmjäger | 5 | 3 | paratroopers: tougher, better shots and guns |
-  | Brandenburger | 6 | 2 | commandos: endless grenades, hard to pin down |
-  | SS | 7 | 3 | tough, good shots, better guns, feared; spoil the enemy's artillery and answer it |
-
-  A Wehrmacht squad costs what the Americans pay for one man. Rifleman, medic, crew and officer add nothing;
-  pioneer, radio man and Panzerschreck +1 TP; MG gunner, sniper and mortar +2.
-  Snipers and mortars are the Wehrmacht's alone; the other groups keep the heavy jobs that suit them.
-- **Your officer** climbs from Leutnant to Generalfeldmarschall with experience. A higher rank shortens his waits and
+  | Volkssturm | 1 | 3 | old men and boys: half health and morale; sometimes refill themselves, follow better troops |
+  | Luftwaffe | 2 | 3 | airmen on foot: tougher, poorer shots, they hold fast and steady the men round them |
+  | Feldgendarmerie | 2 | 2 | military police: very tough; on a road, with the enemy in sight, they wave in a vehicle (tanks too) when none of yours is near |
+  | Volksgrenadier | 2 | 4 | late-war infantry, many with assault rifles |
+  | Jäger | 2 | 3 | light infantry: quick, sharp-eyed |
+  | Fallschirmjäger | 3 | 3 | paratroopers: tougher, better shots and guns |
+  | Brandenburger | 4 | 2 | commandos: endless grenades, hard to pin down |
+  | SS | 4 | 3 | tough, good shots, better guns, feared; spoil the enemy's artillery and answer it |
+- **Your officer** climbs from Leutnant to Generalfeldmarschall with experience, past the game's 100 XP. A higher rank shortens his waits and
   widens his reach. When one of your men falls near him he may call reinforcements, steady the men or order
   all-round defence, and in a fight he can rally the men round him with the Iron Cross call.
 - **More TP:** dead Americans sometimes drop *Beute*, captured supplies worth +1 TP to the man who picks them up.
-  An American who breaks and runs gives himself up if one of your men reaches him, for another +1 TP.
+  An American who breaks and runs gives himself up if one of your men reaches him (a Feldgendarm reaches twice as
+  far), for another +1 TP.
 - **Vehicles:** a Panzer IV, StuG III, Panther and Tiger in place of the US tanks, a 251 halftrack, and German looks
-  and guns for the rest, all with our own drawn icons, sorted from cheap to strong. A Pferdewagen on the radio menu
-  brings seven men to the front.
+  and guns for the rest, all with our own drawn icons, sorted from cheap to strong. The Puma carries four Jäger on
+  its hull: right click it to drop them off. A Flakpanzer IV of your own sits on the vehicle menu's second row. A Pferdewagen on the radio menu brings seven men to the front.
 - **Radio:** German calls, sorted from cheap to strong: Storch recon, Fw 190, Stuka, Me 262, mortars, artillery,
-  and new ones: Goliaths, a Nebelwerfer salvo, a V-1 and a Ju 52 Panzerfaust drop.
+  and new ones: Goliaths, a Nebelwerfer salvo, five V-1s on a spot you click, and a Ju 52 Panzerfaust drop.
 - **Building:** roads, a big trench, and houses and ruins of the game's own (a shovel man and a toolbox man, or a
   pioneer), each with its own drawn icon. The manor is your staff HQ: officers inside count two ranks higher.
 - **Guns:** your men carry German guns and the gun menu sells them, at about half the game's prices (an MG 42 is 4).

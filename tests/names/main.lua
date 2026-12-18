@@ -69,6 +69,11 @@ function love.load()
     check(says("REVENGE BLITZ! German revenge strike incoming!") == "REVENGE BLITZ! American revenge strike incoming!", "revenge blitz")
     check(says("MISSION SUCCESS") == "MISSION SUCCESS", "only whole words")
     check(says("Stosstruppen assault! +10tp") == "Stosstruppen assault! +10tp", "the unit mods' own texts as they are")
+    check(says("A full contingent of Feldgendarmerie has entered your AO. (+10tp)")
+        == "A full contingent of Military Police has entered your AO. (+10tp)", "the MP blitz")
+    germanSide.announceOwn("Feldgendarmerie: a vehicle waved in from the road!")
+    check(announced == "Feldgendarmerie: a vehicle waved in from the road!", "your own Feldgendarmerie keep their name")
+    check(says("SS counter-battery") == "Rangers counter-battery", "(the swap still on after)")
     -- the Volkssturm (in the Frenchies' look) come as the French Resistance, shouting
     local troops = #player.deployedTroops
     mnb2CreateVolksBossWave(1000)

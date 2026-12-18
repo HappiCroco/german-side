@@ -11,6 +11,7 @@
 -- 2. Your officer climbs the German officer's ladder: his rank (germRank, the field the
 --    game already reads: his Tactical order reaches 200 + 50 x rank, massTactical)
 --    is 1 + XP/25, Leutnant up to Generalfeldmarschall (11); a promotion is announced.
+--    (XP past the game's cap of 100 is kept for him, G.officerXp.)
 --    Reaching Generalfeldmarschall earns the officers' ribbons (script_ribbons.lua 301, 302);
 --    with the 301 your officers start as Oberleutnant.
 --    Higher rank, shorter waits for his Rally and Tactical (cooldown x OFFICER.cooldown).
@@ -155,8 +156,27 @@ function G.officerRankFor(xp)
     return math.max(1, math.min(O.maxRank, G.officerStartRank() + math.floor((tonumber(xp) or 0) / O.xpPerRank)))
 end
 
+-- The game holds XP at 100 (sanityCheck, urb_engine ~21331), so the ladder (250 XP to the
+-- top) would stop at Oberstleutnant. Our officers keep what giveXp hands out past 100
+-- in gsXpOver; their ladder reads the two together.
+function G.officerXp(d)
+    return math.min(100, tonumber(d.xp) or 0) + (tonumber(d.gsXpOver) or 0)
+end
+
+local vanillaGiveXp = giveXp
+function giveXp(dude, xp, ...)
+    local before = type(dude) == "table" and tonumber(dude.xp)
+    if not vanillaGiveXp then return end
+    local results = { vanillaGiveXp(dude, xp, ...) }
+    if before and tonumber(xp) and on() and ours(dude) and dude.spec == "officer" then
+        local over = math.max(0, before + xp - 100) - math.max(0, before - 100)
+        if over > 0 then dude.gsXpOver = (tonumber(dude.gsXpOver) or 0) + over end
+    end
+    return unpack(results)
+end
+
 local function promote(d)
-    local want = G.officerRankFor(d.xp)
+    local want = G.officerRankFor(G.officerXp(d))
     local had = G.ownRank(d)
     if want <= had then return end -- (never down: a rank, once had, stays)
     d.germRank = want + (tonumber(d.gsManorBonus) or 0)

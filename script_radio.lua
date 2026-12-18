@@ -6,9 +6,9 @@
 -- radio procedure (a radio man, his roll, a failed call retried, the TP taken by the button):
 --   bomb drop (callID 2)        -> two Goliaths drive to the spot and blow up on the enemy
 --   WP barrage (callID 9)       -> a Nebelwerfer salvo of RADIO.salvo screaming rockets
---   B-17 (callID 10)            -> a V-1: the game's own, at the middle of your screen as the
---                                  B-17 was; about a minute, then it lands anywhere along that
---                                  line (the game's V1 picks its height at random)
+--   B-17 (callID 10)            -> RADIO.v1s V-1s, the game's own, at a spot you click (owner,
+--                                  2026-12-18: "aim it and bring 5 and not 1"); about a minute,
+--                                  then they land a few seconds apart, scattered round the spot
 --   air superiority (callID 11) -> a Ju 52 drops RADIO.fausts Panzerfausts by the radio man
 -- A line patched in front of the game's callID chain (soldierAI, ai.lua ~6026; qm.toml) asks
 -- G.radioCall first. The enemy's counter-intelligence sends the fire calls to your own line, as
@@ -21,6 +21,7 @@ G.RADIO = {
     salvo = 12, salvoSpread = 260, salvoFirst = 6, salvoGap = 0.35, -- Nebelwerfer: rockets, px, s, s
     goliaths = 2, goliathWait = 15, goliathLife = 120,            -- Goliaths: how many, s at the spot, s at most
     fausts = 2, faustLife = 180,                                     -- Panzerfaust drop
+    v1s = 5, v1Gap = 2.5, v1Scatter = 120, v1Price = 6,              -- V-1s: how many, s apart, px round the spot, TP
 }
 
 local function on()
@@ -70,13 +71,19 @@ end
 -- ---------------------------------------------------------------- the V-1
 -- the game's callV1 (urb_engine.lua ~45319), but it is ours: it flies whatever your air
 -- superiority, and keeps the V-1's picture (script_planes.lua dresses the enemy's as a Loon)
-function G.ownV1(x)
+function G.ownV1(x, y)
+    local R = G.RADIO
     local timer = randNbr(30)
-    delayed("playV1Sound", timer)
-    delayed("gsOwnV1Arrives", timer + 57, x)
+    for i = 0, R.v1s - 1 do
+        local t = timer + i * R.v1Gap
+        if i % 2 == 0 then delayed("playV1Sound", t) end
+        local s = R.v1Scatter
+        delayed("gsOwnV1Arrives", t + 57, x + randNbr(s * 2) - s, y and (y + randNbr(s * 2) - s) or 0)
+    end
 end
 
-function gsOwnV1Arrives(x)
+-- one V-1 coming in on (x, y); y 0: anywhere along x, as the game's
+function gsOwnV1Arrives(x, y)
     if type(createV1) ~= "function" then return end
     local before = #player.planes
     local airSup = player.airSuperiority
@@ -88,8 +95,87 @@ function gsOwnV1Arrives(x)
         if rawget(_G, "gsOwnV1") == nil then gsOwnV1 = rawget(_G, "v1") end
         plane.sprite = "gsOwnV1"
         plane.gsOwn = true
+        y = tonumber(y) or 0
+        if y > 0 then plane.y, plane.targety = math.max(20, math.min(700, y)), math.max(20, math.min(700, y)) end
     end
 end
+
+-- The button: the game's (mnb2B17Button, mnb2.lua ~3214) needs a radio man and 6 TP and sends
+-- the call to the middle of the screen at once. Here it waits for a click on the map, like the
+-- game's other fire calls; the click hands the call to a radio man (findValidSiggy) and takes
+-- the TP. (Trench mode keeps the game's.)
+local lib = rawget(_G, "modLibrary")
+G.V1_PROMPT = (type(lib) == "table" and type(lib.AllocateMousePrompt) == "function") and lib.AllocateMousePrompt() or 9201
+
+local function sound(name)
+    local s = rawget(_G, name)
+    if s and s.clone then s:clone():play() end
+end
+
+local vanillaB17Button = mnb2B17Button
+function mnb2B17Button(...)
+    if not on() or player.mnb2SubGame == 8 then return vanillaB17Button(...) end
+    if type(hasSiggy) == "function" and not hasSiggy() then
+        if anounceStuff then anounceStuff(rawget(_G, "noSiggyTxt") or "No radio man") end
+        sound("poop")
+    elseif (tonumber(player.tp) or 0) < G.RADIO.v1Price then
+        if noTp then noTp() end
+    else
+        sound("buffSound")
+        if anounceStuff then anounceStuff("Click where the V-1s should fall") end
+        mousePromptLock = 1
+        mousePrompt = G.V1_PROMPT
+    end
+    buttoned, mnb2MenuDisplay, justClicked = 1, 0, 1
+end
+
+-- the click: a radio man takes the call for the spot, and the TP go
+function G.aimV1(wx, wy)
+    local id = type(findValidSiggy) == "function" and findValidSiggy() or 0
+    local man = id ~= 0 and type(convertedId) == "function" and player.deployedTroops[convertedId(id)]
+    if not man or (tonumber(player.tp) or 0) < G.RADIO.v1Price then
+        sound("poop")
+        return false
+    end
+    man.callID, man.callx, man.cally = 10, wx, wy
+    local p = G.RADIO.v1Price
+    player.tp = player.tp - p
+    player.sessionTPSpent = (tonumber(player.sessionTPSpent) or 0) + p
+    player.tpSpentTotal = (tonumber(player.tpSpentTotal) or 0) + p
+    sound("callAccepted")
+    return true
+end
+
+-- The game handles its own prompts in love.mousereleased and moves the selected men if nothing
+-- took the click; it doesn't know ours, so for that release it sees the prompt as locked
+-- (script_build.lua does the same for its builds)
+local function wrapRelease(nextHandler)
+    return function(x, y, button, ...)
+        if mousePrompt ~= G.V1_PROMPT then return nextHandler(x, y, button, ...) end
+        local fire = button == 1 and mousePromptLock == 0 and type(selectionX) == "number"
+            and math.sqrt((x - selectionX) ^ 2 + (y - (selectionY or y)) ^ 2) < 25
+        mousePromptLock = 1
+        local results = { nextHandler(x, y, button, ...) }
+        if fire and buttoned == 0 and mousePrompt == G.V1_PROMPT then
+            G.aimV1(x + (player.screenx or 0), y + (player.screeny or 0))
+            mousePrompt = 0
+            buttoned = 1
+        end
+        return unpack(results)
+    end
+end
+
+local function wrapInput(name, make)
+    local qm = rawget(_G, "QM")
+    local input = type(qm) == "table" and rawget(qm, "Input")
+    if type(input) == "table" and input.handleMouseReleased ~= nil and love[name] == input.handleMouseReleased then
+        input.origMouseReleased = make(input.origMouseReleased)
+        return
+    end
+    love[name] = make(love[name])
+end
+if type(love.mousereleased) == "function" then wrapInput("mousereleased", wrapRelease) end
+G.wrapV1Release = wrapRelease -- for the tests
 
 -- ---------------------------------------------------------------- the Panzerfaust drop
 function G.faustDrop(x, y)
@@ -182,7 +268,7 @@ function G.radioCall(soldier)
         voice(soldier, "barrage", 5)
     elseif id == 10 then
         if counterIntel() then x = frontLine() end
-        G.ownV1(x)
+        G.ownV1(x, y)
         voice(soldier, "barrage", 5)
     elseif id == 11 then
         G.faustDrop(soldier.x, soldier.y)
@@ -226,7 +312,7 @@ G.RADIO_SLOT_PICTURES = { "playerSkillIcon8", "playerSkillIcon14", "playerSkillI
 G.VEHICLE_ORDER = {
     "mnb2CallAmbulance", "mnb2CallFifty", "mnb2CallJeep", "mnb2CallHalfTrack", "mnb2CallM20", -- Opel 3, ZB 60 3, Kübel 5, 251 6, 222 7
     "mnb2CallBofor", "mnb2CallM5", "mnb2CallHowitzer",                                        -- Flak 38, Pak 38, leFH 18: 8 each
-    "mnb2CallGrey", "mnb2CallMattress", "mnb2CallM10",                                        -- Puma 10, Nebelwerfer 12, StuG 13
+    "mnb2CallMattress", "mnb2CallM10", "mnb2CallGrey",                                        -- Nebelwerfer 12, StuG 13, Puma 14
     "mnb2CallStuart", "mnb2CallSherman", "mnb2CallChurchill",                                 -- Panzer IV 15, Panther 20, Tiger 20
 }
 G.VEHICLE_ICON = {

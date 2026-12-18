@@ -34,8 +34,15 @@ G.CONVERT = {
     stuart = { spawn = "spawnPanzer", tag = "panzer4", callSign = "Panzer" },
     m10 = { spawn = "spawnStug", tag = "stug", callSign = "StuG" },
 }
+-- German machines with no US button of their own (owner, 2026-12-17: "make our own vehicle that
+-- copies the flak panzer"): made from the US Stuart spawn like the Panzer IV, then given this
+-- machine's numbers (G.spawnOwnMachine)
+G.OWN_MACHINES = {
+    flakPanzer = { spawn = "spawnFlakPanzer", tag = "flakPanzer", callSign = "Flakpanzer", base = "stuart" },
+}
 local US_OF = {} -- German tag -> the US tag it was called as
 for us, c in pairs(G.CONVERT) do US_OF[c.tag] = us end
+for _, c in pairs(G.OWN_MACHINES) do US_OF[c.tag] = c.base end
 
 -- the machine's own numbers, copied from the German spawn; the rest (side, place,
 -- orders, id, crew, timers, call sign) stays the US spawn's
@@ -86,10 +93,10 @@ local function moveSounds(fromId, toId)
     end
 end
 
--- Turns the US vehicle v into the German machine of G.CONVERT[v.tag]; false if the game's
--- German spawn didn't give one (the vehicle then stays as the game made it).
-function G.convert(v)
-    local c = type(v) == "table" and G.CONVERT[v.tag]
+-- Turns the US vehicle v into the German machine c (default: G.CONVERT[v.tag]); false if the
+-- game's German spawn didn't give one (the vehicle then stays as the game made it).
+function G.convert(v, c)
+    c = type(v) == "table" and (c or G.CONVERT[v.tag])
     if not c then return false end
     local t = germanTemplate(c.spawn, c.tag)
     if not t then return false end
@@ -106,12 +113,32 @@ function G.convert(v)
     return true
 end
 
--- The game's US spawns; when they add a tank in Classic, it becomes the German one.
+-- The game's US spawns; when they add a tank in Classic, it becomes the German one (or, while
+-- spawnOwnMachine runs, the machine it asked for).
+local asMachine = nil -- an OWN_MACHINES entry: the next allied vehicle of its base tag becomes it
 local function convertNew(list, before)
     if not active() or type(list) ~= "table" then return end
     for i = before + 1, #list do
-        if type(list[i]) == "table" and list[i].faction == "allied" then G.convert(list[i]) end
+        local v = list[i]
+        if type(v) == "table" and v.faction == "allied" then
+            G.convert(v, asMachine and v.tag == asMachine.base and asMachine or nil)
+        end
     end
+end
+
+-- One of G.OWN_MACHINES on your side, through its base's US spawn: the vehicle, or nil.
+function G.spawnOwnMachine(tag)
+    local c = G.OWN_MACHINES[tag]
+    local spawn = c and rawget(_G, "spawn" .. c.base:sub(1, 1):upper() .. c.base:sub(2))
+    local list = type(player) == "table" and player.deployedVehicles
+    if not (c and type(spawn) == "function" and type(list) == "table") then return nil end
+    local before = #list
+    asMachine = c
+    local ok, err = pcall(spawn)
+    asMachine = nil
+    if not ok then error(err, 0) end
+    local v = #list > before and list[#list] or nil
+    return v and v.tag == c.tag and v or nil
 end
 
 local function vehicles()
@@ -164,7 +191,9 @@ function createReplacementVehicle(vehicle, ...)
     if not us then return vanillaCreateReplacementVehicle(vehicle, ...) end
     local german = vehicle.tag
     vehicle.tag = us
+    asMachine = G.OWN_MACHINES[german] -- (a Flakpanzer comes back as one, not as a Panzer IV)
     local results = { pcall(vanillaCreateReplacementVehicle, vehicle, ...) }
+    asMachine = nil
     vehicle.tag = german
     if not results[1] then error(results[2], 0) end
     return unpack(results, 2)
@@ -185,6 +214,33 @@ function spawnFlak30(...)
         return spawnFlak38()
     end
     return vanillaSpawnFlak30(...)
+end
+
+-- ---------------------------------------------------------------- no motorbike or Benz either
+-- The game's German motorbike (bike) and Benz staff car had no American look (owner,
+-- 2026-12-18: their Military Police waved them in, German). Here they come as a Kubelwagen,
+-- which wears the Jeep (script_vehicleLooks.lua) and drives by the same AI as the bike
+-- (bikeAI). Still exactly one new vehicle; if the Kubelwagen spawn makes none, the game's own.
+local function kubelInstead()
+    local p = type(player) == "table" and player or nil
+    if not (active() and p and type(p.deployedVehicles) == "table" and type(spawnKubel) == "function") then
+        return false
+    end
+    local before = #p.deployedVehicles
+    spawnKubel()
+    return #p.deployedVehicles > before
+end
+
+local vanillaSpawnBike = spawnBike
+function spawnBike(...)
+    if kubelInstead() then return end
+    return vanillaSpawnBike(...)
+end
+
+local vanillaSpawnBenz = spawnBenz
+function spawnBenz(...)
+    if kubelInstead() then return end
+    return vanillaSpawnBenz(...)
 end
 
 -- ---------------------------------------------------------------- driving on under fire
@@ -225,13 +281,14 @@ G.VEHICLE_NAMES = {
     panzer4 = "Panzer IV", stug = "StuG III", panther = "Panther", tiger = "Tiger",
     jeep = "Kubelwagen", m20 = "Sd.Kfz. 222", greyHound = "Puma", halfTrack = "Sd.Kfz. 251",
     ambulance = "Opel Blitz ambulance", m5 = "Pak 38", howitzer = "leFH 18", landMattress = "Nebelwerfer",
-    bofor = "Flak 38", m2hb = "ZB 60", horseCart = "Pferdewagen",
+    bofor = "Flak 38", m2hb = "ZB 60", horseCart = "Pferdewagen", flakPanzer = "Flakpanzer IV",
 }
 G.ENEMY_VEHICLE_NAMES = {
     panzer4 = "Sherman", stug = "M10", panther = "Churchill", tiger = "Churchill",
     puma = "Greyhound", sdkfz222 = "M20", kubel = "Jeep", sdkfz = "Halftrack", opel = "Deuce",
     sdkfz2 = "Weasel", pak36 = "M5 gun", pak38 = "M5 gun", pak88 = "M5 gun", germHowitzer = "Howitzer",
     nebel = "Land Mattress", flak38 = "Bofors", flak30 = "Bofors", zb60 = ".50 cal", horseCart = "Horse cart",
+    flakPanzer = "M16 AA halftrack",
 }
 local vanillaDisplayVehicle = displayVehicle
 function displayVehicle(idz, ...)
@@ -264,7 +321,7 @@ local TEXTS = {
     mnb2CallM10 = "Call a StuG III assault gun. No turret: it turns its hull to aim [13tp]",
     m10Txt = "StuG requested!!",
     mnb2CallJeep = "Call a Kubelwagen [5tp]",
-    mnb2CallGrey = "Call a Puma armoured car [10tp]",
+    mnb2CallGrey = "Call a Puma with 4 Jäger aboard, right click it to drop them off [14tp]",
     greyTxt = "Puma requested!!",
     mnb2CallM20 = "Call a Sd.Kfz. 222 scout car. Armored recce with a heavy MG, right click for smoke screen \n 3% of revealing all enemies, when nearby friendlies kill a soldier.[7tp]",
     mnb2CallM5 = "Call a Pak 38 AT gun [8tp]",
@@ -292,7 +349,7 @@ local TEXTS = {
     mnb2Strafe = "Call an Fw 190 strafe run [2tp]",
     mnb2SitRep = "Lagebericht to your commander. Needs a radio man. 10% chance of 5 TP. [1 tp]",
     mnb2WP = "Call a Nebelwerfer salvo: 12 screaming rockets over a wide area [6tp]",
-    mnb2B17 = "Launch a V-1 at the middle of your screen. About a minute; lands anywhere along that line [6tp]",
+    mnb2B17 = "Launch 5 V-1s at a spot you click. About a minute in flight; they scatter round it [6tp]",
     mnb2Bomb = "Send two Goliaths to the spot. They blow up on the enemy [3tp]",
     mnb2AirSuperiority = "A Ju 52 drops 2 Panzerfausts by your radio man [1tp]",
     skillText_23 = "Me 262",
