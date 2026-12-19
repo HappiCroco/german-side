@@ -25,8 +25,8 @@
 -- Digging: an engineer walks to the site; the first there screens it with a smoke grenade
 --   toward your nearest man (the game's throw); then they dig (pinned, a man doesn't); two dig
 --   twice as fast. Sites further from your men score a little higher (safeWeight).
--- Holding: up to ENGINEERS.holders Americans near a work take places in it and keep to cover
---   (momentum below 0: the game's German AI then keeps to cover) for as long as the work
+-- Holding: up to ENGINEERS.holders Americans near a work take places in it and stay there,
+--   shooting (the game's German AI is kept from moving them: stayPut) for as long as the work
 --   sees your men; when it doesn't, they are let go to push on.
 -- Host only in co-op.
 -- =========================================================
@@ -75,6 +75,33 @@ end
 
 local function frontLine()
     return type(alliedFrontLine) == "function" and alliedFrontLine() or 500
+end
+
+-- Keeps a man where he is sent. The game's German AI picks a new move for a man only once his
+-- patrolTimer has run out (ai.lua ~6345: axisAI2), so it is kept above 0. Until 0.18.4 the men
+-- were given momentum -30, read as "keeps to cover"; but in Classic a German AI man below 0
+-- momentum falls back (axisRetreat, urb_engine.lua ~17853) nine times in ten. Ours pulled him to
+-- his place again every second: back and forth, never still long enough to shoot (owner,
+-- 2026-12-18: "they keep moving back and forward, they DON'T SHOOT").
+-- Other Americans' AI moves him too: a man's axisAdvance sends the men behind him forward
+-- (urb_engine.lua ~19174: unless in cover and randNbr(100) >= momentum * 2), so his momentum is
+-- kept from rising above 0; and a place he is given is held to every frame (G.keepPlaces).
+G.HOLD_TIMER = 3
+local function stayPut(d)
+    if (tonumber(d.patrolTimer) or 0) < G.HOLD_TIMER then d.patrolTimer = G.HOLD_TIMER end
+    if (tonumber(d.momentum) or 0) > 0 then d.momentum = 0 end
+end
+
+-- every frame: a holder whose orders were changed (a buddy's advance, a lateral step) goes back
+-- to his place at once, not a second later from further away
+function G.keepPlaces()
+    for _, w in ipairs(G.works) do
+        for _, h in ipairs(w.holders) do
+            if h.gsPlaceX and (h.targetx ~= h.gsPlaceX or h.targety ~= h.gsPlaceY) then
+                h.targetx, h.targety = h.gsPlaceX, h.gsPlaceY
+            end
+        end
+    end
 end
 
 -- ---------------------------------------------------------------- other mods
@@ -206,8 +233,10 @@ end
 
 function G.sees(x1, y1, x2, y2, w)
     local ts = trueSight()
-    if ts then
-        local ok, clear = pcall(ts.checkLOS, x1, x2, y1, y2) -- (the game's los argument order)
+    if ts and type(ts.checkLOS2) == "function" then
+        -- its los2 (a man's sight: seeing out of the building he is in is fine), from a stand-in
+        -- at the spot; armour keeps vehicles out of it, as here
+        local ok, clear = pcall(ts.checkLOS2, { x = x1, y = y1, armor = 1 }, { x = x2, y = y2 })
         if ok then return clear == true end
     end
     local d = math.sqrt(dist2(x1, y1, x2, y2))
@@ -417,7 +446,7 @@ function G.updateEngineers(dt)
                 e.targetx, e.targety = sx, sy
             else
                 if wayfinder() then e.targetx, e.targety = sx, sy else e.targetx, e.targety = e.x, e.y end
-                e.momentum = -30
+                stayPut(e)
                 if not w.smoked then
                     w.smoked = true
                     G.screenWork(e, w)
@@ -457,7 +486,7 @@ function G.holdWorks(dt)
     for i = #G.works, 1, -1 do
         local w = G.works[i]
         if not G.workStands(w) then
-            for _, h in ipairs(w.holders) do h.gsHolding = nil end
+            for _, h in ipairs(w.holders) do h.gsHolding, h.gsPlaceX, h.gsPlaceY = nil, nil, nil end
             for _, d in ipairs(player.deployedTroops) do
                 if d.gsWork == w then d.gsWork = nil end
             end
@@ -476,9 +505,10 @@ function G.holdWorks(dt)
                 if not alive(h) or h.faction ~= "axis" or h.gsRout or letGo then
                     if alive(h) and letGo then -- nothing to hold for: push on
                         h.momentum = 50
+                        h.patrolTimer = 0 -- (the game's AI moves him again at once)
                         h.gsHoldAgain = now + E.holdAgain
                     end
-                    h.gsHolding = nil
+                    h.gsHolding, h.gsPlaceX, h.gsPlaceY = nil, nil, nil
                     table.remove(w.holders, i)
                 end
             end
@@ -501,10 +531,13 @@ function G.holdWorks(dt)
                 for i, h in ipairs(w.holders) do
                     local slotY = top + (i - 0.5) * long / E.holders
                     local px, py = G.holdPlace(w, slotX, slotY, h)
-                    if dist2(h.x, h.y, px, py) > 30 ^ 2 then h.targetx, h.targety = px, py end
-                    h.momentum = -30
+                    px, py = nearestFree(px, py, h) -- (with Wayfinder: out of a fire, as it would move it)
+                    h.gsPlaceX, h.gsPlaceY = px, py
+                    h.targetx, h.targety = px, py
                 end
             end
+            -- (still held while it is briefly blind too: they wait in it for blindRelease s)
+            for _, h in ipairs(w.holders) do stayPut(h) end
         end
     end
 end
@@ -535,6 +568,7 @@ function love.update(dt, ...)
         G.works, G.deathMap = {}, {}
     end
     timer = timer + (dt or 0)
+    if #G.works > 0 and on() then G.keepPlaces() end
     if timer >= G.ENGINEERS.check then
         if on() then G.updateEngineers(timer) end
         timer = 0

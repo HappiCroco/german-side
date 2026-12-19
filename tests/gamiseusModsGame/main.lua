@@ -204,12 +204,13 @@ function love.load()
 
     -- G.sees is TrueSight's answer
     local agree, pairsTried = 0, 0
-    for k = 1, 40 do
+    for _ = 1, 40 do
         local x1, y1, x2, y2 = front + randNbr(1500), randNbr(720), front + randNbr(1500), randNbr(720)
         pairsTried = pairsTried + 1
-        if G.sees(x1, y1, x2, y2, G.sightWorld()) == (los(x1, x2, y1, y2) == true) then agree = agree + 1 end
+        local shooter, target = { x = x1, y = y1, armor = 1 }, { x = x2, y = y2 }
+        if G.sees(x1, y1, x2, y2, G.sightWorld()) == (los2(shooter, target) == true) then agree = agree + 1 end
     end
-    check(agree == pairsTried, string.format("G.sees answers as TrueSight's los (%d of %d)", agree, pairsTried))
+    check(agree == pairsTried, string.format("G.sees answers as TrueSight's los2 (%d of %d)", agree, pairsTried))
 
     -- a planted bush: TrueSight's rays stop at it, Wayfinder's grid has it
     local bx, by = front + 300, 400
@@ -261,6 +262,39 @@ function love.load()
         end
         print(string.format("holders: %d, %d in the bunker", #w.holders, inPlace))
         check(#w.holders >= 2 and inPlace >= 2, "men hold the bunker")
+    end
+
+    -- they stay and shoot (TrueSight deciding what they see): 30 s with your men in sight
+    if w and trenchAt then
+        local watch = {}
+        for _, h in ipairs(w.holders) do
+            watch[h] = { x = h.x, y = h.y, walked = 0, shots = 0, ammo = h.weapon and h.weapon.ammo or 0 }
+        end
+        local verbose = os.getenv("GS_VERBOSE")
+        for step = 1, 300 do
+            love.update(0.1)
+            for h, s in pairs(watch) do
+                if verbose and step % 10 == 0 then
+                    print(string.format("  t %d %s at %d,%d target %d,%d patrol %s", step / 10, tostring(h.id), h.x, h.y,
+                        h.targetx, h.targety, tostring(h.patrolTimer)))
+                end
+                s.walked = s.walked + math.sqrt((h.x - s.x) ^ 2 + (h.y - s.y) ^ 2)
+                s.x, s.y = h.x, h.y
+                local ammo = h.weapon and h.weapon.ammo or 0
+                if ammo < s.ammo then s.shots = s.shots + (s.ammo - ammo) end
+                s.ammo = ammo
+            end
+        end
+        local walkers, shooters, n = 0, 0, 0
+        for h, s in pairs(watch) do
+            n = n + 1
+            print(string.format("  holder %s: walked %d px, fired %d, %s", tostring(h.id), s.walked, s.shots,
+                h.gsHolding == w and "holding" or "let go"))
+            if s.walked > 60 then walkers = walkers + 1 end
+            if s.shots > 0 then shooters = shooters + 1 end
+        end
+        check(n >= 2 and walkers == 0, "the holders stay in the bunker (" .. walkers .. " of " .. n .. " walked about)")
+        check(shooters >= math.ceil(n / 2), "the holders shoot (" .. shooters .. " of " .. n .. ")")
     end
 
     print(ok and "gamiseusModsGame: all checks pass" or "gamiseusModsGame: FAILED")

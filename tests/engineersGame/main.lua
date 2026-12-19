@@ -132,6 +132,35 @@ function love.load()
         check(#w.holders >= 2 and inPlace >= 2, "men hold it")
     end
 
+    -- holding means staying put and shooting (owner, 2026-12-18: "the soldiers in the barricades
+    -- or bunkers just keep moving back and forward, they DON'T SHOOT"): 30 s with your men in sight
+    if w then
+        local watch = {}
+        for _, h in ipairs(w.holders) do
+            watch[h] = { x = h.x, y = h.y, walked = 0, shots = 0, ammo = h.weapon and h.weapon.ammo or 0 }
+        end
+        for _ = 1, 300 do
+            love.update(0.1)
+            for h, s in pairs(watch) do
+                s.walked = s.walked + math.sqrt((h.x - s.x) ^ 2 + (h.y - s.y) ^ 2)
+                s.x, s.y = h.x, h.y
+                local ammo = h.weapon and h.weapon.ammo or 0
+                if ammo < s.ammo then s.shots = s.shots + (s.ammo - ammo) end
+                s.ammo = ammo
+            end
+        end
+        local walkers, shooters, n = 0, 0, 0
+        for h, s in pairs(watch) do
+            n = n + 1
+            print(string.format("  holder %s: walked %d px, fired %d, %s", tostring(h.id), s.walked, s.shots,
+                h.gsHolding == w and "holding" or "let go"))
+            if s.walked > 60 then walkers = walkers + 1 end
+            if s.shots > 0 then shooters = shooters + 1 end
+        end
+        check(n >= 2 and walkers == 0, "the holders stay in the bunker (" .. walkers .. " of " .. n .. " walked about)")
+        check(shooters >= math.ceil(n / 2), "the holders shoot (" .. shooters .. " of " .. n .. ")")
+    end
+
     -- your men gone from its sight: held a few seconds, then let go (no in-out-in)
     local at = {}
     for _, d in ipairs(mine) do at[d] = { d.x, d.targetx }; d.x, d.targetx = -2000, -2000 end
