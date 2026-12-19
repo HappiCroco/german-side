@@ -160,11 +160,48 @@ local function cross(cx, cy, r, ink, paper)
     love.graphics.rectangle("fill", cx - r, cy - w / 2, 2 * r, w)
 end
 
+-- One side's button: white when it is the chosen one, its emblem, then its name. The co-op's
+-- Multiplayer page draws its own pair with this (mnb_coop, coop_lobby.lua), smaller: `label`,
+-- `font` and `r` (the emblem's size) are for that.
+function G.drawSideButton(side, x, y, w, h, on, hover, a, label, font, r)
+    r = r or 16
+    local ink = on and rgb(RED, a) or rgb(hover and { 230, 230, 230 } or { 150, 150, 150 }, a)
+    if on then
+        love.graphics.setColor(rgb({ 255, 255, 255 }, a))
+        love.graphics.rectangle("fill", x, y, w, h)
+    end
+    love.graphics.setColor(ink)
+    love.graphics.setLineWidth(2)
+    love.graphics.rectangle("line", x, y, w, h)
+    love.graphics.setLineWidth(1)
+    local cx = x + r * 1.9
+    if side == "us" then
+        star(cx, y + h / 2, r)
+    else
+        cross(cx, y + h / 2, r - 1, ink, rgb(on and { 255, 255, 255 } or { 30, 30, 30 }, a))
+    end
+    love.graphics.setColor(ink)
+    love.graphics.setFont(font)
+    love.graphics.print(label or G.SIDES[side].name, x + math.floor(r * 3.6), y + math.floor(h / 2 - font:getHeight() / 2))
+end
+
+-- The co-op mod has one of its own profiles open in place of yours: "campaign", "classic" or nil.
+local function coopProfileOpen()
+    local c = rawget(_G, "mnbCoop")
+    local campaign = type(c) == "table" and c.campaign
+    if type(campaign) ~= "table" then return nil end
+    if campaign.active == true then return "campaign" end
+    return type(campaign.classic) == "table" and campaign.classic.active == true and "classic" or nil
+end
+
 function G.drawMenu()
     if menuPage ~= 1 or type(player) ~= "table" then return end
     local a = uiFade or 255
     local chosen = G.chosenSide()
-    G.menuSide = chosen -- (what CO-OP CLASSIC puts on the co-op's profile, menu_classicButton below)
+    -- what CO-OP CLASSIC puts on the co-op's profile (menu_classicButton below). Coming back from
+    -- a co-op page, the main menu can show for a frame with the co-op's profile still in: that
+    -- one's side is not your pick.
+    if not coopProfileOpen() then G.menuSide = chosen end
     local mx, my = love.mouse.getPosition()
     local font = love.graphics.getFont()
     love.graphics.setFont(nonoFont or font)
@@ -172,26 +209,8 @@ function G.drawMenu()
     love.graphics.print("Classic: play as", 50, 20)
     for side, b in pairs(G.BOX) do
         local x, y, w, h = b[1], b[2], b[3], b[4]
-        local on = side == chosen
         local hover = mx > x and mx < x + w and my > y and my < y + h
-        local ink = on and rgb(RED, a) or rgb(hover and { 230, 230, 230 } or { 150, 150, 150 }, a)
-        if on then
-            love.graphics.setColor(rgb({ 255, 255, 255 }, a))
-            love.graphics.rectangle("fill", x, y, w, h)
-        end
-        love.graphics.setColor(ink)
-        love.graphics.setLineWidth(2)
-        love.graphics.rectangle("line", x, y, w, h)
-        love.graphics.setLineWidth(1)
-        if side == "us" then
-            star(x + 30, y + h / 2, 16)
-        else
-            cross(x + 30, y + h / 2, 15, ink, rgb(on and { 255, 255, 255 } or { 30, 30, 30 }, a))
-        end
-        love.graphics.setColor(ink)
-        love.graphics.setFont(bigFont or nonoFont or font)
-        love.graphics.print(G.SIDES[side].name, x + 58, y + h / 2 - (bigFont or font):getHeight() / 2)
-        love.graphics.setFont(nonoFont or font)
+        G.drawSideButton(side, x, y, w, h, side == chosen, hover, a, nil, bigFont or nonoFont or font)
     end
     love.graphics.setColor(1, 1, 1, 1)
     love.graphics.setFont(font)
@@ -207,16 +226,13 @@ local vanillaClassicButton = menu_classicButton
 -- So the side last shown on the main menu (G.menuSide, your own profile's) is put on it, its
 -- Classic numbers traded the way the switch trades them: the host picks the side for the team
 -- on the main menu, as for a game alone. (Teammates follow the host's battle, whatever theirs.)
-local function coopClassicOpening()
-    local c = rawget(_G, "mnbCoop")
-    local classic = type(c) == "table" and type(c.campaign) == "table" and c.campaign.classic
-    return type(classic) == "table" and classic.active == true
-end
-
+-- The co-op gave the game the best wave of the side that profile showed before, to hand to the
+-- Classic save (mnb3Tomnb2_maxWave): after the trade it is this side's, as in G.choose.
 function menu_classicButton(...)
-    if coopClassicOpening() and type(player) == "table" and G.menuSide and G.chosenSide() ~= G.menuSide then
+    if coopProfileOpen() == "classic" and type(player) == "table" and G.menuSide and G.chosenSide() ~= G.menuSide then
         G.tradeMirror(player)
         player.gsWantSide = G.menuSide
+        mnb3Tomnb2_maxWave = player.maxWave
     end
     G.pendingSide = G.chosenSide()
     return vanillaClassicButton(...)

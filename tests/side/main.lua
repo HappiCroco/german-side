@@ -140,6 +140,27 @@ function love.load()
     germanSideUsButton()
     check(ser(player) == before, "pressing the chosen side again changes nothing")
 
+    -- CO-OP CLASSIC: the co-op mod puts its own profile in, showing the US side, and hands on that
+    -- side's best wave; the host picked the Germans on the main menu
+    for _, f in ipairs({ "saveMNB2.lua", "saveMNB3.lua" }) do fs.remove(f) end
+    fs.write("saveMNB2.lua", ser({ name = "coopUs", gsSide = "us", gameType = 1, maxWave = 141, mnb2Experience = 900, ribs = {},
+        gsOther = { name = "coopGerman", gsSide = "german", gameType = 1, maxWave = 17, mnb2Experience = 100, ribs = {} } }))
+    local function coopProfile()
+        return { name = "coop", gameType = 0, maxWave = 141, mnb2Experience = 900, mnb2Rank = 2, ribs = {}, trenchSkill = {},
+            abilityPreShop = {}, gsMirror = { maxWave = 17, mnb2Experience = 100, mnb2Rank = 1, ribs = {} } }
+    end
+    G.menuSide = "german"
+    mnbCoop = { campaign = { active = true, classic = { active = false } } }
+    player, menuPage, uiFade = coopProfile(), 1, 255
+    pcall(G.drawMenu) -- (no window here: it notes the pick, then fails to draw)
+    check(G.menuSide == "german", "a frame of the main menu with the co-op's profile doesn't change your pick")
+    mnbCoop.campaign = { active = false, classic = { active = true } }
+    mnb3Tomnb2_maxWave = player.maxWave
+    menu_classicButton()
+    check(active() and player.name == "coopGerman" and player.maxWave == 17 and player.gsOther.maxWave == 141,
+        "co-op Classic as the Germans: their co-op career, with its own best wave (" .. tostring(player.maxWave) .. ")")
+    mnbCoop = nil
+
     for _, f in ipairs({ "saveMNB2.lua", "saveMNB3.lua" }) do fs.remove(f) end
     print(ok and "side: all checks passed" or "side: FAILED")
     love.event.quit(ok and 0 or 1)
