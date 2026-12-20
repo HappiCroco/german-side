@@ -22,6 +22,7 @@ local G = germanSide
 G.OWN_VEHICLE_LOOK = {
     jeep = "kubel", m20 = "sdkfz222", greyHound = "puma", ambulance = "opel",
     m5 = "pak38", howitzer = "germHowitzer", landMattress = "nebel", bofor = "flak38", m2hb = "zb60",
+    weasel = "sdkfz2", weaselBoxed = "sdkfz2Boxed", -- (a Weasel of yours, if the game gives you one)
     -- the halftrack as a 251, its upgrades moved onto the 251's bed (script_halftrack.lua)
     halfTrack = function(v)
         if (tonumber(v.secondTurret) or 0) > 0 then return "sdkfzMount" end
@@ -30,11 +31,22 @@ G.OWN_VEHICLE_LOOK = {
     end,
 }
 -- the enemy's, by the German machine they are: the US look of the same weight
--- (turret = true: a turretless machine drawn with the look's turret, fixed to the hull)
+-- (turret = true: a turretless machine drawn with the look's turret, fixed to the hull;
+-- blankTurret = true: the look has no turret picture and the machine's turret is an invisible one,
+-- the gun is in the body that turns to aim, so a clear one stands in)
+-- The AT guns (owner, 2026-12-20: "American spawned Flak 88"): the M5 has no turret picture, and the
+-- Pak 36/38 carry an invisible turret (pak38Turret.png is blank, main.lua:1312), so the look never fit
+-- and they stayed German. The Pak 36/38 now wear the M5 with a clear turret. The 88 aims with a real
+-- turret on a fixed cross mount: the Bofors (a gun on a mount, its own turret), as the Flak 30/38 are.
 G.ENEMY_VEHICLE_LOOK = {
     panzer4 = "sherman", stug = { look = "m10", turret = true }, panther = "churchill", tiger = "churchill",
     puma = "greyHound", sdkfz222 = "m20", kubel = "jeep", sdkfz = "halfTrack", opel = "deuce", sdkfz2 = "weasel",
-    pak36 = "m5", pak38 = "m5", pak88 = "m5", germHowitzer = "howitzer", nebel = "landMattress",
+    -- (owner, 2026-12-20: "American also spawn the kettenkrad": one carrying an ammo crate is tag
+    -- sdkfz2Boxed, ai.lua:5256, which had no look; the Wespe, the counter-battery's self-propelled gun,
+    -- had none either: the M10 with its turret fixed to the hull, as the StuG)
+    sdkfz2Boxed = "weaselBoxed", wespe = { look = "m10", turret = true },
+    pak36 = { look = "m5", blankTurret = true }, pak38 = { look = "m5", blankTurret = true }, pak88 = "bofor",
+    germHowitzer = "howitzer", nebel = "landMattress",
     flak38 = "bofor", flak30 = "bofor", zb60 = "m2hb",
     -- their Flakpanzer as the US quad-.50 halftrack, the M16 (owner, 2026-12-18); yours stays German
     flakPanzer = "halfTrack",
@@ -92,7 +104,7 @@ local function fits(v, rule)
     if second > 0 then
         if not has("SecondTurret" .. second) then return false end
     elseif (tonumber(v.turret) or 0) > 0 or rule.turret then
-        if not has("Turret") then return false end
+        if not has("Turret") and not rule.blankTurret then return false end
     end
     local module = tonumber(v.module) or 0
     if module > 0 and not has("Module" .. module) then return false end
@@ -103,13 +115,13 @@ local made = {}      -- look tag -> true, for the gsv pictures made this draw
 local madeNames = {} -- every gsv global made this draw
 local dressed = {}   -- vehicle -> { tag, turret } to put back
 
-local function makeLook(look)
-    local tag = "gsv" .. look
+local function makeLook(look, blankTurret)
+    local tag = "gsv" .. look .. (blankTurret and "Clear" or "")
     if made[tag] then return tag end
     made[tag] = true
     for _, part in ipairs(PARTS) do
         local picture = lookPicture(look, part)
-        if not isPicture(picture) and CREW[part] then picture = blankPicture() end
+        if not isPicture(picture) and (CREW[part] or (blankTurret and part == "Turret")) then picture = blankPicture() end
         if isPicture(picture) then
             _G[tag .. part] = picture
             madeNames[#madeNames + 1] = tag .. part
@@ -125,7 +137,7 @@ function G.dressVehicles()
         local rule = type(v) == "table" and type(v.tag) == "string" and ruleFor(v)
         if rule and fits(v, rule) then
             dressed[v] = { tag = v.tag, turret = v.turret }
-            v.tag = makeLook(rule.look)
+            v.tag = makeLook(rule.look, rule.blankTurret)
             if rule.turret and (tonumber(v.turret) or 0) == 0 then
                 v.turret = 1 -- the turretless machine's gun follows its hull (turretCurrentAngle)
             end
@@ -150,5 +162,45 @@ function G.undressVehicles()
     end
     for tag in pairs(made) do made[tag] = nil end
 end
+
+-- Wrecks (owner, 2026-12-20: "vehicles sometimes returning back to German skins"): a vehicle
+-- blown up leaves a husk on the ground (player.deco, named "<tag>_husk" or a fixed name in its
+-- <tag>Explo function, urb_engine.lua ~23290-27232): its real machine's, the German one for the
+-- enemy's Panzer IV. Each dressed machine's Explo function is wrapped: the husk it leaves is the
+-- look's (HUSK_OF: a made look's base machine), when the game has one.
+G.HUSK_OF = { sdkfzMount = "sdkfz", sdkfzBed = "sdkfz" }
+
+local function huskFor(v)
+    if not (G.active and G.active()) or type(v) ~= "table" or type(v.tag) ~= "string" then return nil end
+    local real = G.realTag(v) -- (blown up mid-draw: the tag it wears is a look's)
+    local rule = ruleFor(real == v.tag and v or setmetatable({ tag = real }, { __index = v }))
+    if not rule then return nil end
+    local name = (G.HUSK_OF[rule.look] or rule.look) .. "_husk"
+    return isPicture(rawget(_G, name)) and name or nil
+end
+G.huskFor = huskFor
+
+local wrappedExplo = {}
+local function wrapExplo(tag)
+    local name = tag .. "Explo"
+    local vanilla = rawget(_G, name)
+    if type(vanilla) ~= "function" or wrappedExplo[name] then return end
+    wrappedExplo[name] = true
+    _G[name] = function(veh, ...)
+        local husk = huskFor(veh)
+        local list = type(player) == "table" and player.deco
+        local before = type(list) == "table" and #list or 0
+        local results = { vanilla(veh, ...) }
+        if husk and type(list) == "table" and list == player.deco then
+            for i = before + 1, #list do
+                local d = list[i]
+                if type(d) == "table" and type(d.name) == "string" and d.name:match("_husk$") then d.name = husk end
+            end
+        end
+        return unpack(results)
+    end
+end
+for tag in pairs(G.OWN_VEHICLE_LOOK) do wrapExplo(tag) end
+for tag in pairs(G.ENEMY_VEHICLE_LOOK) do wrapExplo(tag) end
 
 return G

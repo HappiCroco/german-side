@@ -32,8 +32,17 @@ function love.load()
     specID = 2
     function rankTextSelector() return "rankText_" .. (player.deployedTroops[specID].rank + 1) end
     rankText_3 = "Promote to Sergeant"
+    local missIcon
+    ironCross, perk_5 = "iron cross", "avenger star"
+    function displayMNB2() missIcon = ironCross end -- the HUD's misses, drawn with ironCross
     assert(loadfile(BASE .. "script_costume.lua"))()
     assert(loadfile(BASE .. "script_names.lua"))()
+    displayMNB2()
+    check(missIcon == "avenger star" and ironCross == "iron cross", "the misses: the Avenger star, the Iron Cross back after")
+    player.gsSide = "us"
+    displayMNB2()
+    check(missIcon == "iron cross", "the US side: the Iron Cross")
+    player.gsSide = "german"
 
     check(batiseur() ~= "Smith" and not batiseur():find("%."), "batiseur gives a German surname")
     check(firstNamer():match("^%u%. ") and firstNamer() ~= "J. Smith", "firstNamer gives X. Surname")
@@ -68,6 +77,9 @@ function love.load()
     check(says("Blitz 3/15: Jäger! (+5tp)") == "Blitz 3/15: Scouts! (+5tp)", "Blitz Challenge names")
     check(says("REVENGE BLITZ! German revenge strike incoming!") == "REVENGE BLITZ! American revenge strike incoming!", "revenge blitz")
     check(says("MISSION SUCCESS") == "MISSION SUCCESS", "only whole words")
+    check(says("A German soldier has crossed your lines!!") == "An American soldier has crossed your lines!!", "an American crossed")
+    check(says("German counter battery deployed!! \n Check the end of the map!!"):find("^American counter battery"), "their counter battery")
+    check(says("Too close to German HQ \n Defense force mobilized!!") == "Too close to the American HQ \n Defense force mobilized!!", "their HQ")
     check(says("Stosstruppen assault! +10tp") == "Stosstruppen assault! +10tp", "the unit mods' own texts as they are")
     check(says("A full contingent of Feldgendarmerie has entered your AO. (+10tp)")
         == "A full contingent of Military Police has entered your AO. (+10tp)", "the MP blitz")

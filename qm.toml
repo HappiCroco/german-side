@@ -58,7 +58,7 @@
 # Needs no other mod. The mod.json id is german-side (the registry wants lowercase ids);
 # the Lua global and the module names stay germanSide.
 [manifest]
-version = "0.18.5"
+version = "0.19.0"
 priority = 25
 
 [publish]
@@ -96,6 +96,12 @@ name = "includes/mods/germanSide/names"
 source = "script_ssCard.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/ssCard"
+
+[[patches]]
+[patches.module]
+source = "script_cards.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/cards"
 
 [[patches]]
 [patches.module]
@@ -405,6 +411,34 @@ payload = "if germanSide and germanSide.pickClassicSide then germanSide.pickClas
 match_indent = true
 times = 1
 
+# a body left on the ground keeps the unit its man was drawn as (script_costume.lua G.markBody)
+[[patches]]
+[patches.pattern]
+id = "germanSide-bodyLook"
+target = "includes/urb_engine.lua"
+pattern = 'player.deco[#player.deco].name = dude.tag.."_dead"'
+position = "after"
+match_indent = true
+payload = "if germanSide and germanSide.markBody then germanSide.markBody(player.deco[#player.deco], dude) end"
+
+# the opening title and the skill screen's start button are fixed text in the game: on the
+# German side the globals script_vehicles.lua sets (TEXTS), else the game's own
+[[patches]]
+[patches.regex]
+id = "germanSide-sideTitles-company"
+target = "includes/drawFiles.lua"
+pattern = '\(gsBeachCompanyTxt or "Company C, 116th Regiment, 29th div"\)|"Company C, 116th Regiment, 29th div"'
+position = "at"
+payload = '(gsBeachCompanyTxt or "Company C, 116th Regiment, 29th div")'
+
+[[patches]]
+[patches.regex]
+id = "germanSide-sideTitles-letsGo"
+target = "includes/drawFiles.lua"
+pattern = '''\(gsLetsGoTxt or "29th LET'S GO!"\)|"29th LET'S GO!"'''
+position = "at"
+payload = '''(gsLetsGoTxt or "29th LET'S GO!")'''
+
 [[patches]]
 [patches.copy]
 target = "main.lua"
@@ -416,6 +450,7 @@ require("includes/mods/germanSide/costume")
 require("includes/mods/germanSide/look")
 require("includes/mods/germanSide/names")
 require("includes/mods/germanSide/ssCard")
+require("includes/mods/germanSide/cards")
 require("includes/mods/germanSide/voices")
 require("includes/mods/germanSide/icons")
 require("includes/mods/germanSide/menuIcons")

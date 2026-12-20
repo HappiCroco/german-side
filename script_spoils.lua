@@ -11,7 +11,8 @@
 -- 2. Gefangene: an American who broke (script_morale.lua: routing, or still shaken and
 --    keeping to cover after it) gives himself up when one of your men reaches him
 --    (SPOILS.captureRange px; a Feldgendarm twice that): "Hände hoch!", he leaves the field (the way the game takes a
---    man off at the left edge) and you get +1 TP. (Vehicles take none: the 251 did for a day,
+--    man off at the left edge) and you get +1 TP. A wounded American (1-10 health) is taken the
+--    same way ("Gefangen!"). (Vehicles take none: the 251 did for a day,
 --    owner 2026-12-18: it pulls your spawn forward into the enemy, "the truck should not have
 --    the ability to capture soldiers".)
 -- Not in trench mode, which has its own rules.
@@ -98,6 +99,17 @@ function death(dude, ...)
 end
 
 -- ---------------------------------------------------------------- 2. Gefangene
+-- Wounded Americans too (owner, 2026-12-20: "make wounded enemy be able to be taken as prisoner
+-- as well"): a man the game leaves alive at 1-10 health lies wounded (death() does nothing to him,
+-- urb_engine.lua:42765; the medics' rule, ai.lua:5783). Taken, he is off the field like any prisoner,
+-- so the Americans' medics can't put him back in the fight.
+G.SPOILS.captureWounded = true
+
+function G.wounded(d)
+    local hp = tonumber(d.health) or 0
+    return G.SPOILS.captureWounded and hp > 0 and hp <= 10
+end
+
 -- broken: routing (gsRout), or after it still keeping to cover (momentum below 0)
 function G.broken(d)
     if d.gsRout then return true end
@@ -107,10 +119,11 @@ function G.broken(d)
 end
 
 function G.capture(captor, american)
+    local wounded = G.wounded(american)
     american.gsCaptured = true
     american.gsRout, american.gsBroken = nil, nil
     if floatyText then
-        floatyText(captor, "Hände hoch!")
+        floatyText(captor, wounded and "Gefangen!" or "Hände hoch!")
         floatyText(american, "+" .. G.SPOILS.captureTp .. " TP")
     end
     tp(G.SPOILS.captureTp)
@@ -127,7 +140,7 @@ function G.checkCaptures()
     for _, a in ipairs(troops) do
         if a.faction == "axis" and a.dead == 0 and (tonumber(a.health) or 0) > 0 and not a.gsCaptured then
             if a.gsRout then a.gsBroken = true end
-            if G.broken(a) then
+            if G.broken(a) or G.wounded(a) then
                 local captor
                 for _, d in ipairs(troops) do
                     if ours(d) and d.dead == 0 and (tonumber(d.health) or 0) > 10 and distanceCheck2(d, a)

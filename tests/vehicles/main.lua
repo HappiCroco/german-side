@@ -89,6 +89,14 @@ function love.load()
     end
     mnb2CallChurchill, churchillTxt, mnb2CallStuart = "Call the Churchill heavy tank...", "Churchill requested!!", "Call a Stuart [12tp]"
     player = { gameType = 1, gsSide = "german", gainz = 1, tp = 20, deployedVehicles = {} }
+    -- wrecks: the game's <tag>Explo leaves a husk named after the tag (or a fixed name)
+    for _, h in ipairs({ "panzer4", "sherman", "jeep", "kubel", "halfTrack", "sdkfz", "stug", "m10" }) do
+        _G[h .. "_husk"] = love.graphics.newImage(love.image.newImageData(1, 1))
+    end
+    local function explo(fixed)
+        return function(veh) veh.dead = 1; table.insert(player.deco, { name = fixed or veh.tag .. "_husk" }) end
+    end
+    panzer4Explo, jeepExplo, halfTrackExplo, stugExplo, benzExplo = explo(), explo(), explo("halfTrack_husk"), explo(), explo()
     for _, f in ipairs({ "script_costume.lua", "script_icons.lua", "script_menuIcons.lua", "script_vehicles.lua", "script_halftrack.lua",
         "script_vehicleLooks.lua" }) do
         assert(loadfile(BASE .. f))()
@@ -179,6 +187,29 @@ function love.load()
     check(gsvsdkfzMountBody ~= sdkfzBody and gsvsdkfzMountBody:getHeight() > sdkfzBody:getHeight(),
         "the 251 body moved so the mount's pivot is its centre")
     check(ownPanzer.tag == "panzer4", "your real Panzer IV keeps its German look")
+    germanSide.undressVehicles()
+    -- the AT guns (2026-12-20: an American Flak 88 stayed German): the Pak 38's turret is invisible and
+    -- the M5 has none, so a clear one stands in; the 88's real turret: the Bofors
+    for _, name in ipairs({ "m5Body", "m5Gunner", "m5Driver", "boforBody", "boforTurret", "boforGunner", "boforDriver" }) do
+        _G[name] = pic()
+    end
+    local pak38 = { tag = "pak38", faction = "axis", turret = 1, secondTurret = 0, module = 0 }
+    local pak88 = { tag = "pak88", faction = "axis", turret = 1, secondTurret = 0, module = 0 }
+    -- a Kettenkrad with an ammo crate (its tag changes to sdkfz2Boxed) and the Wespe
+    _G.weaselBoxedBody, _G.weaselBoxedDriver = pic(), pic()
+    local krad = { tag = "sdkfz2Boxed", faction = "axis", turret = 0, secondTurret = 0, module = 0 }
+    local wespe = { tag = "wespe", faction = "axis", turret = 0, secondTurret = 0, module = 0 }
+    player.deployedVehicles = { pak38, pak88, krad, wespe }
+    germanSide.dressVehicles()
+    check(krad.tag == "gsvweaselBoxed" and wespe.tag == "gsvm10" and wespe.turret == 1,
+        "an American Kettenkrad with a crate as the Weasel, the Wespe as an M10: " .. krad.tag .. ", " .. wespe.tag)
+    check(pak38.tag == "gsvm5Clear" and gsvm5ClearBody == m5Body and gsvm5ClearTurret:getWidth() == 1,
+        "an American Pak 38 drawn as the M5, a clear turret: " .. tostring(pak38.tag))
+    check(pak88.tag == "gsvbofor" and gsvboforTurret == boforTurret, "an American 88 drawn as the Bofors: " .. tostring(pak88.tag))
+    germanSide.undressVehicles()
+    check(pak38.tag == "pak38" and pak88.tag == "pak88" and rawget(_G, "gsvm5ClearBody") == nil, "the guns' tags and pictures back after")
+    player.deployedVehicles = { enemyPanzer, enemyStug, jeep, quad, ownPanzer }
+    germanSide.dressVehicles()
     -- the hover card is drawn mid-draw, while they wear their looks
     jeep.id, jeep.callSign, jeep.health = 901, "Always Dotty", 125
     enemyPanzer.id, enemyPanzer.callSign, enemyPanzer.health = 902, "Easy 4", 300
@@ -275,6 +306,23 @@ function love.load()
     check(player.deployedVehicles[4].tag == "benz", "the US side keeps the Benz")
     player.gsSide, player.gainz = "german", 1
     check(germanSide.ENEMY_VEHICLE_NAMES.flakPanzer == "M16 AA halftrack", "their Flakpanzer is called the M16")
+
+    -- wrecks: the husk of the look the vehicle wore
+    player.deco = {}
+    local wrecks = {
+        { { tag = "panzer4", faction = "axis" }, "sherman_husk" }, { { tag = "stug", faction = "axis" }, "m10_husk" },
+        { { tag = "jeep", faction = "allied" }, "kubel_husk" }, { { tag = "halfTrack", faction = "allied" }, "sdkfz_husk" },
+        { { tag = "halfTrack", faction = "allied", module = 1 }, "sdkfz_husk" }, { { tag = "benz", faction = "axis" }, "benz_husk" },
+    }
+    for i, w in ipairs(wrecks) do
+        _G[w[1].tag .. "Explo"](w[1])
+        check(player.deco[i] and player.deco[i].name == w[2], w[1].tag .. "'s husk: " .. tostring(player.deco[i] and player.deco[i].name)
+            .. ", wanted " .. w[2])
+    end
+    player.gsSide = "us"
+    panzer4Explo({ tag = "panzer4", faction = "axis" })
+    check(player.deco[#player.deco].name == "panzer4_husk", "the US side: the Panzer IV's own husk")
+    player.gsSide = "german"
 
     -- outside Classic nothing changes
     player.deployedVehicles = list

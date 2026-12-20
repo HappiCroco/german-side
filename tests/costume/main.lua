@@ -16,6 +16,7 @@ function love.load()
     pic("sarge_smoke") -- sarge-only state: keeps its own picture
     pic("frie_idle") -- Brandenburgers: idle only (aim falls back to the German rifleman's)
     for _, s in ipairs({ "idle", "dead" }) do pic("para_" .. s); pic("fj_" .. s); pic("ss_" .. s); pic("vg_" .. s); pic("grunt_" .. s) end
+    for _, u in ipairs({ "volks", "french", "officer", "sarge", "jager", "frie" }) do pic(u .. "_dead") end
     pic("rank_0") -- not a unit: untouched
     pic("pack_zook"); pic("pack_shrek") -- the US bazooka and the Panzerschreck on a man's back
     pic("cargoCrate"); pic("supplyCrate"); pic("parachute") -- the crates, the drop's chute
@@ -61,12 +62,14 @@ function love.load()
             usWalking = { body(usWalking), usWalking.shrek },
             belts = { grenadier.lootFrag, noFrags.lootFrag, yankFrags.lootFrag },
             bro = body(bro), broZook = body(broZook), gi = body(gi),
-            crates = { n("cargoCrate"), n("supplyCrate"), n("parachute") }, sapperSpec = sapper.spec, giSpec = gi.spec }
+            crates = { n("cargoCrate"), n("supplyCrate"), n("parachute") }, sapperSpec = sapper.spec, giSpec = gi.spec,
+            bodies = {} }
+        for i, d in ipairs(player.deco or {}) do seen.bodies[i] = id[_G[d.name]] or ("no picture: " .. tostring(d.name)) end
         return "drawn"
     end
     player = { gameType = 1, gsSide = "german", particles = {},
         deployedTroops = { lt, cdo, enemyOfficer, aiming, fired, walking, usAiming, usFired, usWalking, grenadier, noFrags, yankFrags, bro, broZook, gi, sapper } }
-    assert(loadfile(BASE .. "script_costume.lua"))()
+    local G = assert(loadfile(BASE .. "script_costume.lua"))()
     local ok = true
     local function check(c, m) if not c then ok = false; print("FAIL " .. m) end end
     check(drawState0() == "drawn", "return value passes through")
@@ -129,6 +132,28 @@ function love.load()
     local p1, p2 = player.particles[1], player.particles[2]
     check(p1.sprite == "fragVc" and p1.xoffset == 6 and p1.yoffset == 18, "your man throws a stick grenade")
     check(p2.sprite == "frag" and p2.xoffset == 20, "an American a round one")
+    -- bodies (the game names them "<tag>_dead" when the man dies; qm.toml calls markBody right after)
+    local function die(dude)
+        player.deco[#player.deco + 1] = { name = dude.tag .. "_dead" }
+        G.markBody(player.deco[#player.deco], dude)
+    end
+    player.deco = {}
+    die({ tag = "allied", faction = "allied", gsGroup = "volks", spec = "rifle" })
+    die({ tag = "allied", faction = "allied", gsGroup = "luft", spec = "officer" })
+    die({ tag = "allied", faction = "allied", spec = "commando" })
+    die({ tag = "allied", faction = "allied", spec = "rifle" })
+    die({ tag = "axis", faction = "axis", gsCrowd = true })
+    die({ tag = "axis", faction = "axis" })
+    drawState0()
+    local want = { "volks_dead", "officer_dead", "frie_dead", "axis_dead", "sarge_dead", "allied_dead" }
+    for i, w in ipairs(want) do
+        check(seen.bodies[i] == w, "body " .. i .. ": " .. tostring(seen.bodies[i]) .. ", wanted " .. w)
+    end
+    check(player.deco[1].name == "allied_dead" and player.deco[5].name == "axis_dead" and rawget(_G, "gsBodyvolks_dead") == nil,
+        "the bodies keep the game's names outside the draw")
+    player.deco = { { name = "allied_dead", gsBody = "volks" } } -- a loaded map: found by its mark
+    drawState0()
+    check(seen.bodies[1] == "volks_dead", "a loaded map's marked body: " .. tostring(seen.bodies[1]))
     player.gameType = 0
     drawState0()
     check(seen.us == "allied_idle", "campaign untouched")

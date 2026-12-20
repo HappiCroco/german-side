@@ -232,6 +232,65 @@ local function dressCrowd()
     end
 end
 
+-- Bodies (owner, 2026-12-20: "the bodies of the Germans so they don't just turn back to the
+-- Wehrmacht body"): a man who dies leaves a body named after his tag ("<tag>_dead",
+-- urb_engine.lua ~42203 and ~42694; qm.toml calls G.markBody right after). Outside the draw your
+-- group men's tag is "allied" and the crowd's "axis", so the body was the German rifleman's (the
+-- American's). A body of a man who wore another unit's pictures keeps that unit's (deco.gsBody, the
+-- unit whose <unit>_dead it shows); for the draw it wears a name of its own, put back after (the
+-- deco keeps the game's name, also in a save).
+local bodies = setmetatable({}, { __mode = "k" }) -- deco -> true, the marked bodies of this map
+local bodyList = nil -- the player.deco they were found in
+local renamed = {}   -- deco -> its real name while the draw lasts
+
+function G.markBody(deco, dude)
+    if not (G.active() and type(deco) == "table" and type(dude) == "table") then return end
+    local real = relabelled[dude] and { tag = relabelled[dude], spec = dude.spec, gsGroup = dude.gsGroup,
+        faction = dude.faction } or dude
+    local look = lookOf(real)
+    local from = look and look.from
+    if not from and dude.gsCrowd and dude.faction == "axis" and real.tag == "axis" and not dude.modularVariant then
+        from = G.CROWD_DRAW.from
+    end
+    if from then
+        deco.gsBody = from
+        bodies[deco] = true
+    end
+end
+
+local function dressBodies()
+    local list = type(player) == "table" and player.deco
+    if type(list) ~= "table" then return end
+    if list ~= bodyList then -- a new map or a loaded one: find its marked bodies once
+        bodyList = list
+        for deco in pairs(bodies) do bodies[deco] = nil end
+        for _, deco in ipairs(list) do
+            if type(deco) == "table" and deco.gsBody then bodies[deco] = true end
+        end
+    end
+    for deco in pairs(bodies) do
+        local name = "gsBody" .. tostring(deco.gsBody) .. "_dead"
+        if rawget(_G, name) == nil then
+            local picture = original(deco.gsBody .. "_dead")
+            if isPicture(picture) then
+                _G[name] = picture
+                specGlobals[#specGlobals + 1] = name
+            end
+        end
+        if rawget(_G, name) ~= nil then
+            renamed[deco] = deco.name
+            deco.name = name
+        end
+    end
+end
+
+local function undressBodies()
+    for deco, name in pairs(renamed) do
+        deco.name = name
+        renamed[deco] = nil
+    end
+end
+
 -- Your AT men carry a Panzerschreck the way the game's own German gunners do (owner,
 -- 2026-12-13: not the US bazooka's look). The game draws a German gunner (soldier.shrek)
 -- with pack_shrek on his back, and while aiming and just after the shot (states bazooka1
@@ -373,6 +432,7 @@ local function swapIn()
     carryGrenades()
     engineerPacks()
     dressCrowd() -- (after the bazooka men's states are set: theirs are made too)
+    dressBodies()
     -- 3. the attackers' US uniforms
     G.dressAttackers()
     -- 4. vehicles and planes
@@ -388,6 +448,7 @@ end
 
 local function swapOut()
     disarm()
+    undressBodies()
     if G.undressVehicles then pcall(G.undressVehicles) end
     if G.undressPlanes then pcall(G.undressPlanes) end
     for soldier, tag in pairs(relabelled) do

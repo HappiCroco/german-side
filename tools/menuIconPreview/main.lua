@@ -31,7 +31,7 @@ local MENUS = {
         { "ui/airSuperiority.png", "faustDrop" }, { "ui/sitRepIcon.png", "lagebericht" },
         { "ui/playerSkillIcon23.png", "me262" }, { "ui/groundAttack.png", "stuka" } } },
     -- the command menu's Ranger training, Sturmausbildung here (script_vehicles.lua MATCH_PICTURES)
-    { title = "command", buttons = { { "ui/rangerTraining.png", "jaeger" } } },
+    { title = "command", buttons = { { "ui/rangerTraining.png", "jaeger" }, { "ui/playerSkillIcon2.png", "eisernesKreuz" } } },
     -- the vehicle menu's second row: your Flakpanzer (script_flakPanzer.lua), by the game's sprite
     { title = "second row", buttons = { { "sprites/flakPanzerBody.png", "flakPanzer" } } },
     -- the reinforcement bar's Sarge button: your Feldwebel (script_reinforcements.lua)

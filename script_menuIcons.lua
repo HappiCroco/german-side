@@ -964,7 +964,56 @@ local function build_oldWall()
     paint(chalk, 14, 16, 6, 1)
 end
 
+-- The Iron Cross (owner, 2026-12-20: the 29th's spirit button "into the iron cross"): a cross
+-- pattée, black with a silver rim and a dark edge, on the game's round button. Each arm narrows
+-- to the middle and flares to a straight end; r = the arm's length from the middle.
+local function crossPattee(r, nearHalf, farHalf)
+    local pts = {}
+    for k = 0, 3 do
+        local a = k * math.pi / 2
+        local function at(along, across)
+            pts[#pts + 1] = 23 + math.cos(a) * along - math.sin(a) * across
+            pts[#pts + 1] = 23 + math.sin(a) * along + math.cos(a) * across
+        end
+        at(nearHalf, -nearHalf)
+        at(r, -farHalf)
+        at(r, farHalf)
+    end
+    return pts
+end
+
+-- filled arm by arm and the middle square (a fill must be convex), then outlined whole
+local function fillCross(pts, colour, edge)
+    local lg = love.graphics
+    lg.setColor(hex(colour))
+    local middle = {}
+    for k = 0, 3 do
+        local i = k * 6
+        lg.polygon("fill", pts[i + 1], pts[i + 2], pts[i + 3], pts[i + 4], pts[i + 5], pts[i + 6],
+            pts[(i + 6) % 24 + 1], pts[(i + 6) % 24 + 2])
+        middle[#middle + 1], middle[#middle + 2] = pts[i + 1], pts[i + 2]
+    end
+    lg.polygon("fill", middle)
+    if edge then
+        lg.setColor(hex(edge))
+        lg.setLineWidth(LINE)
+        lg.setLineJoin("miter")
+        lg.polygon("line", pts)
+    end
+end
+
+local function eisernesKreuz()
+    fillCross(crossPattee(16.5, 3.6, 9.2), "c9cbc4", INK) -- the silver rim
+    fillCross(crossPattee(14.2, 2.4, 7.4), "1b1b1d")      -- the black cross
+    local lg = love.graphics
+    lg.setColor(hex("4a4b4f"))                                -- a little light on the upper arms
+    lg.setLineWidth(0.7)
+    lg.line(20.6, 10.4, 22.2, 19.6)
+    lg.line(10.4, 20.6, 19.6, 22.2)
+end
+
 local LIST = {
+    eisernesKreuz = eisernesKreuz,
     build_ruins1 = build_ruins1, build_ruins2 = build_ruins2, build_achRuins1 = build_achRuins1,
     build_achRuins2 = build_achRuins2, build_bigRuin = build_bigRuin,
     build_fortRuined = build_fortRuined, build_oldWall = build_oldWall,

@@ -93,6 +93,20 @@ function love.load()
     player.deployedTroops = { hurt, downed }
     love.update(0.1)
     check(not hurt.gsCaptured, "a man of yours who is down takes no prisoner")
+    -- a wounded American (1-10 health, still alive) is taken too, broken or not
+    local lying = american(300, 300); lying.health = 6
+    local fine = american(900, 300)
+    player.deployedTroops = { lying, fine, mine(320, 300), mine(980, 300) }
+    player.tp, floaty = 0, {}
+    love.update(0.1)
+    check(lying.gsCaptured and lying.dead == 1 and lying.x == 10000 and player.tp == 1, "a wounded American next to your man is taken: +1 TP")
+    check(floaty[1] == "Gefangen!" and not fine.gsCaptured and fine.dead == 0, "Gefangen!; an unhurt, steady one fights on")
+    G.SPOILS.captureWounded = false
+    local lying2 = american(300, 300); lying2.health = 6
+    player.deployedTroops = { lying2, mine(320, 300) }
+    love.update(0.1)
+    check(not lying2.gsCaptured, "(the rule can be turned off: G.SPOILS.captureWounded)")
+    G.SPOILS.captureWounded = true
     -- a Feldgendarm reaches twice as far (100 px): 80 px off is his, not a rifleman's
     local fled, fled2 = american(300, 300), american(900, 300)
     fled.gsRout, fled2.gsRout = 1, 1

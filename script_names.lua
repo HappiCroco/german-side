@@ -103,8 +103,33 @@ G.OWN_NAMES = {
 -- the camouflage smock and helmet, or the officer's black uniform and cap, the face in shadow)
 -- made once onto faceBase2 and drawn as the card's base with no face layers; and a call sign for
 -- a name, from the man's id (the same on every co-op window).
+-- Every other man of yours (owner, 2026-12-19: "make the no-no squares of the rest of the units"):
+-- GPT's cards with the face showing (script_cards.lua, brief plans/card-brief.md): his unit's
+-- uniform and headgear over faceBase2 and his own eyes, nose and mouth (the hair under the headgear
+-- is the card's own), made once per look and face.
 G.SS_CALL_WORDS = { "Wolf", "Falke", "Adler", "Luchs", "Keiler", "Dachs", "Habicht", "Marder", "Uhu", "Rabe" }
-G.SS_CARD_VARIANTS = { [1] = true, [2] = true } -- the SS man and the SS officer (3, a Wehrmacht officer: not used)
+G.SS_CARD_VARIANTS = { [1] = true, [2] = true } -- the SS man and the SS officer (3: the "officer" look below)
+-- your groups (script_reinforcements.lua G.GROUPS, soldier.gsGroup) -> their look in script_cards.lua
+G.CARD_GROUPS = { wehr = "wehr", volks = "volks", vg = "vg", luft = "luft", feld = "feld", jager = "jager",
+    fj = "fj", brand = "brand" }
+-- men of no group, by the game's tag: the unit they are drawn as in battle (script_costume.lua DRAW_AS)
+G.CARD_TAGS = { allied = "wehr", crew = "wehr", sarge = "sarge", para = "fj", french = "volks", grunt = "vg" }
+-- by specialty, whatever the group (script_costume.lua SPEC_DRAW): the officer's cap, the commando's helmet
+G.CARD_SPECS = { officer = "officer", commando = "brand" }
+-- the Volkssturm's two hats, one per man (from his id: the same on every co-op window)
+G.CARD_VOLKS_HATS = { "volks", "volksCap" }
+
+-- the card's look for one of your men (nil: the game's grey-shirt card)
+function G.cardLook(d)
+    if type(d) ~= "table" or d.faction == "axis" then return nil end
+    local look = d.tag == "sarge" and "sarge" or G.CARD_SPECS[d.spec]
+        or (d.gsGroup and G.CARD_GROUPS[d.gsGroup]) or G.CARD_TAGS[d.tag]
+    if look == "volks" then
+        local hats = G.CARD_VOLKS_HATS
+        look = hats[math.floor(math.abs(tonumber(d.id) or 0)) % #hats + 1]
+    end
+    return look
+end
 
 function G.ssCallSign(d)
     local id = math.floor(math.abs(tonumber(d.id) or 0))
@@ -112,40 +137,67 @@ function G.ssCallSign(d)
     return words[id % #words + 1] .. " " .. (math.floor(id / 10) % 3 + 1) .. "-" .. (math.floor(id / 30) % 9 + 1)
 end
 
-local blank, ssCards = nil, {}
+local blank, cards, overlays = nil, {}, {}
 local FACE_PARTS = { "eyes", "nose", "hair", "mouth" }
+local SHOWN_PARTS = { "eyes", "nose", "mouth" } -- on the faced cards (the hair is the card's own)
 
--- the finished card for a variant: faceBase2 with the overlay drawn at 4x and halved twice
-local function ssCard(variant)
-    if ssCards[variant] ~= nil then return ssCards[variant] or nil end
+-- an overlay (artist.draw(arg)) drawn at 4x and halved twice: a premultiplied canvas the card's size,
+-- made once per look
+local function overlay(key, artist, arg, w, h)
+    if overlays[key] then return overlays[key] end
+    local lg = love.graphics
+    local big, half, top = lg.newCanvas(w * 4, h * 4), lg.newCanvas(w * 2, h * 2), lg.newCanvas(w, h)
+    big:setFilter("linear", "linear"); half:setFilter("linear", "linear")
+    lg.push("all")
+    lg.origin(); lg.setScissor()
+    lg.setCanvas(big); lg.clear(0, 0, 0, 0); lg.setBlendMode("alpha"); lg.setColor(1, 1, 1, 1)
+    lg.scale(4, 4)
+    artist.draw(arg)
+    lg.origin(); lg.setColor(1, 1, 1, 1); lg.setBlendMode("alpha", "premultiplied")
+    lg.setCanvas(half); lg.clear(0, 0, 0, 0); lg.draw(big, 0, 0, 0, 0.5, 0.5)
+    lg.setCanvas(top); lg.clear(0, 0, 0, 0); lg.draw(half, 0, 0, 0, 0.5, 0.5)
+    lg.pop()
+    overlays[key] = top
+    return top
+end
+
+-- the finished card: faceBase2, the face layers (pictures), the overlay on top; nil if it can't be made
+local function card(key, artist, arg, layers)
+    local name = key .. (layers and ":" .. table.concat(layers.ids, ":") or "")
+    if cards[name] ~= nil then return cards[name] or nil end
     local ok, made = pcall(function()
         local lg, base = love.graphics, rawget(_G, "faceBase2")
-        if not (G.SS_CARD and type(base) == "userdata") then return false end
+        if not (artist and type(base) == "userdata") then return false end
         local w, h = base:getDimensions()
-        local big, half, top = lg.newCanvas(w * 4, h * 4), lg.newCanvas(w * 2, h * 2), lg.newCanvas(w, h)
-        big:setFilter("linear", "linear"); half:setFilter("linear", "linear")
-        local card = lg.newCanvas(w, h)
+        local top = overlay(key, artist, arg, w, h)
+        local finished = lg.newCanvas(w, h)
         lg.push("all")
-        lg.origin()
-        lg.setCanvas(big); lg.clear(0, 0, 0, 0); lg.setBlendMode("alpha"); lg.setColor(1, 1, 1, 1)
-        lg.scale(4, 4)
-        G.SS_CARD.draw(variant)
-        lg.origin(); lg.setColor(1, 1, 1, 1); lg.setBlendMode("alpha", "premultiplied")
-        lg.setCanvas(half); lg.clear(0, 0, 0, 0); lg.draw(big, 0, 0, 0, 0.5, 0.5)
-        lg.setCanvas(top); lg.clear(0, 0, 0, 0); lg.draw(half, 0, 0, 0, 0.5, 0.5)
-        lg.setCanvas(card); lg.clear(0, 0, 0, 0)
+        lg.origin(); lg.setScissor(); lg.setColor(1, 1, 1, 1)
+        lg.setCanvas(finished); lg.clear(0, 0, 0, 0)
         lg.setBlendMode("alpha"); lg.draw(base, 0, 0)
+        for _, picture in ipairs(layers or {}) do lg.draw(picture, 0, 0) end
         lg.setBlendMode("alpha", "premultiplied"); lg.draw(top, 0, 0)
         lg.pop()
         if not blank then
             blank = lg.newCanvas(1, 1)
             for _, part in ipairs(FACE_PARTS) do _G["face_" .. part .. "GsNone"] = blank end
         end
-        return card
+        return finished
     end)
-    ssCards[variant] = ok and made or false
-    if not ok then print("[germanSide] SS card failed: " .. tostring(made)) end
-    return ssCards[variant] or nil
+    cards[name] = ok and made or false
+    if not ok then print("[germanSide] card " .. name .. " failed: " .. tostring(made)) end
+    return cards[name] or nil
+end
+
+-- the man's own eyes, nose and mouth (the game's face_<part><n>), nil if one is missing
+local function faceLayers(d)
+    local layers = { ids = {} }
+    for i, part in ipairs(SHOWN_PARTS) do
+        local picture = rawget(_G, "face_" .. part .. tostring(d[part]))
+        if type(picture) ~= "userdata" then return nil end
+        layers[i], layers.ids[i] = picture, tostring(d[part])
+    end
+    return layers
 end
 
 local function ssVariant(d)
@@ -163,21 +215,26 @@ function nonoSquare(idz, ...)
     local shown = dude.faction == "axis" and G.ENEMY_NAMES[dude.name] or G.OWN_NAMES[dude.name]
     local greyShirt = dude.faction ~= "axis" and rawget(_G, "faceBase2")
     local variant = ssVariant(dude)
-    local faceless = variant and ssCard(variant)
-    if faceless then
-        greyShirt = faceless
-        shown = G.ssCallSign(dude)
+    local made -- the whole card, face and all: the game draws it with no face layers
+    if variant then
+        made = card("ss" .. variant, G.SS_CARD, variant)
+        if made then shown = G.ssCallSign(dude) end
+    else
+        local look = G.CARDS and G.cardLook(dude)
+        local layers = look and faceLayers(dude)
+        made = layers and card(look, G.CARDS, look, layers)
     end
+    if made then greyShirt = made end
     local real, realBase = dude.name, rawget(_G, "faceBase")
     local realParts = {}
     if shown then dude.name = shown end
     if greyShirt then faceBase = greyShirt end
-    if faceless then
+    if made then
         for _, part in ipairs(FACE_PARTS) do realParts[part] = dude[part]; dude[part] = "GsNone" end
     end
     local results = { pcall(vanillaNonoSquare, idz, ...) }
     dude.name, faceBase = real, realBase -- always back, even if the card failed
-    if faceless then for _, part in ipairs(FACE_PARTS) do dude[part] = realParts[part] end end
+    if made then for _, part in ipairs(FACE_PARTS) do dude[part] = realParts[part] end end
     if not results[1] then error(results[2], 0) end
     return unpack(results, 2)
 end
@@ -220,6 +277,10 @@ end
 -- in, after the TP rewrite (payBlitz). Whole words only, longest first. The unit mods'
 -- own announcements (Stosstruppen, Sturmgrenadiers) stay German, like their looks.
 G.ANNOUNCE_WORDS = {
+    -- (owner, 2026-12-20: the strings "that mention Germans crossing the line and so on")
+    { "A German soldier has crossed your lines", "An American soldier has crossed your lines" }, -- missTxt
+    { "German counter battery deployed", "American counter battery deployed" }, -- counterBatteryTxt
+    { "Too close to German HQ", "Too close to the American HQ" }, { "German combined force", "American combined force" },
     { "German revenge strike", "American revenge strike" },
     { "the Allied line has collapsed", "the German line has collapsed" },
     { "every German formation", "every American formation" },
@@ -259,6 +320,26 @@ function G.announceOwn(text, ...)
     ownText = false
     if not results[1] then error(results[2], 0) end
     return unpack(results, 2)
+end
+
+-- The misses: each attacker who crosses your lines (player.mnb2Miss, ten and the battle is lost)
+-- is drawn on the left of the HUD as an Iron Cross (displayMNB2, mnb2.lua:1211-1222). Here the
+-- attackers are the Americans (owner, 2026-12-20: "change the iron cross when a German crosses the
+-- line into the avenger icon"): the Avenger perk's star (perk_5) for that draw only; the Iron
+-- Cross stays everywhere else (your veterans' save, script_ranks.lua).
+G.MISS_ICON = "perk_5"
+
+local vanillaDisplayMissesMNB2 = displayMNB2
+if type(vanillaDisplayMissesMNB2) == "function" then
+    function displayMNB2(...)
+        local cross, star = rawget(_G, "ironCross"), rawget(_G, G.MISS_ICON)
+        if not (active() and cross and star) then return vanillaDisplayMissesMNB2(...) end
+        ironCross = star
+        local results = { pcall(vanillaDisplayMissesMNB2, ...) }
+        ironCross = cross -- always back, even if the draw failed
+        if not results[1] then error(results[2], 0) end
+        return unpack(results, 2)
+    end
 end
 
 -- The attackers' Volkssturm wear the Frenchies' look here, so their blitz is the

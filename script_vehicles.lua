@@ -282,11 +282,12 @@ G.VEHICLE_NAMES = {
     jeep = "Kubelwagen", m20 = "Sd.Kfz. 222", greyHound = "Puma", halfTrack = "Sd.Kfz. 251",
     ambulance = "Opel Blitz ambulance", m5 = "Pak 38", howitzer = "leFH 18", landMattress = "Nebelwerfer",
     bofor = "Flak 38", m2hb = "ZB 60", horseCart = "Pferdewagen", flakPanzer = "Flakpanzer IV",
+    weasel = "Kettenkrad", weaselBoxed = "Kettenkrad",
 }
 G.ENEMY_VEHICLE_NAMES = {
     panzer4 = "Sherman", stug = "M10", panther = "Churchill", tiger = "Churchill",
     puma = "Greyhound", sdkfz222 = "M20", kubel = "Jeep", sdkfz = "Halftrack", opel = "Deuce",
-    sdkfz2 = "Weasel", pak36 = "M5 gun", pak38 = "M5 gun", pak88 = "M5 gun", germHowitzer = "Howitzer",
+    sdkfz2 = "Weasel", sdkfz2Boxed = "Weasel", wespe = "M10", pak36 = "M5 gun", pak38 = "M5 gun", pak88 = "Bofors", germHowitzer = "Howitzer",
     nebel = "Land Mattress", flak38 = "Bofors", flak30 = "Bofors", zb60 = ".50 cal", horseCart = "Horse cart",
     flakPanzer = "M16 AA halftrack",
 }
@@ -369,13 +370,39 @@ local TEXTS = {
     cargoCrateTxt = "This is a German supply drop crate!!",
     fiftyPlaceMNB2 = "Where do you want to place your ZB 60?",
     boforPlaceMNB2 = "Where do you want to place your Flak 38?",
+    -- the 29th's buttons and texts, your division's (owner, 2026-12-20: "rename the 29th button"):
+    -- the 352. Infanterie-Division, Grenadier-Regiment 916 held Omaha against the 116th
+    mnb2CallRiflez = "Call a Schütze, Grenadier-Regiment 916, 352. Infanterie-Division [3tp]",
+    mnb2Spirit = "Kampfgeist, put a soldier back to max health and max morale [3tp]",
+    mnb2LetsGo = "Vorwärts!, all equipment timers are reset (frags, Panzerschreck) [1tp]",
+    spiritTxt = "Click a soldier to fill him with Kampfgeist!",
+    skillText_2 = "Kampfgeist",
+    playerSkillText_2 = "Kampfgeist: Fill a soldier with fighting spirit, restoring him to maximum health and morale instantly. -1 min to the timer per rarity tier.",
+    skillText_16 = "Vorwärts!!",
+    playerSkillText_16 = "Vorwärts!!: The 352nd has held this coast since the spring and nobody works harder. This ability will reset the skill timers of all soldiers to 0.",
+    specTxt_commando = "Brandenburgers, the Abwehr's commandos. With 20 extra HP, they exhibit enhanced durability. Fearless in the face of danger, they never panic. Their training in hand-to-hand combat and infiltration allows them to operate stealthily behind enemy lines. They are best suited to raid enemy positions, making them a formidable asset to any mission.",
+    -- the opening title and the skill screen's start button (drawn by the game as fixed text:
+    -- qm.toml germanSide-sideTitles reads these two, nil off this side)
+    gsBeachCompanyTxt = "3. Kompanie, Grenadier-Regiment 916, 352. Infanterie-Division",
+    gsLetsGoTxt = "VORWÄRTS!",
+    -- the Americans, not the Germans
+    mnb2Taunt = "Taunt the Americans, you've been warned.",
+    mnb2Retreat = "Yield to the Americans.",
+    -- the end: the war is over (winPara1Txt "On D-Day +" .. days .. winPara2Txt)
+    winLetterTxt = "The war is over. Word came down the line today: the Americans and the Russians have met on the Elbe, and the Wehrmacht has laid down its arms. Your section held its ground longer than anyone had a right to expect, and most of the men who served under you will see home again because of it. \n \n Hand in your weapons, see to your wounded, and take your men home.",
+    winPara2Txt = ", the war in Europe was over. Your section held to the end.",
+    winPara4Txt = "The Americans lost ",
 }
 
 -- Pictures swapped for the whole match, not only while a menu draws: the game draws
 -- rangerTraining on the command menu's button (mnb2.lua:1334) and over a man just trained
 -- (iconCue, urb_engine.lua:3008), nowhere else. GPT's Sturmausbildung drawing
 -- (script_menuIcons.lua "jaeger": a Kar98k and bayonet across an oak wreath).
-G.MATCH_PICTURES = { rangerTraining = "jaeger" }
+-- The 29th's Spirit, Kampfgeist here (owner, 2026-12-20: "into the iron cross"): playerSkillIcon2,
+-- the command menu's button (mnb2.lua:1331) and the same ability's icon in the ability bar and on
+-- the skill screen (drawFiles.lua:1292, 2880, 3825, 3850): the Iron Cross
+-- (script_menuIcons.lua eisernesKreuz).
+G.MATCH_PICTURES = { rangerTraining = "jaeger", playerSkillIcon2 = "eisernesKreuz" }
 
 local saved, savedPictures = nil, nil
 function G.updateVehicleButtons()

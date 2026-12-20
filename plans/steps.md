@@ -700,6 +700,19 @@ engine.
     Ideas not built (owner liked): an American command post (engineers pitch the game's HQ tent: its inHQ
     radio rule), a forward observer, blitzes that read your army (vehicles -> anti-tank), flankers,
     demolition engineers; the wave-50 ramp of the crowd's free men (20 -> 12 by wave 100).
+21. **0.19.0 (2026-12-20): cards, bodies, wrecks, words.** Released; headless tests only.
+    - Hover cards for every group (GPT's script_cards.lua, brief plans/card-brief.md, tools/cardPreview):
+      the face shows under the unit's uniform and headgear, made once per look and face (script_names.lua);
+      the Volkssturm have two hats; Sarge his own; the SS keep their faceless cards.
+    - Bodies keep the unit their man was drawn as (G.markBody, qm.toml germanSide-bodyLook; renamed for the
+      draw only, so saves keep the game's names); wrecks are the look's husk (wrapped <tag>Explo).
+    - Looks that never fit: the Pak 36/38 as the M5 (a clear turret), the 88 as the Bofors, a Kettenkrad
+      with a crate (sdkfz2Boxed) as the Weasel, the Wespe as an M10.
+    - Texts: the 29th's buttons are Kampfgeist / Vorwärts!, the 352. Infanterie-Division (rifleman call, D-Day
+      title, the skill screen's start button), "An American soldier has crossed your lines", the American
+      counter battery and HQ, taunt and yield, the Brandenburgers, the end letter; the misses are the
+      Avenger star; Kampfgeist's icon the Iron Cross.
+    - Wounded Americans (1-10 health) can be taken prisoner ("Gefangen!", G.SPOILS.captureWounded).
 
 ## Later
 - US-style enemy waves and support (the "brains" where the feel needs them).
