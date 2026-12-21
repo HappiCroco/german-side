@@ -44,9 +44,7 @@ function mnb2CallGreyButton(...)
     local puma = #list > before and list[#list]
     if type(puma) == "table" and puma.tag == "greyHound" then
         local extra = P.price - P.vanillaPrice
-        player.tp = player.tp - extra
-        player.sessionTPSpent = (tonumber(player.sessionTPSpent) or 0) + extra
-        player.tpSpentTotal = (tonumber(player.tpSpentTotal) or 0) + extra
+        G.spendTP(extra)
         puma.gsRiders = P.men
     end
     return unpack(results)

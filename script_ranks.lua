@@ -1,7 +1,7 @@
 -- =========================================================
 -- germanSide: German ranks (step 13d, owner 2026-11-27: "let you cook")
 -- 1. Pictures. The game draws your men's rank with nine US pictures, rank_0-8 (the
---    hover card, the portrait bar, the "promoted" cue: urb_engine ~7975, ~27768,
+--    hover card, the portrait bar, the promotion cue: urb_engine ~7975, ~27768,
 --    ~14827): chevrons for the men, bars and oak leaves for an officer (rank + 4). On
 --    the German side, for the battle draw, they become shoulder straps: the men's we
 --    draw (Schütze plain, Gefreiter a chevron, Unteroffizier the silver braid,

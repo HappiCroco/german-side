@@ -14,6 +14,10 @@
 --   and a fire trench: cover that never went away.) Cover is cover to anyone in it, either side's.
 -- Who: from wave ENGINEERS.fromWave each wave has ENGINEERS.waveChance % to bring a team of
 --   ENGINEERS.team; the "Combat engineers" blitz (script_blitz.lua) brings more.
+-- Since game 1.0 the game also makes some of the attackers' riflemen Pioniers (pionier.lua), who
+--   dig the game's own hasty trenches. They are kept (Gamiseus, 2026-12-21: "they still do the
+--   functionality of building trenches"), drawn and named as American combat engineers
+--   (script_costume.lua, script_names.lua), and never taken as holders here.
 -- Where (G.pickWorkSite), scored over a grid in front of your line:
 --   + where Americans have been dying (a death map that fades, half life deathHalfLife s):
 --     they dig in on the approaches you have been killing them on;
@@ -516,7 +520,9 @@ function G.holdWorks(dt)
                 local reach2 = E.holdReach ^ 2
                 for _, d in ipairs(player.deployedTroops) do
                     if #w.holders >= E.holders then break end
+                    -- (not the game's Pioniers, 1.0: they have works of their own to dig)
                     if d.faction == "axis" and alive(d) and not d.gsRout and not d.gsHolding and not d.gsWork
+                        and d.pionier ~= 1
                         and d.x >= w.x - E.holdBehind and (tonumber(d.gsHoldAgain) or 0) <= now
                         and dist2(d.x, d.y, w.x, w.y) < reach2 then
                         d.gsHolding = w

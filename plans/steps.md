@@ -713,6 +713,26 @@ engine.
       counter battery and HQ, taunt and yield, the Brandenburgers, the end letter; the misses are the
       Avenger star; Kampfgeist's icon the Iron Cross.
     - Wounded Americans (1-10 health) can be taken prisoner ("Gefangen!", G.SPOILS.captureWounded).
+22. **0.20.0 (2026-12-21): Mud and Blood 1.0.** By Gamiseus for the 1.0 release (game_version >=1.0);
+    LuaJIT stand-in tests only (tests/side10), not run in the game yet.
+    - The side switch is "Play Classic as" on QuarterMaster's Settings page (config.toml, registered in
+      script_side.lua with no default, so an old save keeps its side); a pick applies on the main menu.
+      1.0's main menu draws itself, so the old buttons (G.BOX, G.drawMenu) are unwired: their place in
+      the game's menu is Croco's call. Their two patches went (the button one left invisible click zones).
+    - Classic loads through the game's ProfileStore now: the chosen career goes on top as the Classic
+      button loads the save (ProfileStore.load / loadOrNew wrapped while menu_classicButton runs), a
+      career that rode inside goes through the game's save upgrades first, and every write (the switch,
+      the Classic reset) goes through ProfileStore. germanSide-classicCareer went.
+    - The game's Pioniers (pionier.lua: some of the attackers' riflemen from wave 5, who dig hasty
+      trenches) stay, drawn as US riflemen (PionierVisual.frames for the draw) and named "Combat
+      engineer"; our engineers don't take them as holders, and they aren't rolled as elites.
+    - 1.0's M7 Priest is your Wespe (look, name, button text, and the game's Wespe as its menu icon).
+    - Re-anchored: germanSide-coaxFireAs, msEngine-deadFrame (the Modular Soldiers source needs the same).
+      Gone: the two title patches (1.0 shows both texts in the Campaign only).
+    - The mod's own TP prices go through BattleRecords (G.spendTP; gun menu and paradrop booked at
+      what was paid, G.atRecordedPrice).
+    - Left for Croco: Trench mode (as it is), ribbons 9-13 (1.0's new Classic ribbons, US names), the
+      side switch's place in the game's menu, the scoped G43's 1.0 sniper bonus (accepted for now).
 
 ## Later
 - US-style enemy waves and support (the "brains" where the feel needs them).

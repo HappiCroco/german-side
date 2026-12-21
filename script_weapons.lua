@@ -170,7 +170,7 @@ local function atOurPrice(s, fn, ...)
     if lend <= 0 then return fn(...) end
     local lent = player.tp + lend
     player.tp = lent
-    local results = { pcall(fn, ...) }
+    local results = { pcall(G.atRecordedPrice, lend, fn, ...) }
     if type(player.tp) == "number" and lent - player.tp <= 0 then player.tp = player.tp - lend end
     if not results[1] then error(results[2], 0) end
     return unpack(results, 2)

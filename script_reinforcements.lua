@@ -414,7 +414,7 @@ if type(vanillaParaButton) == "function" then
         if not on() or before < P.cost then return vanillaParaButton(...) end
         local loan = P.gameCost - P.cost
         player.tp = before + loan
-        local results = { vanillaParaButton(...) }
+        local results = { G.atRecordedPrice(loan, vanillaParaButton, ...) }
         if player.tp == before + loan - P.gameCost then
             for _, k in ipairs({ "sessionTPSpent", "tpSpentTotal" }) do
                 if type(player[k]) == "number" then player[k] = player[k] - loan end

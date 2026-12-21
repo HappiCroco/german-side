@@ -329,7 +329,8 @@ function G.watchRangers()
         if d.faction == "axis" and d.dead == 0 then
             if d.tag == "ss" and not d.gsRanger then
                 G.makeRanger(d)
-            elseif d.tag == "axis" and not d.gsEliteRolled and not d.gsUsCommando and not d.modularVariant then
+            elseif d.tag == "axis" and not d.gsEliteRolled and not d.gsUsCommando and not d.modularVariant
+                and d.pionier ~= 1 then -- (the game's Pioniers, 1.0, stay engineers)
                 d.gsEliteRolled = true
                 if randNbr(G.ELITE.oneIn) == 1 then G.makeElite(d) end
             end

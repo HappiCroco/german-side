@@ -24,7 +24,8 @@
 # for the scoped G43 and our scoped G33/40 in script_weaponPictures.lua).
 # The attackers' six specialists have their own US uniforms: who wears which in
 # script_costume.lua (G.UNIFORMS), the kits' drawings in script_look.lua.
-# Step 13a: a U.S. Army / Wehrmacht switch at the top of the main menu; everything
+# Step 13a: a U.S. Army / Wehrmacht switch (game 1.0: "Play Classic as" on QuarterMaster's
+# Settings page, config.toml and script_side.lua); everything
 # above runs only on the German side, and each side keeps its own Classic career
 # inside the game's Classic save (script_side.lua).
 # Step 13b: the two armies swap the game's numbers (your men German health, skill
@@ -58,7 +59,7 @@
 # Needs no other mod. The mod.json id is german-side (the registry wants lowercase ids);
 # the Lua global and the module names stay germanSide.
 [manifest]
-version = "0.19.0"
+version = "0.20.0"
 priority = 25
 
 [publish]
@@ -335,12 +336,13 @@ times = 1
 # vehicleWeapons: the coax burst (sound, muzzle flash, cases, the hit roll) is worked
 # out by the shooter's tag inside the vehicle update; for that stretch the vehicle
 # answers to the tag it fires as (your Jeep as the Kubelwagen's MG34...) and gets its
-# own back right after, before the secondary mount's turn.
+# own back right after, before the secondary mount's turn. (Game 1.0: the coax block starts
+# with its reload check, so the swap goes before that.)
 [[patches]]
 [patches.pattern]
 id = "germanSide-coaxFireAs"
 target = "includes/ai.lua"
-pattern = "if(player.deployedVehicles[i].coaxBurst > 0 and player.deployedVehicles[i].gunner > 0) then"
+pattern = "if v.coax == 1 and v.gunner > 0 then"
 position = "before"
 payload = "if germanSide and germanSide.fireAs then germanSide.fireAs(player.deployedVehicles[i]) end"
 match_indent = true
@@ -369,47 +371,9 @@ payload = 'if(not (germanSide and germanSide.keepsMoving and germanSide.keepsMov
 match_indent = true
 times = 1
 
-# side: the main menu's U.S. Army / Wehrmacht buttons, added with the menu's own
-# buttons (before its mouse-over pass, so their tooltips work) and drawn before
-# its tooltip; and Classic's two careers, sorted right after menu_classicButton
-# has loaded the Classic save (script_side.lua).
-[[patches]]
-[patches.pattern]
-id = "germanSide-sideButtons"
-target = "includes/urb_engine.lua"
-pattern = '''
---love.system.openURL("http://love2d.org/")
-
--- mouse over code
-activeButton = 0
-'''
-position = "before"
-payload = "if germanSide and germanSide.registerMenuButtons then germanSide.registerMenuButtons() end"
-match_indent = true
-times = 1
-
-[[patches]]
-[patches.pattern]
-id = "germanSide-sideDraw"
-target = "includes/drawFiles.lua"
-pattern = '''
-if(mouseOverText ~= "") then
-local thisx =  love.mouse.getX()
-'''
-position = "before"
-payload = "if germanSide and germanSide.drawMenu then germanSide.drawMenu() end"
-match_indent = true
-times = 1
-
-[[patches]]
-[patches.pattern]
-id = "germanSide-classicCareer"
-target = "includes/urb_engine.lua"
-pattern = 'print("done loading profiles move on with local variable transfer")'
-position = "before"
-payload = "if germanSide and germanSide.pickClassicSide then germanSide.pickClassicSide() end"
-match_indent = true
-times = 1
+# side: game 1.0 rebuilt the main menu and loads Classic through its save store, so the
+# U.S. Army / Wehrmacht switch is an option on QuarterMaster's Settings page and the two
+# careers are sorted as the Classic save loads, both in Lua (script_side.lua): no patches.
 
 # a body left on the ground keeps the unit its man was drawn as (script_costume.lua G.markBody)
 [[patches]]
@@ -420,24 +384,6 @@ pattern = 'player.deco[#player.deco].name = dude.tag.."_dead"'
 position = "after"
 match_indent = true
 payload = "if germanSide and germanSide.markBody then germanSide.markBody(player.deco[#player.deco], dude) end"
-
-# the opening title and the skill screen's start button are fixed text in the game: on the
-# German side the globals script_vehicles.lua sets (TEXTS), else the game's own
-[[patches]]
-[patches.regex]
-id = "germanSide-sideTitles-company"
-target = "includes/drawFiles.lua"
-pattern = '\(gsBeachCompanyTxt or "Company C, 116th Regiment, 29th div"\)|"Company C, 116th Regiment, 29th div"'
-position = "at"
-payload = '(gsBeachCompanyTxt or "Company C, 116th Regiment, 29th div")'
-
-[[patches]]
-[patches.regex]
-id = "germanSide-sideTitles-letsGo"
-target = "includes/drawFiles.lua"
-pattern = '''\(gsLetsGoTxt or "29th LET'S GO!"\)|"29th LET'S GO!"'''
-position = "at"
-payload = '''(gsLetsGoTxt or "29th LET'S GO!")'''
 
 [[patches]]
 [patches.copy]
