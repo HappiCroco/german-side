@@ -418,6 +418,40 @@ local function swapCrates()
     end
 end
 
+-- The game's Pioniers (1.0, pionier.lua: riflemen of the attackers' waves made engineers, who
+-- dig in) are drawn from PionierVisual.frames, pictures the game made at load from the German
+-- rifleman's files, not from _G. For the draw they hold the pictures this draw gives the
+-- attackers' riflemen (the US rifleman's, plan above), alive and dead. Their German gear pack is
+-- looked up by the game's own frame, so it drops out; the digging pose and the shovel stay.
+local pionierFrames = nil -- state -> the game's frame while the draw lasts
+
+local function pionierVisual()
+    local visual = package.loaded["includes/pionierVisual"]
+    return type(visual) == "table" and type(visual.frames) == "table" and visual or nil
+end
+
+local function dressPioniers()
+    local visual = pionierVisual()
+    if not visual then return end
+    pionierFrames = {}
+    for state, frame in pairs(visual.frames) do
+        local source = plan["axis_" .. tostring(state)]
+        local picture = source and saved[source]
+        if isPicture(picture) then
+            pionierFrames[state] = frame
+            visual.frames[state] = picture
+        end
+    end
+end
+
+local function undressPioniers()
+    local visual = pionierVisual()
+    if visual and pionierFrames then
+        for state, frame in pairs(pionierFrames) do visual.frames[state] = frame end
+    end
+    pionierFrames = nil
+end
+
 local function swapIn()
     -- 1. pictures
     if not plan then buildPlan() end
@@ -425,6 +459,7 @@ local function swapIn()
     for target, source in pairs(plan) do
         if saved[source] then _G[target] = saved[source] end
     end
+    dressPioniers()
     swapCrates()
     -- 2. your specialists and groups, and your AT men's Panzerschreck
     dressSpecialists()
@@ -447,6 +482,7 @@ local function swapIn()
 end
 
 local function swapOut()
+    undressPioniers()
     disarm()
     undressBodies()
     if G.undressVehicles then pcall(G.undressVehicles) end
@@ -469,6 +505,35 @@ end
 -- switch, script_side.lua); a US career is the game as it is.
 function G.active()
     return type(player) == "table" and player.gameType == 1 and player.gsSide == "german"
+end
+
+-- The mod's own TP prices, booked as the game's buttons book theirs (1.0: BattleRecords keeps
+-- each battle's spending, and a Trench career's totals stay apart).
+function G.spendTP(n)
+    local records = rawget(_G, "BattleRecords")
+    local tp = tonumber(player.tp) or 0
+    player.tp = records and records.spend and records.spend(player, n) or tp - n
+    player.sessionTPSpent = (tonumber(player.sessionTPSpent) or 0) + n
+    local total = tonumber(player.tpSpentTotal) or 0
+    player.tpSpentTotal = records and records.addCareer and records.addCareer(player, total, n) or total + n
+end
+
+-- Run fn while BattleRecords books `cheaper` TP less of any spend it sees: a button the game
+-- prices higher than ours (the gun menu, the paradrop) is lent the difference, and the records
+-- should hold what was paid.
+function G.atRecordedPrice(cheaper, fn, ...)
+    local records = rawget(_G, "BattleRecords")
+    local spend = records and records.spend
+    if not spend or cheaper <= 0 then return fn(...) end
+    records.spend = function(p, amount)
+        if amount < cheaper then return spend(p, amount) end
+        spend(p, amount - cheaper)
+        return p.tp - amount
+    end
+    local results = { pcall(fn, ...) }
+    records.spend = spend
+    if not results[1] then error(results[2], 0) end
+    return unpack(results, 2)
 end
 
 -- The thrown grenade: the game's throwFrag sends a round US grenade ("frag") for the allied side

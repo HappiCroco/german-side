@@ -138,10 +138,7 @@ function G.aimV1(wx, wy)
         return false
     end
     man.callID, man.callx, man.cally = 10, wx, wy
-    local p = G.RADIO.v1Price
-    player.tp = player.tp - p
-    player.sessionTPSpent = (tonumber(player.sessionTPSpent) or 0) + p
-    player.tpSpentTotal = (tonumber(player.tpSpentTotal) or 0) + p
+    G.spendTP(G.RADIO.v1Price)
     sound("callAccepted")
     return true
 end

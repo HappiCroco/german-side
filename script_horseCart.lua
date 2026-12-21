@@ -92,9 +92,7 @@ _G[G.HORSE_CART.label .. "Button"] = function()
     elseif (tonumber(player.tp) or 0) < H.cost then
         if noTp then noTp() end
     else
-        player.tp = player.tp - H.cost
-        player.sessionTPSpent = (tonumber(player.sessionTPSpent) or 0) + H.cost
-        player.tpSpentTotal = (tonumber(player.tpSpentTotal) or 0) + H.cost
+        G.spendTP(H.cost)
         if type(player.mnb2vcDeploy) == "number" then player.mnb2vcDeploy = player.mnb2vcDeploy + 1 end
         pending[#pending + 1] = { timer = H.delay }
         sound("callAccepted")

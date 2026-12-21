@@ -1,13 +1,17 @@
 -- =========================================================
 -- germanSide: the side switch (step 13a)
--- Two buttons at the top of the main menu pick the side you play in Classic:
--- U.S. Army (the game as it is) or Wehrmacht (this mod). G.active() follows it.
+-- The side you play in Classic: U.S. Army (the game as it is) or Wehrmacht (this mod).
+-- G.active() follows it. Game 1.0 rebuilt the main menu, so for now the switch is the
+-- "Play Classic as" option on QuarterMaster's Settings page (German Side); where it goes in
+-- the game's own menu is Croco's call. The main-menu buttons below (G.BOX, G.drawMenu) are
+-- kept for that and for the co-op's Multiplayer page, but nothing draws them on 1.0.
 --
 -- Each side has its own Classic career. Both live in the game's own Classic save,
 -- saveMNB2.lua, the only kind of file QuarterMaster's save slots and backups carry:
 -- the side last played is the save itself (player.gsSide) and the other rides inside
--- it (player.gsOther). Opening Classic loads the save, then G.pickClassicSide()
--- (a line patched into menu_classicButton) puts the chosen side on top.
+-- it (player.gsOther). Opening Classic loads the save (1.0: ProfileStore.load in
+-- trenchMenu.lua), and G.pickClassicSide puts the chosen side on top as it loads.
+-- Every write goes through the game's ProfileStore (its backups and save count).
 --
 -- The main menu's profile (saveMNB3.lua) keeps a copy of the Classic numbers its
 -- Career page shows and hands back to Classic (best wave, Classic rank and XP, the
@@ -87,9 +91,9 @@ function G.tradeMirror(p)
     p.gsMirror = mine
 end
 
+-- (1.0: the game's own save store, so its .pending/.bak copies and save count stay right)
 local function writeSave(name, t)
-    local ok, serialize = pcall(require, "includes/ser")
-    if ok and love and love.filesystem then love.filesystem.write(name, serialize(t)) end
+    return ProfileStore.save(name, t)
 end
 
 local function click()
@@ -97,10 +101,10 @@ local function click()
     if s and s.clone then s:clone():play() end
 end
 
--- The main menu's buttons (script patched into buttonUpdateMenu).
-function G.choose(side)
+-- The switch (quiet: from QuarterMaster's Settings page, which clicks itself).
+function G.choose(side, quiet)
     if not G.SIDES[side] or type(player) ~= "table" or player.gameType == 1 then return end
-    click()
+    if not quiet then click() end
     G.menuSide = side
     if G.chosenSide() == side then return end
     G.tradeMirror(player)
@@ -235,38 +239,91 @@ function menu_classicButton(...)
         mnb3Tomnb2_maxWave = player.maxWave
     end
     G.pendingSide = G.chosenSide()
-    return vanillaClassicButton(...)
+    local results = { pcall(vanillaClassicButton, ...) }
+    G.pendingSide = nil
+    if not results[1] then error(results[2], 0) end
+    return unpack(results, 2)
 end
 
--- Right after menu_classicButton loaded (or made) the Classic save: put the chosen
--- side's career on top, the other inside it. A side never played starts new.
-function G.pickClassicSide()
-    local want = G.pendingSide or "us"
-    G.pendingSide = nil
+-- A career that rode inside the save never went through the game's save upgrades
+-- (1.0: ProfileMigrations, run on the save's top career as it loads): run them on it
+-- the way the game's ProfileStore does, before it is played.
+local function upgraded(p)
+    local store = rawget(_G, "ProfileStore")
+    if not (store and store.upgrade) then return p end
+    local previous = player
+    player = p
+    p.bloop = 0 -- (as ProfileStore's decode: the menu profile's own is copied in after)
+    local ok, err = pcall(store.upgrade, p)
+    player = previous
+    if not ok then print("[germanSide] the other career's save upgrade failed: " .. tostring(err)) end
+    return p
+end
+
+-- A side never played: a new Classic career, made as ProfileStore.loadOrNew makes one.
+local function newCareer()
+    local previous = player
+    player = {}
+    newProfile()
     local p = player
-    if type(p) ~= "table" then return end
+    player = previous
+    upgraded(p)
+    p.gameState = 1
+    return p
+end
+
+-- Put the `want` side's career on top of the Classic save's `p`, the other inside it, and
+-- return the top one. A side never played starts new. With no arguments (as before 1.0):
+-- the global player and the side menu_classicButton noted.
+function G.pickClassicSide(p, want)
+    local global = p == nil
+    if global then
+        p, want = player, G.pendingSide
+        G.pendingSide = nil
+    end
+    want = G.SIDES[want] and want or "us"
+    if type(p) ~= "table" then return p end
     local side = G.SIDES[p.gsSide] and p.gsSide or "us"
     p.gsSide = side
-    if side == want then return end
+    if side == want then return p end
     local other = p.gsOther
     p.gsOther = nil
-    if type(other) ~= "table" then
-        player = {}
-        newProfile(player)
-        player.gameState = 1
-        other = player
-    end
+    other = type(other) == "table" and upgraded(other) or newCareer()
     other.gsOther = p
     other.gsSide = want
     other.gameType = 1
-    player = other
+    if global then player = other end
+    return other
+end
+
+-- 1.0: the game loads the Classic save through ProfileStore (trenchMenu.lua's enter, for the
+-- Classic button). While menu_classicButton runs, the career it gets is the chosen side's; a
+-- new save (none on disk) is the chosen side's from the start.
+local store = rawget(_G, "ProfileStore")
+if type(store) == "table" and type(store.load) == "function" then
+    local storeLoad, storeLoadOrNew = store.load, store.loadOrNew
+    function store.load(slot, ...)
+        local results = { storeLoad(slot, ...) }
+        if slot == "saveMNB2.lua" and G.pendingSide and type(results[1]) == "table" then
+            results[1] = G.pickClassicSide(results[1], G.pendingSide)
+        end
+        return unpack(results)
+    end
+    if type(storeLoadOrNew) == "function" then
+        function store.loadOrNew(slot, ...)
+            local p = storeLoadOrNew(slot, ...)
+            if slot == "saveMNB2.lua" and G.pendingSide and type(p) == "table" and p.gsSide == nil then
+                p.gsSide = G.pendingSide
+            end
+            return p
+        end
+    end
 end
 
 -- The career of the side not chosen, as it is on disk (to keep through a reset).
 function G.otherCareerOnDisk()
-    if not (love and love.filesystem and love.filesystem.getInfo("saveMNB2.lua")) then return nil end
-    local ok, top = pcall(function() return love.filesystem.load("saveMNB2.lua")() end)
-    if not ok or type(top) ~= "table" then return nil end
+    local top = ProfileStore.load("saveMNB2.lua")
+    if type(top) ~= "table" then return nil end
     local chosen = G.chosenSide()
     local topSide = G.SIDES[top.gsSide] and top.gsSide or "us"
     if topSide ~= chosen then
@@ -278,7 +335,8 @@ function G.otherCareerOnDisk()
     if type(other) ~= "table" then return nil end
     other.gsOther = nil
     other.gsSide = chosen == "us" and "german" or "us"
-    return other
+    other.gameType = 1
+    return upgraded(other)
 end
 
 -- Options > reset Classic deletes the Classic save: reset only the chosen side's
@@ -287,6 +345,43 @@ local vanillaResetClassic = op_resetClassicButton
 function op_resetClassicButton(...)
     local keep = G.otherCareerOnDisk()
     local results = { vanillaResetClassic(...) }
-    if keep then writeSave("saveMNB2.lua", keep) end
+    -- (1.0: a reset that could not clear the save returns false and leaves it as it was)
+    if keep and results[1] ~= false then writeSave("saveMNB2.lua", keep) end
     return unpack(results)
+end
+
+-- ---------------------------------------------------------------- the switch on QuarterMaster's page
+-- "Play Classic as" on QuarterMaster's Settings page (German Side). It has no default: until
+-- the player picks a side there, it shows the side the save already has (an old save's
+-- Wehrmacht career stays chosen). A pick is applied on the main menu (G.choose: the Career
+-- page's numbers are traded and the menu profile saved), never mid-battle.
+G.MOD_ID = "german-side"
+G.wantedSide = nil -- the side picked on QuarterMaster's page, until the main menu applies it
+
+local function onMainMenu()
+    return type(player) == "table" and player.gameType == 0 and player.gameState ~= 0
+        and not player.mazocore and not coopProfileOpen()
+end
+
+local qm = rawget(_G, "QM")
+if type(qm) == "table" and type(qm.Menu) == "table" and type(qm.Menu.registerOption) == "function" then
+    qm.Menu.registerOption(G.MOD_ID, "German Side", {
+        id = "playClassicAs",
+        label = "Play Classic as",
+        type = "cycle",
+        options = { "us", "german" },
+        labels = { G.SIDES.us.name, G.SIDES.german.name },
+        description = "The side you play in Classic. Each side keeps its own Classic career.",
+        get = function() return G.chosenSide() end,
+        set = function(side) if G.SIDES[side] then G.wantedSide = side end end,
+    })
+end
+
+local vanillaLoveUpdate = love.update
+function love.update(...)
+    if G.wantedSide and onMainMenu() then
+        if G.wantedSide ~= G.chosenSide() then G.choose(G.wantedSide, true) end
+        G.wantedSide = nil
+    end
+    return vanillaLoveUpdate(...)
 end

@@ -1,0 +1,3 @@
+# German Side's page on QuarterMaster's Settings tab. Its one option, "Play Classic as",
+# is registered from Lua (script_side.lua) so the mod can act when it changes.
+name = "German Side"

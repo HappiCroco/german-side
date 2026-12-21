@@ -33,14 +33,16 @@ position = "after"
 match_indent = true
 payload = "player.deco[#player.deco].modularVariant = dude.modularVariant"
 
-# bodies on the ground: a variant's or a reskin's dead frame first
+# bodies on the ground: a variant's or a reskin's dead frame first (game 1.0: the deco loop reads
+# `local deco = player.deco[n]`, and a Pionier's body comes first). Edited by hand for 1.0: the
+# Modular Soldiers source (qm/engine.toml) needs the same pattern so every bundled copy matches.
 [[patches]]
 [patches.regex]
 id = "msEngine-deadFrame"
 target = "includes/drawFiles.lua"
-pattern = '\(modularSoldiers and modularSoldiers\.decoFrame\(player\.deco\[n\]\) or _G\[player\.deco\[n\]\.name\]\)|_G\[player\.deco\[n\]\.name\]'
+pattern = '\(modularSoldiers and modularSoldiers\.decoFrame\(deco\) or _G\[deco\.name\]\)|_G\[deco\.name\]'
 position = "at"
-payload = '(modularSoldiers and modularSoldiers.decoFrame(player.deco[n]) or _G[player.deco[n].name])'
+payload = '(modularSoldiers and modularSoldiers.decoFrame(deco) or _G[deco.name])'
 
 # every body lookup in the soldier draw asks modularSoldiers.frame first
 # (variants, reskins, the sarge's sidearm, the Modular Soldiers mod's F2 swap)

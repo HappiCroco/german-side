@@ -38,9 +38,7 @@ _G[G.FLAKPANZER.label .. "Button"] = function()
     else
         local v = G.spawnOwnMachine and G.spawnOwnMachine("flakPanzer")
         if v then
-            player.tp = player.tp - F.price
-            player.sessionTPSpent = (tonumber(player.sessionTPSpent) or 0) + F.price
-            player.tpSpentTotal = (tonumber(player.tpSpentTotal) or 0) + F.price
+            G.spendTP(F.price)
             player.mnb2VehDeployed = (tonumber(player.mnb2VehDeployed) or 0) + 1
             v.operationalTimer = 999
             sound("buffSound")

@@ -89,6 +89,7 @@ G.ENEMY_NAMES = {
     ["Volks Grenadier soldier"] = "Replacement rifleman",
     ["VolksGrenadier soldier"] = "Replacement rifleman",
     ["Brandenburg Soldier"] = "OSS agent",
+    ["Pionier"] = "Combat engineer", -- the game's Pioniers (1.0, pionier.lua), drawn as US riflemen
 }
 
 -- your side's fixed names: Sarge, the legend, as a German NCO (drawn in the Jäger smock, step 8)

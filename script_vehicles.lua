@@ -267,9 +267,7 @@ function mnb2CallStuartButton(...)
         return
     end
     local results = { vanillaStuartButton(...) }
-    player.tp = player.tp - extra
-    player.sessionTPSpent = (player.sessionTPSpent or 0) + extra
-    player.tpSpentTotal = (player.tpSpentTotal or 0) + extra
+    G.spendTP(extra)
     return unpack(results)
 end
 
@@ -282,7 +280,7 @@ G.VEHICLE_NAMES = {
     jeep = "Kubelwagen", m20 = "Sd.Kfz. 222", greyHound = "Puma", halfTrack = "Sd.Kfz. 251",
     ambulance = "Opel Blitz ambulance", m5 = "Pak 38", howitzer = "leFH 18", landMattress = "Nebelwerfer",
     bofor = "Flak 38", m2hb = "ZB 60", horseCart = "Pferdewagen", flakPanzer = "Flakpanzer IV",
-    weasel = "Kettenkrad", weaselBoxed = "Kettenkrad",
+    weasel = "Kettenkrad", weaselBoxed = "Kettenkrad", priest = "Wespe",
 }
 G.ENEMY_VEHICLE_NAMES = {
     panzer4 = "Sherman", stug = "M10", panther = "Churchill", tiger = "Churchill",
@@ -327,6 +325,9 @@ local TEXTS = {
     mnb2CallM20 = "Call a Sd.Kfz. 222 scout car. Armored recce with a heavy MG, right click for smoke screen \n 3% of revealing all enemies, when nearby friendlies kill a soldier.[7tp]",
     mnb2CallM5 = "Call a Pak 38 AT gun [8tp]",
     mnb2CallHowitzer = "Mobile artillery. A leFH 18 field howitzer that fires every 30 seconds. Can change oridance. \n Target must be 2000 pixels away and spotted.[8tp]",
+    -- game 1.0's M7 Priest, yours the Wespe (script_vehicleLooks.lua)
+    mnb2CallPriest = "Wespe, a leFH 18 on a Panzer II hull. Right click to switch between direct and indirect fire.\nIndirect fire needs a spotted target over 2000 pixels away. [15tp]",
+    priestTxt = "Wespe requested!!",
     mnb2CallMattress = "Mobile artillery. A Nebelwerfer that will fire 16 rockets arty every 2 min. \n Target must be 2000 pixels away and spotted.[12tp]",
     mnb2CallHalfTrack = "Call a Sd.Kfz. 251 halftrack that acts as a spawn point, can be upgraded.[6tp]",
     mnb2CallAmbulance = "Opel Blitz ambulance. Fast heals soldiers under 50 hp, will flee if attacked [3tp]",
@@ -381,10 +382,6 @@ local TEXTS = {
     skillText_16 = "Vorwärts!!",
     playerSkillText_16 = "Vorwärts!!: The 352nd has held this coast since the spring and nobody works harder. This ability will reset the skill timers of all soldiers to 0.",
     specTxt_commando = "Brandenburgers, the Abwehr's commandos. With 20 extra HP, they exhibit enhanced durability. Fearless in the face of danger, they never panic. Their training in hand-to-hand combat and infiltration allows them to operate stealthily behind enemy lines. They are best suited to raid enemy positions, making them a formidable asset to any mission.",
-    -- the opening title and the skill screen's start button (drawn by the game as fixed text:
-    -- qm.toml germanSide-sideTitles reads these two, nil off this side)
-    gsBeachCompanyTxt = "3. Kompanie, Grenadier-Regiment 916, 352. Infanterie-Division",
-    gsLetsGoTxt = "VORWÄRTS!",
     -- the Americans, not the Germans
     mnb2Taunt = "Taunt the Americans, you've been warned.",
     mnb2Retreat = "Yield to the Americans.",
@@ -478,7 +475,8 @@ G.MENU_ICONS = {
     [7] = { commando_skill_3 = "kubel", playerSkillIcon17 = "pak38", officer_skill_3 = "panzer4",
         playerSkillIcon6 = "puma", playerSkillIcon4 = "panther", fiftyIcon = "zb60", boforIcon = "flak38",
         ambulanceIcon = "opel", m10Icon = "stug", halfTrackIcon = "sdkfz251", mattressIcon = "nebelwerfer",
-        howitzerIcon = "leFH18", churchillIcon = "tiger", m20Icon = "sdkfz222" },
+        howitzerIcon = "leFH18", churchillIcon = "tiger", m20Icon = "sdkfz222",
+        priestIcon = "wespeBody" }, -- (no drawing of ours yet: the game's Wespe, G.pictureIcon)
     [3] = { playerSkillIcon8 = "storch", playerSkillIcon14 = "smoke", playerSkillIcon18 = "airburst",
         playerSkillIcon5 = "mortar", playerSkillIcon9 = "precision", playerSkillIcon15 = "nebelSalvo",
         playerSkillIcon3 = "v1", comms_skill_1 = "fw190", comms_skill_2 = "goliath", comms_skill_3 = "leFHStrike",
@@ -493,6 +491,7 @@ function displayMNB2(...)
     local made = {}
     for name, icon in pairs(icons) do
         local ok, picture = pcall(G.icon, icon)
+        if not (ok and picture) and G.pictureIcon then ok, picture = pcall(G.pictureIcon, icon) end
         if ok and picture then made[#made + 1] = { name, picture } end
     end
     local before = {} -- { name, the game's picture } (a list, so a nil one is put back too)

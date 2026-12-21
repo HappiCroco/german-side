@@ -23,6 +23,9 @@ G.OWN_VEHICLE_LOOK = {
     jeep = "kubel", m20 = "sdkfz222", greyHound = "puma", ambulance = "opel",
     m5 = "pak38", howitzer = "germHowitzer", landMattress = "nebel", bofor = "flak38", m2hb = "zb60",
     weasel = "sdkfz2", weaselBoxed = "sdkfz2Boxed", -- (a Weasel of yours, if the game gives you one)
+    -- game 1.0's M7 Priest as the Wespe, the German machine of its kind (the same spawn, spawnMobileArty);
+    -- its lowered-gun picture for direct fire (priestBody2) goes with the look
+    priest = "wespe",
     -- the halftrack as a 251, its upgrades moved onto the 251's bed (script_halftrack.lua)
     halfTrack = function(v)
         if (tonumber(v.secondTurret) or 0) > 0 then return "sdkfzMount" end
