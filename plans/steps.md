@@ -717,7 +717,7 @@ engine.
     script_campaign.lua, `lovec tests/campaignGame` on the real game code). Not played in the real game before
     release. G.active is true in a German campaign too; the scripts that change Classic's rules also ask for
     player.gameType == 1.
-22. **0.20.0 (2026-12-21, not released on its own): Mud and Blood 1.0.** By Gamiseus for the 1.0 release (game_version >=1.0);
+22. **0.20.0 (2026-12-21, not released on its own): Mud and Blood 1.0.** Gamiseus helped with some of the code (game_version >=1.0);
     LuaJIT stand-in tests only (tests/side10), not run in the game yet.
     - The side switch is "Play Classic as" on QuarterMaster's Settings page (config.toml, registered in
       script_side.lua with no default, so an old save keeps its side); a pick applies on the main menu.
