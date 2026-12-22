@@ -8,8 +8,10 @@
 local HERE = (love.filesystem.getSource():gsub("\\", "/"):gsub("/+$", ""))
 local BASE = HERE .. "/../../"
 local WORKSPACE = HERE:gsub("/GitHub/german%-side/tests/gamiseusModsGame$", "")
-local HEADLESS = WORKSPACE .. "/GitHub/mnb-qm-mods/tools/vcBot/headless.lua"
+local HEADLESS = os.getenv("MNB_HEADLESS") or (WORKSPACE .. "/GitHub/mnb-qm-mods/tools/vcBot/headless.lua")
+if not io.open(HEADLESS, "rb") then HEADLESS = HERE .. "/../../../mnb-qm-mods/tools/vcBot/headless.lua" end
 local MNB_MODS = os.getenv("MNB_MODS_DIR") or (WORKSPACE .. "/external/MnB-Mods")
+if not io.open(MNB_MODS .. "/Wayfinder/qm.toml", "rb") then MNB_MODS = HERE .. "/../../../../external/MnB-Mods" end
 local MODS = { "Wayfinder", "TrueSight" }
 
 local function readFile(path)

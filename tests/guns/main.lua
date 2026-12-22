@@ -51,7 +51,8 @@ function love.load()
     mnb2MenuDisplay = 0
     local drawnM1, drawnEnfield
     function displayMNB2() drawnM1, drawnEnfield = side_m1, side_scopedEnfield end
-    germanSide = { active = function() return player.gameType == 1 end }
+    germanSide = { active = function() return player.gameType == 1 end,
+        atRecordedPrice = function(_, fn, ...) return fn(...) end } -- (1.0: script_costume.lua's, books what was paid)
     -- the game's MG 42 purchase, cut down to its price checks (mnb2.lua:1854, urb_engine.lua:3272)
     local said, bought, ribFree = 0, 0, false
     function noTp() said = said + 1 end

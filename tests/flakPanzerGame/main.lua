@@ -5,7 +5,8 @@
 local HERE = (love.filesystem.getSource():gsub("\\", "/"):gsub("/+$", ""))
 local BASE = HERE .. "/../../"
 local WORKSPACE = HERE:gsub("/GitHub/german%-side/tests/flakPanzerGame$", "")
-local HEADLESS = WORKSPACE .. "/GitHub/mnb-qm-mods/tools/vcBot/headless.lua"
+local HEADLESS = os.getenv("MNB_HEADLESS") or (WORKSPACE .. "/GitHub/mnb-qm-mods/tools/vcBot/headless.lua")
+if not io.open(HEADLESS, "rb") then HEADLESS = HERE .. "/../../../mnb-qm-mods/tools/vcBot/headless.lua" end
 
 function love.load()
     local ok = true
@@ -21,7 +22,8 @@ function love.load()
     mnb2SubDeploy1Button()
     assert(player.gameState == 0 and player.gameType == 1, "Classic did not start")
 
-    germanSide = { active = function() return player.gameType == 1 end }
+    germanSide = { active = function() return player.gameType == 1 end,
+        spendTP = function(n) player.tp = player.tp - n end } -- (1.0: script_costume.lua's, books the spend too)
     for _, f in ipairs({ "script_vehicles.lua", "script_flakPanzer.lua" }) do assert(loadfile(BASE .. f))() end
     local G = germanSide
     local press = _G[G.FLAKPANZER.label .. "Button"]

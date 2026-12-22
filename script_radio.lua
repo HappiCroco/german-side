@@ -475,17 +475,18 @@ G.VEHICLE_ORDER = {
     "mnb2CallAmbulance", "mnb2CallFifty", "mnb2CallJeep", "mnb2CallHalfTrack", "mnb2CallM20", -- Opel 3, ZB 60 3, Kübel 5, 251 6, 222 7
     "mnb2CallBofor", "mnb2CallM5", "mnb2CallHowitzer",                                        -- Flak 38, Pak 38, leFH 18: 8 each
     "mnb2CallMattress", "mnb2CallM10", "mnb2CallGrey",                                        -- Nebelwerfer 12, StuG 13, Puma 14
-    "mnb2CallStuart", "mnb2CallSherman", "mnb2CallChurchill",                                 -- Panzer IV 15, Panther 20, Tiger 20
+    "mnb2CallStuart", "mnb2CallPriest", "mnb2CallSherman", "mnb2CallChurchill",               -- Panzer IV 15, Wespe 15, Panther 20, Tiger 20
 }
 G.VEHICLE_ICON = {
     mnb2CallJeep = "kubel", mnb2CallM5 = "pak38", mnb2CallStuart = "panzer4", mnb2CallGrey = "puma",
     mnb2CallSherman = "panther", mnb2CallFifty = "zb60", mnb2CallBofor = "flak38", mnb2CallAmbulance = "opel",
     mnb2CallM10 = "stug", mnb2CallHalfTrack = "sdkfz251", mnb2CallMattress = "nebelwerfer",
     mnb2CallHowitzer = "leFH18", mnb2CallChurchill = "tiger", mnb2CallM20 = "sdkfz222",
+    mnb2CallPriest = "wespeBody", -- (game 1.0's button; no drawing of ours yet: the game's Wespe, G.pictureIcon)
 }
 G.VEHICLE_SLOT_PICTURES = { "commando_skill_3", "playerSkillIcon17", "officer_skill_3", "playerSkillIcon6",
     "playerSkillIcon4", "fiftyIcon", "boforIcon", "ambulanceIcon", "m10Icon", "halfTrackIcon", "mattressIcon",
-    "howitzerIcon", "churchillIcon", "m20Icon" }
+    "howitzerIcon", "churchillIcon", "m20Icon", "priestIcon" }
 
 -- each menu: its order, each button's icon, the picture global the game draws in each slot
 G.MENU_ORDERS = {

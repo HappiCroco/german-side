@@ -7,7 +7,8 @@
 local HERE = (love.filesystem.getSource():gsub("\\", "/"):gsub("/+$", ""))
 local BASE = HERE .. "/../../"
 local WORKSPACE = HERE:gsub("/GitHub/german%-side/tests/engineersGame$", "")
-local HEADLESS = WORKSPACE .. "/GitHub/mnb-qm-mods/tools/vcBot/headless.lua"
+local HEADLESS = os.getenv("MNB_HEADLESS") or (WORKSPACE .. "/GitHub/mnb-qm-mods/tools/vcBot/headless.lua")
+if not io.open(HEADLESS, "rb") then HEADLESS = HERE .. "/../../../mnb-qm-mods/tools/vcBot/headless.lua" end
 
 function love.load()
     local ok = true
@@ -195,7 +196,9 @@ function love.load()
     love.update(1.01)
     local still = false
     for _, x in ipairs(G.works) do if x == w then still = true end end
-    check(not still and not fresh.gsHolding, "the work forgotten, its men let go")
+    check(not still, "the work forgotten")
+    -- (the engineers have other works by now, 1.0 digs fast: a man near one may be held there)
+    check(fresh.gsHolding ~= w, "its men let go")
 
     print(ok and "engineersGame: all checks pass" or "engineersGame: FAILED")
     love.event.quit(ok and 0 or 1)

@@ -42,7 +42,8 @@ function love.load()
         end
         mnb2MenuDisplay = 0
     end
-    germanSide = { active = function() return player.gameType == 1 and player.gsSide == "german" end }
+    germanSide = { active = function() return player.gameType == 1 and player.gsSide == "german" end,
+        atRecordedPrice = function(_, fn, ...) return fn(...) end } -- (1.0: script_costume.lua's, books what was paid)
     assert(loadfile(BASE .. "script_hardMode.lua"))()
     assert(loadfile(BASE .. "script_reinforcements.lua"))()
     local G = germanSide

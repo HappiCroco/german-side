@@ -5,7 +5,8 @@
 local HERE = (love.filesystem.getSource():gsub("\\", "/"):gsub("/+$", ""))
 local BASE = HERE .. "/../../"
 local WORKSPACE = HERE:gsub("/GitHub/german%-side/tests/radioGame$", "")
-local HEADLESS = WORKSPACE .. "/GitHub/mnb-qm-mods/tools/vcBot/headless.lua"
+local HEADLESS = os.getenv("MNB_HEADLESS") or (WORKSPACE .. "/GitHub/mnb-qm-mods/tools/vcBot/headless.lua")
+if not io.open(HEADLESS, "rb") then HEADLESS = HERE .. "/../../../mnb-qm-mods/tools/vcBot/headless.lua" end
 
 function love.load()
     local ok = true
@@ -21,7 +22,8 @@ function love.load()
     mnb2SubDeploy1Button()
     assert(player.gameState == 0 and player.gameType == 1, "Classic did not start")
     player.gsSide = "german"
-    germanSide = { active = function() return player.gameType == 1 end }
+    germanSide = { active = function() return player.gameType == 1 end,
+        spendTP = function(n) player.tp = player.tp - n end } -- (1.0: script_costume.lua's, books the spend too)
     assert(loadfile(BASE .. "script_radio.lua"))()
     local G = germanSide
 
@@ -215,8 +217,11 @@ function love.load()
         if not (a and b and b < a) then inOrder = false end
     end
     check(inOrder, "the vehicle buttons stand in our order, right to left")
-    check(xOf.mnb2CallAmbulance == 1137 and xOf.mnb2CallChurchill == 487 and xOf.mnb2Back == 437,
-        "the ambulance at the right end, the Tiger at the left, the back button after it")
+    -- (1.0 has the Priest, our Wespe, as a 15th button: the Tiger is at 437 now, the back button at 387)
+    check(xOf.mnb2CallAmbulance == 1137 and xOf.mnb2CallPriest == 537 and xOf.mnb2CallChurchill == 437 and xOf.mnb2Back == 387,
+        "the ambulance at the right end, the Tiger at the left, the back button after it: "
+        .. tostring(xOf.mnb2CallAmbulance) .. ", " .. tostring(xOf.mnb2CallPriest) .. ", "
+        .. tostring(xOf.mnb2CallChurchill) .. ", " .. tostring(xOf.mnb2Back))
     local hoverOk7, clickOk7, bad7 = slotsMatch(7, G.VEHICLE_ORDER)
     check(hoverOk7, "vehicles: each slot describes its own button: " .. tostring(bad7))
     check(clickOk7, "vehicles: each slot calls its own button: " .. tostring(bad7))

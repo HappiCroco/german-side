@@ -7,7 +7,8 @@
 local HERE = (love.filesystem.getSource():gsub("\\", "/"):gsub("/+$", ""))
 local BASE = HERE .. "/../../"
 local WORKSPACE = HERE:gsub("/GitHub/german%-side/tests/buildGame$", "")
-local HEADLESS = WORKSPACE .. "/GitHub/mnb-qm-mods/tools/vcBot/headless.lua"
+local HEADLESS = os.getenv("MNB_HEADLESS") or (WORKSPACE .. "/GitHub/mnb-qm-mods/tools/vcBot/headless.lua")
+if not io.open(HEADLESS, "rb") then HEADLESS = HERE .. "/../../../mnb-qm-mods/tools/vcBot/headless.lua" end
 
 function love.load()
     local ok = true
@@ -90,6 +91,26 @@ function love.load()
 
     -- a Gebüsch: the game's own bush, with the game's own sight rules
     local bx, by = 9000, 200
+    -- (the map's own trees, rocks and ruins come by chance, and one in the way would hide a man too:
+    -- the row of the scene is the first with nothing of the map's on the sight line)
+    local function blockedAt(sx, sy)
+        local function near(list, reach)
+            for _, f in ipairs(list) do
+                if math.sqrt((f.x - sx) ^ 2 + (f.y - sy) ^ 2) < reach(f) then return true end
+            end
+            return false
+        end
+        return near(player.forest, function(f) return f.radius + 20 end)
+            or near(player.rocks, function(f) return 50 * f.size / 10 + 20 end)
+            or near(player.losBlockers, function(f) return f.radius + 20 end)
+            or near(player.deployedVehicles, function() return 120 end)
+            or insideBunker2(sx, sy) == true or insideBuilding2(sx, sy) > 0
+    end
+    for y = 200, 650, 30 do
+        local free = true
+        for sx = bx - 40, bx + 440, 10 do free = free and not blockedAt(sx, y) end
+        if free then by = y break end
+    end
     local bush = G.plantBush(bx, by, 6, 5)
     print(string.format("bush: type %d, size %d, radius %d", bush.type, bush.size, bush.radius))
     -- (stand-ins for one of your men and an American: a real soldier of each side, moved)
@@ -103,7 +124,9 @@ function love.load()
         return setmetatable({ x = x, y = y }, { __index = faction == "allied" and yours or theirs })
     end
     local hidden, outside, american = man("allied", bx, by), man("allied", bx + 200, by), man("axis", bx + 400, by)
-    check(los2(american, outside) and not los2(american, hidden), "an American sees your man in the open, not the one in the bush")
+    local seesOutside, seesHidden = los2(american, outside), los2(american, hidden)
+    check(seesOutside and not seesHidden, "an American sees your man in the open, not the one in the bush: "
+        .. tostring(seesOutside) .. ", " .. tostring(seesHidden))
     check(not los2(hidden, american), "and the man in the bush can't see out either (the game's rule)")
     check(los2(man("axis", bx + 40, by), hidden), "an American who comes within 50 px sees him")
     local okBush, berr = pcall(function()

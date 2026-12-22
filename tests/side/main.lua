@@ -1,9 +1,11 @@
 -- germanSide side switch and the two Classic careers:  lovec tests/side
--- Runs script_side.lua against small copies of the game's save flow (menu_classicButton,
--- the end of a match in postMNB2Mission, Options > reset Classic) with the game's own
--- serializer, in a test save folder (LÖVE identity germanSideSideTest), never the game's.
+-- Runs script_side.lua against small copies of the game's save flow (1.0: ProfileStore, and
+-- menu_classicButton as trenchMenu.lua's enter loads the Classic save through it, the end of a
+-- match in postMNB2Mission, Options > reset Classic) with the game's own serializer, in a
+-- test save folder (LÖVE identity germanSideSideTest), never the game's.
+-- (tests/side10 has the same flow in plain LuaJIT; this one adds the real serializer and files.)
 local BASE = (love.filesystem.getSource():gsub("[/\\]+$", "")) .. "/../../"
-local VANILLA = BASE .. "../../vanilla-src/"
+local VANILLA = (os.getenv("MNB_VANILLA_DIR") or (BASE .. "../../vanilla-src")) .. "/"
 local fs = love.filesystem
 
 function love.load()
@@ -22,19 +24,46 @@ function love.load()
         player.trenchSkill, player.abilityPreShop, player.ui_gameStarted = { "deck" }, {}, 0
         player.name = "fresh" .. fresh
     end
-    -- menu_classicButton, cut down: save the menu profile, load (or make) the Classic
-    -- save, then the line our qm.toml patches in, then the best-wave hand-over.
+    -- the game's ProfileStore, cut down (includes/profileStore.lua): files, and the save upgrades
+    -- run on whatever load hands out (counted in `upgraded`)
+    ProfileStore = {}
+    function ProfileStore.load(slot)
+        if not fs.getInfo(slot) then return nil, "missing" end
+        local p = fs.load(slot)()
+        p.bloop = 0
+        ProfileStore.upgrade(p)
+        return p
+    end
+    function ProfileStore.loadOrNew(slot)
+        local p = ProfileStore.load(slot)
+        if p then return p end
+        local previous = player
+        player = {}
+        newProfile()
+        player.bloop = 0
+        ProfileStore.upgrade(player)
+        p = player
+        player = previous
+        p.gameType = slot == "saveMNB2.lua" and 1 or 0
+        p.gameState = 1
+        return p
+    end
+    function ProfileStore.save(slot, p)
+        fs.write(slot, ser(p))
+        return true
+    end
+    function ProfileStore.upgrade(p) p.upgraded = (p.upgraded or 0) + 1 end
+    -- menu_classicButton, cut down (trenchMenu.lua's enter): load the Classic save, save the
+    -- menu profile, make the Classic save when there is none, then the best-wave hand-over.
+    -- (script_side.lua wraps ProfileStore.load: the side is picked as the save loads.)
     function menu_classicButton()
-        fs.write("saveMNB3.lua", ser(player))
-        if fs.getInfo("saveMNB2.lua") then
-            player = fs.load("saveMNB2.lua")()
-            player.gameType = 1
-        else
-            newProfile()
-            player.gameState, player.gameType = 1, 1
-            fs.write("saveMNB2.lua", ser(player))
-        end
-        germanSide.pickClassicSide()
+        local classic = ProfileStore.load("saveMNB2.lua")
+        ProfileStore.save("saveMNB3.lua", player)
+        local fresh = not classic
+        if fresh then classic = ProfileStore.loadOrNew("saveMNB2.lua") end
+        classic.gameType = 1
+        if fresh then ProfileStore.save("saveMNB2.lua", classic) end
+        player = classic
         if mnb3Tomnb2_maxWave ~= nil then player.maxWave = mnb3Tomnb2_maxWave end
     end
     -- the end of a Classic match (postMNB2Mission): write the Classic save, back to the
@@ -57,7 +86,12 @@ function love.load()
     function op_resetClassicButton()
         fs.remove("saveMNB2.lua")
         player.maxWave, player.mnb2Experience = 0, 0
+        return true
     end
+    -- QuarterMaster's Settings page (1.0): the side is picked there, the main menu applies it
+    local option
+    QM = { Menu = { registerOption = function(mod, name, def) option = { mod = mod, def = def } end } }
+    love.update = function() end
     local function active() return player.gameType == 1 and player.gsSide == "german" end
     local function noNesting()
         local t = fs.load("saveMNB2.lua")()
@@ -75,7 +109,12 @@ function love.load()
         ribs = { 1, 67, 20, 107 }, trenchSkill = { "usDeck" }, abilityPreShop = {} }
     mnb3Tomnb2_maxWave = player.maxWave
 
-    -- the menu buttons
+    -- the option on QuarterMaster's page
+    check(option and option.mod == "german-side" and option.def.id == "playClassicAs" and option.def.default == nil,
+        "the side option is registered under the mod id, with no default")
+    check(option.def.get() == "us", "it shows the save's side")
+
+    -- the menu buttons (kept for the co-op's page; nothing draws them on 1.0)
     menuPage, buttons = 1, {}
     Button = { new = function(x, y, w, h, label) return { X = x, Y = y, label = label } end }
     G.registerMenuButtons()
@@ -111,13 +150,19 @@ function love.load()
     germanSideUsButton()
     check(player.maxWave == 288 and player.mnb2Experience == 5000 and has(player.ribs, 107) and not has(player.ribs, 61),
         "menu shows the US numbers again")
+    local ridden = fs.load("saveMNB2.lua")().gsOther.upgraded or 0
     menu_classicButton()
+    check(player.upgraded > ridden, "the career that rode inside went through the save upgrades as it came on top")
     check(not active() and player.name == "usCareer" and player.maxWave == 288, "US career back on top, untouched")
     check(player.gsOther and player.gsOther.name == "fresh1" and player.gsOther.maxWave == 15, "German career rides inside")
     endMatch()
 
-    -- the Germans again: the same German career, not a new one
-    germanSideGermanButton()
+    -- the Germans again, picked on QuarterMaster's page (applied on the main menu's next frame):
+    -- the same German career, not a new one
+    option.def.set("german")
+    check(player.gsWantSide ~= "german", "the pick waits for the main menu's frame")
+    love.update(0.016)
+    check(player.gsWantSide == "german" and option.def.get() == "german", "applied on the main menu")
     menu_classicButton()
     check(active() and player.name == "fresh1" and player.maxWave == 15, "German career kept between switches")
     endMatch()

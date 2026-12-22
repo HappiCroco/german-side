@@ -148,6 +148,8 @@ function love.load()
     for i = 1, 4 do check(type(menuIcons[i]) == "userdata", "buy menu shows our icon " .. i) end
     check(churchillIcon == "game churchill" and officer_skill_3 == "game stuart", "the game's icons back after the menu")
     -- every button of both menus: ours while the menu draws, the game's after
+    -- (1.0's Priest button wears the game's Wespe picture in the round badge: a stand-in for it)
+    _G.wespeBody = love.graphics.newCanvas(8, 8)
     for menu, list in pairs(germanSide.MENU_ICONS) do
         for name in pairs(list) do if rawget(_G, name) == nil then _G[name] = "game " .. name end end
         mnb2MenuDisplay = menu
