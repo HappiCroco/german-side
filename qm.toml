@@ -59,7 +59,7 @@
 # Needs no other mod. The mod.json id is german-side (the registry wants lowercase ids);
 # the Lua global and the module names stay germanSide.
 [manifest]
-version = "0.22.0"
+version = "0.22.1"
 priority = 25
 
 [publish]
@@ -388,6 +388,29 @@ target = "includes/ai.lua"
 pattern = 'if(player.deployedVehicles[i].tag == "panzer4" or player.deployedVehicles[i].tag == "stug" or (player.deployedVehicles[i].tag == "sdkfz222"*'
 position = "at"
 payload = 'if(not (germanSide and germanSide.keepsMoving and germanSide.keepsMoving(player.deployedVehicles[i])) and (player.deployedVehicles[i].tag == "panzer4" or player.deployedVehicles[i].tag == "stug" or (player.deployedVehicles[i].tag == "sdkfz222" and player.deployedVehicles[i].gunner > 0) or player.deployedVehicles[i].tag == "tiger" or (player.deployedVehicles[i].tag == "flakPanzer" and player.deployedVehicles[i].gunner > 0) or (player.deployedVehicles[i].tag == "kubel" and player.deployedVehicles[i].gunner > 0))) then'
+match_indent = true
+times = 1
+
+# The game sends a German vehicle whose gunner died to the map's east end, its own side's rear: your
+# Flakpanzer drove off through the Americans. Yours stays where you put it, till a crewman gets in
+# (germanSide.keepsMoving again: your German machines). Two lines: it saw a vehicle, it saw a man.
+[[patches]]
+[patches.pattern]
+id = "germanSide-gunnerlessStaysVehicle"
+target = "includes/ai.lua"
+pattern = 'if(player.deployedVehicles[i].tag == "bike" or player.deployedVehicles[i].tag == "sdkfz2" or player.deployedVehicles[i].tag == "flakPanzer" or player.deployedVehicles[i].tag == "sdkfz222" or player.deployedVehicles[i].tag == "puma"  or player.deployedVehicles[i].tag == "sdkfz2Boxed" or player.deployedVehicles[i].tag == "kubel") then'
+position = "at"
+payload = 'if(not (germanSide and germanSide.keepsMoving and germanSide.keepsMoving(player.deployedVehicles[i])) and (player.deployedVehicles[i].tag == "bike" or player.deployedVehicles[i].tag == "sdkfz2" or player.deployedVehicles[i].tag == "flakPanzer" or player.deployedVehicles[i].tag == "sdkfz222" or player.deployedVehicles[i].tag == "puma" or player.deployedVehicles[i].tag == "sdkfz2Boxed" or player.deployedVehicles[i].tag == "kubel")) then'
+match_indent = true
+times = 1
+
+[[patches]]
+[patches.pattern]
+id = "germanSide-gunnerlessStaysMan"
+target = "includes/ai.lua"
+pattern = 'if(player.deployedVehicles[i].tag == "bike" or player.deployedVehicles[i].tag == "sdkfz2" or player.deployedVehicles[i].tag == "flakPanzer" or player.deployedVehicles[i].tag == "sdkfz222"  or player.deployedVehicles[i].tag == "sdkfz2Boxed" or player.deployedVehicles[i].tag == "kubel") then'
+position = "at"
+payload = 'if(not (germanSide and germanSide.keepsMoving and germanSide.keepsMoving(player.deployedVehicles[i])) and (player.deployedVehicles[i].tag == "bike" or player.deployedVehicles[i].tag == "sdkfz2" or player.deployedVehicles[i].tag == "flakPanzer" or player.deployedVehicles[i].tag == "sdkfz222" or player.deployedVehicles[i].tag == "sdkfz2Boxed" or player.deployedVehicles[i].tag == "kubel")) then'
 match_indent = true
 times = 1
 

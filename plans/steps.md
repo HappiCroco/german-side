@@ -713,6 +713,9 @@ engine.
       counter battery and HQ, taunt and yield, the Brandenburgers, the end letter; the misses are the
       Avenger star; Kampfgeist's icon the Iron Cross.
     - Wounded Americans (1-10 health) can be taken prisoner ("Gefangen!", G.SPOILS.captureWounded).
+27. **0.22.1: Flakpanzer without a gunner** (2026-12-22; owner: "just let the player move it"): the game sends a
+    German vehicle with a dead gunner to x 14000, its rear, so yours drove into the Americans. Two patches in qm.toml
+    (germanSide-gunnerlessStays...) skip that for your machines (G.keepsMoving); a crewman near it takes the gun again.
 26. **0.22.0: the Americans answer your army, British commandos** (2026-12-22; script_crowd.lua). The owner's aim: "to kill
     Volkssturm spam", but as "more of a show and a spook than actually harm".
     - Calls: each chance comes 50% of the time (was always), never the same kind twice in a wave. Two thirds and more are
