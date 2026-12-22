@@ -131,6 +131,11 @@ function love.load()
     check(called == 0, "no call with no attacker near")
     local yank = { faction = "axis", x = 1600, y = 300, dead = 0, health = 100 }
     table.insert(player.deployedTroops, yank)
+    local running = germanSide.paused
+    germanSide.paused = function() return true end
+    love.update(2.1)
+    check(called == 0, "paused: he keeps quiet")
+    germanSide.paused = running
     love.update(2.1)
     check(called == 1 and buffs[1] == "iron cross" and #player.iconCue == 2 and player.iconCue[1].name == "ironCross",
         "the officer's Iron Cross call: the game's buff and the cross over him and his man")

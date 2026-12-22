@@ -196,6 +196,7 @@ local steadyTimer, mimicTimer = 0, 0
 local vanillaUpdate = love.update
 function love.update(dt, ...)
     local results = { vanillaUpdate(dt, ...) }
+    if G.paused and G.paused() then return unpack(results) end
     if on() then
         while pendingVolks > 0 do
             pendingVolks = pendingVolks - 1

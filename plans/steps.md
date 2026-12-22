@@ -713,6 +713,15 @@ engine.
       counter battery and HQ, taunt and yield, the Brandenburgers, the end letter; the misses are the
       Avenger star; Kampfgeist's icon the Iron Cross.
     - Wounded Americans (1-10 health) can be taken prisoner ("Gefangen!", G.SPOILS.captureWounded).
+25. **0.21.2 (2026-12-22): engineers slowed, players' reports.**
+    - Engineers (script_engineers.lua): a barricade is 24 s of one man's work, the bunker 56 s more and only with two men
+      at it (40 s in all for two); never within 500 px of your men, looked at while they dig too; a burning man drops his
+      work or his place. No trenches for the enemy (Pionier.tryTrench); the shell scrape stays (owner).
+    - G.paused (script_side.lua): what keeps time or speaks of ours asks it, since love.update runs on while the game is
+      paused (the officer's Iron Cross call through the pause screen).
+    - G.gunnersFollow (script_vehicles.lua): a gun without a turret keeps its gunner on his own side (the Pak 38).
+    - The Beute crate has its own picture (script_beute.lua, `lovec tools/beutePreview`), 15 px.
+    - Not built, owner's idea: one American HQ far behind their line, to hunt down.
 24. **0.21.1 (2026-12-22): the settings can be reached on game 1.0.** QuarterMaster 2.5.0 neither draws
     its settings page there nor puts a way to it on the main menu, so without the co-op mod nobody could pick a side.
     script_qmMenu.lua does both (the same file as the co-op's coop_qmmenu.lua: keep them identical; it stands back when

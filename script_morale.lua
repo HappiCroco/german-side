@@ -195,8 +195,10 @@ end
 local vanillaUpdate = love.update
 function love.update(dt, ...)
     local results = { vanillaUpdate(dt, ...) }
-    G.updateRouts(dt)
-    G.updateCharges(dt)
+    if not (G.paused and G.paused()) then
+        G.updateRouts(dt)
+        G.updateCharges(dt)
+    end
     return unpack(results)
 end
 

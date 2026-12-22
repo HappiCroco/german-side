@@ -247,7 +247,15 @@ function love.load()
                     if not (walk and cost < 5) then holdOnBarricade = string.format("%d,%d cost %s", h.targetx, h.targety, tostring(cost)) end
                 end
             end
-            if w and w.stage >= 2 and not trenchAt then trenchAt = step / 10 end
+            if w and w.stage >= 2 and not trenchAt then
+                trenchAt = step / 10
+                -- (the first riflemen may be past it by now, and nobody is called back: the next ones)
+                for i = 1, 3 do
+                    spawnAxisTroops(w.x + 150, w.y - 80 + i * 40, "")
+                    local d = player.deployedTroops[#player.deployedTroops]
+                    d.x, d.y, d.targetx, d.targety, d.health, d.maxHealth = w.x + 150, w.y - 80 + i * 40, w.x + 150, w.y - 80 + i * 40, 5000, 5000
+                end
+            end
             if trenchAt and step / 10 > trenchAt + 15 then break end
         end
     end)
@@ -269,8 +277,10 @@ function love.load()
     -- they stay and shoot (TrueSight deciding what they see): 30 s with your men in sight
     if w and trenchAt then
         local watch = {}
-        for _, h in ipairs(w.holders) do
-            watch[h] = { x = h.x, y = h.y, walked = 0, shots = 0, ammo = h.weapon and h.weapon.ammo or 0 }
+        for _, h in ipairs(w.holders) do -- (those in their places: a man may still be on his way in)
+            if math.sqrt((h.x - h.gsPlaceX) ^ 2 + (h.y - h.gsPlaceY) ^ 2) < 30 then
+                watch[h] = { x = h.x, y = h.y, walked = 0, shots = 0, ammo = h.weapon and h.weapon.ammo or 0 }
+            end
         end
         local verbose = os.getenv("GS_VERBOSE")
         for step = 1, 300 do

@@ -202,6 +202,7 @@ G.MORE_TIPS[G.HORSE_CART.tip] = true
 local vanillaUpdate = love.update
 function love.update(dt, ...)
     local results = { vanillaUpdate(dt, ...) }
+    if G.paused and G.paused() then return unpack(results) end
     if on() then
         for i = #pending, 1, -1 do
             pending[i].timer = pending[i].timer - (dt or 0)

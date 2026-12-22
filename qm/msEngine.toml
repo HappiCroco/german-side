@@ -11,7 +11,7 @@
 # game's line is wrapped once however many mods carry the engine. The extra line
 # after a body is left on the ground only sets the same field again.
 [manifest]
-version = "0.21.1"
+version = "0.21.2"
 priority = 25
 
 # (each patch has an id: without one QuarterMaster numbers them per target, and

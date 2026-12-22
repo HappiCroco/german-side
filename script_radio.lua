@@ -443,7 +443,7 @@ end
 local vanillaUpdate = love.update
 function love.update(dt, ...)
     local results = { vanillaUpdate(dt, ...) }
-    if #goliaths > 0 then G.updateGoliaths(dt) end
+    if #goliaths > 0 and not (G.paused and G.paused()) then G.updateGoliaths(dt) end
     return unpack(results)
 end
 

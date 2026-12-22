@@ -364,6 +364,6 @@ local vanillaUpdate = love.update
 function love.update(dt, ...)
     local results = { vanillaUpdate(dt, ...) }
     G.watchRangers()
-    G.reloadBazookas(dt)
+    if not (G.paused and G.paused()) then G.reloadBazookas(dt) end
     return unpack(results)
 end

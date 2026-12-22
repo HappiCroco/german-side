@@ -15,9 +15,8 @@
 -- Who: from wave ENGINEERS.fromWave each wave has ENGINEERS.waveChance % to bring a team of
 --   ENGINEERS.team; the "Combat engineers" blitz (script_blitz.lua) brings more.
 -- Since game 1.0 the game also makes some of the attackers' riflemen Pioniers (pionier.lua), who
---   dig the game's own hasty trenches. They are kept (Gamiseus, 2026-12-21: "they still do the
---   functionality of building trenches"), drawn and named as American combat engineers
---   (script_costume.lua, script_names.lua), and never taken as holders here.
+--   are drawn and named as American combat engineers (script_costume.lua, script_names.lua) and never
+--   taken as holders here. They dig no trenches in your battles (owner, 2026-12-22; below).
 -- Where (G.pickWorkSite), scored over a grid in front of your line:
 --   + where Americans have been dying (a death map that fades, half life deathHalfLife s):
 --     they dig in on the approaches you have been killing them on;
@@ -39,10 +38,11 @@ local G = germanSide
 
 G.ENGINEERS = {
     fromWave = 10, waveChance = 25, team = 2,     -- the teams the waves bring
-    band = { 350, 1200 }, step = 100, rows = { 80, 640, 80 }, -- where they look, ahead of your front line
+    band = { 550, 1300 }, step = 100, rows = { 80, 640, 80 }, -- where they look, ahead of your front line
     behind = 200,        -- ... and no further back than this behind their own leading men
-    sight = 750, seeMax = 3, tooClose = 320, apart = 260,
-    foxhole = 8, trench = 25,                       -- seconds of one man's work: the barricade, then the bunker
+    sight = 800, seeMax = 3, tooClose = 500, apart = 400,
+    foxhole = 24, trench = 56,                      -- seconds of one man's work: the barricade, then the bunker
+    diggers = 2,         -- a bunker takes this many at once (40 s in all); more don't make it go faster
     holders = 5, holdReach = 300,
     holdBehind = 40,     -- a holder is only taken from men at the work or behind it (never pulled back)
     blindRelease = 6,    -- seconds a work must see none of your men before its holders are let go
@@ -59,6 +59,9 @@ G.ENGINEERS = {
 -- all go the moment it saw none of your men (a man stepping into a bush, smoke): in, out, in.
 -- Now a site is near their leading men (frontWeight, behind), and holding has a memory
 -- (holdBehind, blindRelease, holdAgain).
+-- Owner, 2026-12-22: "building way too fast. They're building way too close. And apparently they can
+-- build while being set in flames": three times the work and further from your men, checked while
+-- they dig too (your men may have come nearer since); a burning man drops his work and his place.
 
 local function on()
     if not (G.active and G.active() and type(player) == "table" and player.gameType == 1 and player.mnb2SubGame ~= 8
@@ -72,6 +75,8 @@ local function alive(d)
     return type(d) == "table" and d.dead == 0 and (tonumber(d.health) or 0) > 10 and type(d.x) == "number"
         and type(d.y) == "number"
 end
+
+local function burning(d) return (tonumber(d.onFire) or 0) > 0 end
 
 local function dist2(ax, ay, bx, by)
     return (ax - bx) ^ 2 + (ay - by) ^ 2
@@ -101,7 +106,7 @@ end
 function G.keepPlaces()
     for _, w in ipairs(G.works) do
         for _, h in ipairs(w.holders) do
-            if h.gsPlaceX and (h.targetx ~= h.gsPlaceX or h.targety ~= h.gsPlaceY) then
+            if h.gsPlaceX and not burning(h) and (h.targetx ~= h.gsPlaceX or h.targety ~= h.gsPlaceY) then
                 h.targetx, h.targety = h.gsPlaceX, h.gsPlaceY
             end
         end
@@ -291,7 +296,16 @@ end
 local function badGround(x, y)
     if type(insideBuilding2) == "function" and insideBuilding2(x, y) ~= -1 then return true end
     if type(inWater) == "function" and inWater({ x = x, y = y }) then return true end
+    if type(fireNearby) == "function" and fireNearby(x, y) then return true end
     return coveredAlready(x, y)
+end
+
+-- one of your men within `reach` of a spot
+local function yoursNear(x, y, reach, men)
+    for _, m in ipairs(men or yourMen()) do
+        if dist2(m.x, m.y, x, y) < reach ^ 2 then return true end
+    end
+    return false
 end
 
 -- the best place for a new work, or nil
@@ -420,15 +434,25 @@ function G.updateEngineers(dt)
     local E = G.ENGINEERS
     G.fadeDeaths(dt)
     G.pickWait = (G.pickWait or 0) - (dt or E.check)
+    -- your men came near an unfinished work: a marked site is given up, a barricade stays one
+    local men = yourMen()
+    for i = #G.works, 1, -1 do
+        local w = G.works[i]
+        w.near, w.digging = w.stage < 2 and yoursNear(w.x, w.y, E.tooClose, men), 0
+        if w.near then
+            for _, d in ipairs(player.deployedTroops) do if d.gsWork == w then d.gsWork = nil end end
+            if w.stage == 0 then table.remove(G.works, i) end
+        end
+    end
     for _, e in ipairs(engineers()) do
         local w = e.gsWork
-        if w and w.stage >= 2 then e.gsWork, w = nil, nil end -- done: he holds it like the rest
-        if not w then
+        if w and (w.stage >= 2 or burning(e)) then e.gsWork, w = nil, nil end -- done: he holds it like the rest
+        if not w and not burning(e) then
             -- help with the nearest unfinished work first; a new site only when there is none
             local best, bd
             for _, other in ipairs(G.works) do
                 local d2 = dist2(other.x, other.y, e.x, e.y)
-                if other.stage < 2 and (not bd or d2 < bd) then best, bd = other, d2 end
+                if other.stage < 2 and not other.near and (not bd or d2 < bd) then best, bd = other, d2 end
             end
             if best then
                 e.gsWork = best
@@ -455,10 +479,14 @@ function G.updateEngineers(dt)
                     w.smoked = true
                     G.screenWork(e, w)
                 elseif e.pinned ~= 1 then
-                    dig(w, dt or E.check)
+                    w.digging = (w.digging or 0) + 1
                 end
             end
         end
+    end
+    for _, w in ipairs(G.works) do
+        local n = math.min(w.digging or 0, E.diggers)
+        if n > 0 and (w.stage == 0 or n >= E.diggers) then dig(w, n * (dt or E.check)) end -- (one man alone: the barricade only)
     end
     G.holdWorks(dt)
 end
@@ -506,7 +534,7 @@ function G.holdWorks(dt)
             local letGo = w.blind >= E.blindRelease
             for i = #w.holders, 1, -1 do
                 local h = w.holders[i]
-                if not alive(h) or h.faction ~= "axis" or h.gsRout or letGo then
+                if not alive(h) or h.faction ~= "axis" or h.gsRout or letGo or burning(h) then
                     if alive(h) and letGo then -- nothing to hold for: push on
                         h.momentum = 50
                         h.patrolTimer = 0 -- (the game's AI moves him again at once)
@@ -522,7 +550,7 @@ function G.holdWorks(dt)
                     if #w.holders >= E.holders then break end
                     -- (not the game's Pioniers, 1.0: they have works of their own to dig)
                     if d.faction == "axis" and alive(d) and not d.gsRout and not d.gsHolding and not d.gsWork
-                        and d.pionier ~= 1
+                        and d.pionier ~= 1 and not burning(d)
                         and d.x >= w.x - E.holdBehind and (tonumber(d.gsHoldAgain) or 0) <= now
                         and dist2(d.x, d.y, w.x, w.y) < reach2 then
                         d.gsHolding = w
@@ -563,6 +591,24 @@ function spawnMNB2Wave(...)
     return unpack(results)
 end
 
+-- The enemy digs no trenches in your battles: the game's can't be blown up (their `imunity`) and
+-- never go away (owner, 2026-12-22: "why are we adding trenches with indestructible cover for the
+-- enemy"). The game's own Pioniers (pionier.lua) keep their other jobs (Panzerfausts, repairs,
+-- depots). The shell scrape of a man with a shovel stays (owner: "the shell scrape is fine").
+local okPionier, Pionier = pcall(require, "includes/pionier")
+if okPionier and type(Pionier) == "table" and type(Pionier.tryTrench) == "function" and type(Pionier.update) == "function" then
+    local vanillaTrench, vanillaPionier = Pionier.tryTrench, Pionier.update
+    function Pionier.tryTrench(s, ...)
+        if on() then return false end
+        return vanillaTrench(s, ...)
+    end
+    function Pionier.update(s, ...)
+        local job = s.pionierJob
+        if job and (job.phase == "approach" or job.phase == "dig") and on() then s.pionierJob = nil end -- (from a save)
+        return vanillaPionier(s, ...)
+    end
+end
+
 -- a new battle: no works, no deaths remembered
 local lastMap
 local timer = 0
@@ -573,6 +619,7 @@ function love.update(dt, ...)
         lastMap = player.deco
         G.works, G.deathMap = {}, {}
     end
+    if G.paused and G.paused() then return unpack(results) end
     timer = timer + (dt or 0)
     if #G.works > 0 and on() then G.keepPlaces() end
     if timer >= G.ENGINEERS.check then

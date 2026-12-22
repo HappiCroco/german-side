@@ -181,7 +181,7 @@ function love.update(dt, ...)
     local results = { vanillaUpdate(dt, ...) }
     if on() then
         G.turnInIntel()
-        timer = timer + (dt or 0)
+        if not (G.paused and G.paused()) then timer = timer + (dt or 0) end
         if timer >= G.TURNCOAT.check then
             G.updateIntelCarriers(timer)
             timer = 0

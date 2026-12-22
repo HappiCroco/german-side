@@ -66,8 +66,8 @@ campaign is kept beside it. The briefings and the squad screen are still America
   truck-borne GIs and more) come about twice as often as the game's. Their Scouts lay a smoke wall as they come in.
   A carrier of actionable intel who sees your men bunched up turns them into partisans. From wave 10 their combat
   engineers come too: under smoke, by their leading men, they put up a barricade and then a wooden bunker where
-  your fire has hurt them most, and hold it. A shell or grenade blows them apart. From wave 5 a few of their
-  riflemen are engineers who dig hasty trenches on the way in.
+  your fire has hurt them most, and hold it. A shell or grenade blows them apart.
+  They never dig trenches.
 
 ## Co-op
 

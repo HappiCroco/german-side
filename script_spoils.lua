@@ -5,8 +5,8 @@
 -- a refund for a man walked off the left edge) was tuned for the US side. Two ways to
 -- earn more, both for doing the dangerous things this side is about:
 -- 1. Beute: a dead American may drop a crate of captured US supplies (SPOILS.beuteChance
---    %), a loot crate like the game's (player.lootables "loot_Beute", the game's K-ration
---    picture, 60 s on the ground). A man who picks it up (walk over it, or select him and
+--    %), a loot crate like the game's (player.lootables "loot_Beute", drawn by script_beute.lua,
+--    beuteLife s on the ground). A man who picks it up (walk over it, or select him and
 --    click it, as any loot) gets +1 TP, through the game's giveTp.
 -- 2. Gefangene: an American who broke (script_morale.lua: routing, or still shaken and
 --    keeping to cover after it) gives himself up when one of your men reaches him
@@ -51,7 +51,7 @@ local function ready()
     if rawget(_G, "loot_" .. G.BEUTE) == nil then
         local ration = rawget(_G, "loot_ration")
         if not ration then return false end
-        _G["loot_" .. G.BEUTE] = ration
+        _G["loot_" .. G.BEUTE] = G.beutePicture and G.beutePicture() or ration -- (script_beute.lua)
     end
     if rawget(_G, "lootText_" .. G.BEUTE) == nil then
         _G["lootText_" .. G.BEUTE] = "Beute: captured American supplies, +" .. G.SPOILS.beuteTp .. " TP"

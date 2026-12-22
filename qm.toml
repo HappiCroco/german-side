@@ -59,7 +59,7 @@
 # Needs no other mod. The mod.json id is german-side (the registry wants lowercase ids);
 # the Lua global and the module names stay germanSide.
 [manifest]
-version = "0.21.1"
+version = "0.21.2"
 priority = 25
 
 [publish]
@@ -237,6 +237,12 @@ name = "includes/mods/germanSide/ranks"
 source = "script_ribbons.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/ribbons"
+
+[[patches]]
+[patches.module]
+source = "script_beute.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/beute"
 
 [[patches]]
 [patches.module]
@@ -433,6 +439,7 @@ require("includes/mods/germanSide/flakPanzer")
 require("includes/mods/germanSide/morale")
 require("includes/mods/germanSide/ranks")
 require("includes/mods/germanSide/ribbons")
+require("includes/mods/germanSide/beute")
 require("includes/mods/germanSide/spoils")
 require("includes/mods/germanSide/crowd")
 require("includes/mods/germanSide/blitz")

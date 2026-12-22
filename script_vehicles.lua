@@ -459,10 +459,25 @@ function G.turretEnemyStugs()
     return n
 end
 
+-- A gun without a turret turns with its hull, but the game draws its gunner at the turret's angle and
+-- keeps that in step for a few tags only (ai.lua ~3492: the Pak 36, the bike...). Your Pak 38 (the M5)
+-- spawns at 0 and turns to face the enemy: its gunner stayed behind, half a turn off, on the same
+-- wheel as the other man (a player, 2026-12-22: "both were huddled around the left wheel").
+function G.gunnersFollow()
+    local list = type(player) == "table" and player.deployedVehicles
+    if type(list) ~= "table" then return end
+    for _, v in ipairs(list) do
+        if type(v) == "table" and v.bodyGun == 1 and v.turret == 0 and v.rotation then v.turretCurrentAngle = v.rotation end
+    end
+end
+
 local vanillaLoveUpdate = love.update
 function love.update(...)
     G.updateVehicleButtons()
-    if active() then G.turretEnemyStugs() end
+    if active() then
+        G.turretEnemyStugs()
+        G.gunnersFollow()
+    end
     if vanillaLoveUpdate then return vanillaLoveUpdate(...) end
 end
 

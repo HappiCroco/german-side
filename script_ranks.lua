@@ -316,8 +316,10 @@ function love.update(dt, ...)
                 promote(d)
                 hurry(d, "skill1Timer", "gsSeen1")
                 hurry(d, "skill2Timer", "gsSeen2")
-                if d.gsOrderWait then d.gsOrderWait = d.gsOrderWait - (dt or 0) end
-                maybeIronCross(d, dt or 0)
+                if not (G.paused and G.paused()) then
+                    if d.gsOrderWait then d.gsOrderWait = d.gsOrderWait - (dt or 0) end
+                    maybeIronCross(d, dt or 0)
+                end
             end
         end
     end

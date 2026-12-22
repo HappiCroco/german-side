@@ -22,6 +22,13 @@
 germanSide = germanSide or {}
 local G = germanSide
 
+-- The game stops its battle while paused by not calling its own update; love.update still runs, and
+-- with it everything of ours behind it. What keeps time or speaks asks this first (a player,
+-- 2026-12-22: "my volkssturm officer just yelled at me through the pause screen").
+function G.paused()
+    return (tonumber(rawget(_G, "pause")) or 0) ~= 0
+end
+
 G.SIDES = {
     us = { name = "U.S. Army", tip = "Play Classic as the U.S. Army: the game as it is" },
     german = { name = "Wehrmacht", tip = "Play Classic as the Germans: their own career" },
