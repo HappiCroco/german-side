@@ -131,6 +131,25 @@ function love.load()
     for _, d in ipairs(turned) do if d.faction == "axis" then stillAxis = stillAxis + 1 end end
     check(stillAxis == #turned, "they stay on the Americans' side")
 
+    -- a man with endless grenades (a Brandenburger, or bought) goes over and dies: the game drops all
+    -- 9999 for an American; with script_crowd.lua's dropLoot none, and a normal man's still drop
+    local function dropped(frags)
+        grunts(1)
+        local d = player.deployedTroops[#player.deployedTroops]
+        d.frags = frags
+        G.turnCoat(d)
+        player.lootables = {}
+        d.health = 0
+        dropLoot(d)
+        local n = 0
+        for _, l in ipairs(player.lootables) do if l.name == "loot_frag" then n = n + 1 end end
+        return n
+    end
+    check(dropped(9999) == 9999, "the game's own drop (the bug)")
+    assert(loadfile(BASE .. "script_crowd.lua"))()
+    check(dropped(9999) == 0 and dropped(9990) == 0, "no endless grenades on the ground, some thrown or not")
+    check(dropped(2) == 2, "two real grenades still drop")
+
     print(ok and "turncoatsGame: all checks pass" or "turncoatsGame: FAILED")
     love.event.quit(ok and 0 or 1)
 end

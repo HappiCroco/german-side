@@ -485,11 +485,13 @@ function G.spawnCommandos(n)
     return #player.deployedTroops - before
 end
 
--- an American's grenades drop as loot when he dies (dropLoot, one per grenade): a
--- commando's 9999 must not
+-- an American's grenades drop as loot when he dies (dropLoot, one per grenade): endless ones (9999)
+-- must not. A commando's, and those of a man of yours who went over to them with his (a Brandenburger,
+-- or anyone you bought grenades for: script_turncoats.lua)
+local ENDLESS = 100
 local vanillaDropLoot = dropLoot
 function dropLoot(dude, ...)
-    if type(dude) == "table" and dude.gsUsCommando then dude.frags = 0 end
+    if type(dude) == "table" and dude.faction == "axis" and (tonumber(dude.frags) or 0) >= ENDLESS then dude.frags = 0 end
     return vanillaDropLoot(dude, ...)
 end
 

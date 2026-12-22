@@ -713,6 +713,9 @@ engine.
       counter battery and HQ, taunt and yield, the Brandenburgers, the end letter; the misses are the
       Avenger star; Kampfgeist's icon the Iron Cross.
     - Wounded Americans (1-10 health) can be taken prisoner ("Gefangen!", G.SPOILS.captureWounded).
+28. **0.22.2: endless grenades on the ground** (2026-12-22): a man of yours with 9999 grenades (Brandenburger, or
+    bought) turned by American intel is an American, whose grenades drop one by one: 9999. dropLoot (script_crowd.lua) drops
+    none for any American with 100 or more.
 27. **0.22.1: Flakpanzer without a gunner** (2026-12-22; owner: "just let the player move it"): the game sends a
     German vehicle with a dead gunner to x 14000, its rear, so yours drove into the Americans. Two patches in qm.toml
     (germanSide-gunnerlessStays...) skip that for your machines (G.keepsMoving); a crewman near it takes the gun again.
