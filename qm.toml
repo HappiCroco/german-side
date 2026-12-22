@@ -39,8 +39,8 @@
 # pictures (script_ribbons.lua, tools/ribbonPreview).
 # More TP: dead Americans may drop Beute (captured supplies, +1 TP to pick up) and a broken
 # American your man reaches gives himself up for +1 TP (script_spoils.lua).
-# What the Americans see: the more of your men in the open, the bigger each wave and its
-# support (commandos, a vehicle; no artillery); the game's crowd control is off; Rangers never
+# What the Americans see: the stronger your army, the bigger each wave and its support, and
+# what comes answers what you field (gunners, Rangers, commandos, bazookas); the game's crowd control is off; Rangers never
 # break (script_crowd.lua; the morale side in script_morale.lua).
 # Co-op (the mnb_coop mod): teammates see the German side and buy squads from the German bar
 # (script_coop.lua).
@@ -59,7 +59,7 @@
 # Needs no other mod. The mod.json id is german-side (the registry wants lowercase ids);
 # the Lua global and the module names stay germanSide.
 [manifest]
-version = "0.21.2"
+version = "0.22.0"
 priority = 25
 
 [publish]

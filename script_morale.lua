@@ -16,8 +16,10 @@
 --   target all the time, so a single nudge was lost), never pinned on the way; the panic
 --   shakes the men around them; afterwards they keep to cover for a while (momentum
 --   below 0) and come again. Their officers' rally order (massUnpin) sets morale to 25;
---   your men keep their morale, the German way: no loss from fire or from friends dying,
---   no panic (blasts still shake them, as they do the game's Germans).
+--   your men lose morale under fire too (owner, 2026-12-22; until then they lost none): the game's
+--   1 a miss, MORALE.ownMg more for a machine gun's, up to a third of a wound. The lower it is, the
+--   easier they are pinned (the game's roll), and it comes back out of the fire. Still no panic,
+--   and friends dying don't shake them.
 -- 2026-12-14: a miss scares them by who fired it (G.FEAR: Volkssturm half, SS 1.5x);
 -- commandos and Rangers never break (G.unbreakable); an American officer who sees his men
 -- broken charges: +50 morale, back into the line, a US rally shout (G.CHARGE).
@@ -28,6 +30,8 @@ local G = germanSide
 
 G.MORALE = {
     miss = 2, mgMiss = 4, woundShare = 2, buddyDeath = 15, -- what wears them down
+    shaken = 4, -- seconds after a near miss before your man's morale comes back
+    ownMg = 1, -- an American machine gun's miss: this much more from your man (2 with the game's 1)
     -- a man breaking shook those near him (10 within 250 px) until the owner's third test
     -- (2026-11-29): mass hysteria; each man breaks on his own now, as your men do in the game
     spread = 0, spreadRange = 250,
@@ -198,16 +202,37 @@ function love.update(dt, ...)
     if not (G.paused and G.paused()) then
         G.updateRouts(dt)
         G.updateCharges(dt)
+        G.holdShaken(dt)
     end
     return unpack(results)
 end
 
--- Fire: the attackers take the morale hit, your men shrug it off.
+-- The game gives a man below 50 his morale back faster than near misses take it, so nothing
+-- suppressed him: he gets none back until MORALE.shaken seconds after the last one.
+function G.holdShaken(dt)
+    if not on() or type(player.deployedTroops) ~= "table" then return end
+    for _, d in ipairs(player.deployedTroops) do
+        if d.gsShaken then
+            d.gsShaken = d.gsShaken - (dt or 0)
+            if type(d.morale) == "number" then
+                if d.morale > d.gsShakenAt + 1 then d.gsShaken = 0 -- (an officer or a medic lifted it)
+                else d.morale = math.min(d.morale, d.gsShakenAt) end
+            end
+            if d.gsShaken <= 0 then d.gsShaken, d.gsShakenAt = nil, nil end
+        end
+    end
+end
+
+-- Fire: both sides take the morale hit (yours the game's way, never below 0).
 local vanillaMoraleHit = moraleHit
 function moraleHit(dude, hit, ...)
     if on() and type(dude) == "table" then
-        if dude.faction == "axis" and not dude.gsRout and type(hit) == "number" and type(dude.morale) == "number" then
-            dude.morale = dude.morale - hit
+        if type(hit) ~= "number" or type(dude.morale) ~= "number" then return end
+        if dude.faction == "axis" then
+            if not dude.gsRout then dude.morale = dude.morale - hit end
+        elseif dude.playerControlled == 1 then
+            dude.morale = math.max(0, dude.morale - hit)
+            dude.gsShaken, dude.gsShakenAt = G.MORALE.shaken, dude.morale
         end
         return
     end
@@ -232,6 +257,9 @@ function soldierMissed(arg1, arg2, ...)
         if shooter and target and shooter.faction == "allied" and target.faction == "axis" and target.dead == 0 then
             local mg = type(shooter.weapon) == "table" and shooter.weapon.class == "lmg"
             moraleHit(target, G.fearOf(shooter, mg and G.MORALE.mgMiss or G.MORALE.miss))
+        elseif shooter and target and shooter.faction == "axis" and target.faction == "allied" and target.dead == 0
+            and type(shooter.weapon) == "table" and shooter.weapon.class == "lmg" then
+            moraleHit(target, G.MORALE.ownMg)
         end
     end
     return unpack(results)

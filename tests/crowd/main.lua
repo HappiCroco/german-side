@@ -50,9 +50,29 @@ function love.load()
     }
     player.deployedVehicles = { { faction = "allied", health = 200, driver = 1, gunner = 1, x = 300, y = 300 } }
     player.buildings = { { name = "camNet", x = 410, y = 400 } }
-    check(G.seenMen() == 2, "your men count under a cam net too, vehicles don't: " .. G.seenMen())
+    check(G.strength() == 2, "your men count under a cam net too, vehicles don't: " .. G.strength())
+    local function strengthOf(group, n)
+        player.deployedTroops = {}
+        for i = 1, n do player.deployedTroops[i] = { faction = "allied", playerControlled = 1, health = 50, gsGroup = group } end
+        return G.crowd()
+    end
+    check(strengthOf("ss", 20) == 44 and strengthOf("volks", 60) == 36 and strengthOf("wehr", 20) == 20,
+        "20 SS count as 44 men, 60 Volkssturm as 36")
+    check(G.extraForCrowd(44) == 11 and G.extraForCrowd(36) == 8, "so 11 more Americans, and 8")
+    -- they answer the average of the last 3 waves
+    local ssArmy, volksArmy = { volks = 0, elite = 1, eliteMen = 12, tanks = 2 }, { volks = 1, elite = 0, eliteMen = 0, tanks = 0 }
+    local known = G.knownArmy(ssArmy)
+    check(math.abs(known.eliteMen - 4) < 0.01, "the first wave: a third of what they saw")
+    G.knownArmy(ssArmy)
+    known = G.knownArmy(ssArmy)
+    check(math.abs(known.eliteMen - 12) < 0.01 and #player.gsArmySeen == 3, "the third: all of it")
+    known = G.knownArmy(volksArmy)
+    check(math.abs(known.volks - 1 / 3) < 0.01 and math.abs(known.eliteMen - 8) < 0.01, "you switch: they still expect the SS")
+    player.currentWave = 1
+    check(G.knownArmy(volksArmy) and #player.gsArmySeen == 1, "a new match: they know nothing yet")
+    player.gsArmySeen, player.currentWave = nil, 30
     player.buildings, player.deployedVehicles, player.deployedTroops = nil, nil, {}
-    G.seenMen = function() return seen end -- (the rest of the test sets the count by hand)
+    G.strength = function() return seen end -- (the rest of the test sets the count by hand)
 
     -- 1. bigger waves
     check(G.extraForCrowd(12) == 0 and G.extraForCrowd(13) == 1 and G.extraForCrowd(20) == 3
@@ -62,13 +82,18 @@ function love.load()
     local ours = { faction = "allied", playerControlled = 1, dead = 0, health = 50, x = 900, y = 300 }
     player.deployedTroops = { ours }
     seen = 20
+    check(#G.waveSupport(20).calls == 0, "20 seen, the roll fails: no call")
+    rolls = { 50 }
     spawnMNB2Wave()
     check(waves == 1 and #player.deployedTroops == 4 and player.deployedTroops[2].x == 2500, "a wave with 20 of yours seen: +3, at the wave's line")
     local bro = player.deployedTroops[2]
     check(bro.gsCrowd and bro.morale == 100 and bro.gsEliteRolled,
         "the crowd's men: the Big Red One, full morale, no elite roll on top")
     -- the calls: one per 8 above 12; the weighted pick (its roll at the top: the last, the ground attack)
-    check(calls.ground == 1 and #said == 1 and said[1]:find("ground attack"), "20 seen: one American call, named: " .. tostring(said[1]))
+    local first, second_ = player.delayedAction[1], player.delayedAction[2]
+    check(first.action == "playStukaSound" and second_.action == "stukaStrafe" and second_.timer - first.timer == 9,
+        "the ground attack: its siren 9 s ahead")
+    check(#said == 0, "no text says a call is coming")
     check(calls.wp == nil, "never white phosphorus")
     seen, player.deployedTroops, said, calls = 10, { ours }, {}, {}
     spawnMNB2Wave()
@@ -79,27 +104,95 @@ function love.load()
     rolls = { 1 }
     check(love.update(1) == "updated", "the update returns the game's result")
     check(next(calls) == nil and #said == 0 and #player.deployedTroops == 1, "a huge crowd: nothing between waves")
+    rolls = { 1, 1 }
     local done = G.waveSupport(30)
     check(done.vehicle == 0 and done.commandos == 0 and #done.calls == 2, "30 seen: two calls, no commandos, no vehicle")
     calls = {}
+    rolls = { 1, 1, 1, 1, 1, 1, 1, 1, 1 } -- (the shells' misses roll too)
     done = G.waveSupport(500)
-    check(#done.calls == 3 and calls.ground == 3 and calls.wp == nil, "500 seen: at most 3 calls a wave")
+    check(#done.calls == 3 and calls.wp == nil, "500 seen: at most 3 calls a wave")
+    check(done.calls[1] ~= done.calls[2] and done.calls[2] ~= done.calls[3] and done.calls[1] ~= done.calls[3],
+        "three different kinds: " .. table.concat(done.calls, ", "))
+    rolls = { 100, 1, 100 }
+    check(#G.waveSupport(500).calls == 1, "one roll of three comes up: one call")
+    rolls = {}
     -- every kind can come (the pick's roll set by hand), each aimed at your man
     local kinds = {}
     local realRoll = randNbr
     for roll = 1, 12 do
         function randNbr(n) if n == 12 then return roll end return n end
-        kinds[G.pickCall()[1]] = true
+        kinds[G.pickCall(nil, { volks = 0, bunched = 8 })[1]] = true
     end
+    check(kinds["smoke"] and kinds["an aimed strafing run"], "smoke, and the aimed strafe against riflemen")
+    local aimedToo = false
+    for roll = 1, 11 do
+        function randNbr(n) if n == 11 then return roll end return n end
+        if G.pickCall(nil, { volks = 0.8, bunched = 20 })[1] == "an aimed strafing run"
+            or G.pickCall(nil, { volks = 0, bunched = 7 })[1] == "an aimed strafing run" then aimedToo = true end
+    end
+    check(not aimedToo, "no aimed strafe against a Volkssturm army, nor at fewer than 8 men together")
     randNbr = realRoll
-    check(kinds["artillery"] and kinds["heavy mortars"] and kinds["an airburst"] and kinds["a strafing run"] and kinds["a ground attack"],
-        "artillery, heavy mortars, an airburst, a strafing run, a ground attack")
+    check(kinds["a rocket run"] and kinds["artillery"] and kinds["heavy mortars"] and not kinds["an airburst"] and kinds["a strafing run"] and kinds["a ground attack"],
+        "artillery, heavy mortars, a strafing run, a rocket run, a ground attack; no airburst")
+    local arty, mortars, artyAt, mortarsAt = germanArtyPrefire, heavyMortars, nil, nil
+    function germanArtyPrefire(x) artyAt = x end
+    function heavyMortars(x) mortarsAt = x end
+    G.CROWD_CALLS[1][3](900, 300)
+    G.CROWD_CALLS[2][3](900, 300)
+    germanArtyPrefire, heavyMortars = arty, mortars
+    check(math.abs(artyAt - 900) >= 450 and math.abs(mortarsAt - 900) >= 350, "the shells land beside him, not on him")
+    player.delayedAction = {}
+    G.CROWD_CALLS[3][3](900, 300)
+    local hits, aimed = 0, true
+    for _, a in ipairs(player.delayedAction) do
+        if a.action == "createExplosion" then
+            hits = hits + 1
+            aimed = aimed and a.arg1 == "flakExplosion" and math.abs(a.arg2 - 900) <= 615 and math.abs(a.arg3 - 300) <= 200
+        end
+    end
+    check(hits == G.STRAFE.hits and aimed, "the wide strafing run: small hits over the area")
     player.delayedAction = {}
     G.CROWD_CALLS[4][3](900, 300)
-    check(player.delayedAction[2].action == "axisStrafe" and player.delayedAction[2].arg1 == 1200, "the strafing run: the enemy's plane, over him")
+    hits, aimed = 0, true
+    for _, a in ipairs(player.delayedAction) do
+        if a.action == "createExplosion" then
+            hits = hits + 1
+            aimed = aimed and math.abs(a.arg2 - 900) <= 465 and math.abs(a.arg3 - 300) <= 60
+        end
+    end
+    check(hits == G.AIMED_STRAFE.hits and aimed, "the aimed one: a narrow line on the group")
+    -- smoke between the lines, then the Americans near push
+    local smokeAt
+    function germanSmokePrefire(x) smokeAt = x end
+    local near = { faction = "axis", tag = "axis", dead = 0, x = 1900, momentum = 10, gsEliteRolled = true }
+    local away = { faction = "axis", tag = "axis", dead = 0, x = 9000, momentum = 10, gsEliteRolled = true }
+    local before = player.deployedTroops
+    player.deployedTroops = { near, away }
+    G.CROWD_CALLS[5][3](900, 300)
+    love.update(19)
+    check(smokeAt == 1300 and near.momentum == 10, "smoke shells 300 px ahead of your line; the men wait for it")
+    love.update(2)
+    check(near.momentum == 90 and away.momentum == 10, "then those near push through it")
+    player.deployedTroops = before
+    check(player.delayedAction[2].timer - player.delayedAction[1].timer == 5, "its warning 5 s ahead")
+    player.delayedAction, player.airSuperiority = {}, 60
+    G.CROWD_CALLS[3][3](900, 300)
+    check(#player.delayedAction == 1 and player.delayedAction[1].action == "airSupTell", "your air superiority stops it")
+    player.delayedAction, player.airSuperiority = {}, nil
+    G.CROWD_CALLS[6][3](900, 300)
+    local rockets, plane, shout = {}, nil, nil
+    for _, a in ipairs(player.delayedAction) do
+        if a.action == "spawnRocket" then rockets[#rockets + 1] = a
+        elseif a.action == "spawnME262Plane" then plane = a
+        elseif a.action == "playAxisStrafeSound" then shout = a end
+    end
+    check(#rockets == G.ROCKETS.shots and rockets[1].arg1 > 900 and rockets[#rockets].arg1 < 900,
+        "the rocket run: 6 rockets, walking left through him")
+    check(plane.timer - shout.timer == G.ROCKETS.warn and rockets[1].timer + 1 >= plane.timer,
+        "a shout 5 s ahead, the first rocket lands as the plane comes over")
     -- a man under a cam net isn't seen: nothing to aim at
     player.buildings = { { name = "camNet", x = 920, y = 310 } }
-    calls, said = {}, {}
+    calls, said, rolls = {}, {}, { 1, 1, 1 }
     done = G.waveSupport(100)
     check(#done.calls == 0 and #said == 0, "your only man under a cam net: no call")
     player.buildings = nil
@@ -119,13 +212,79 @@ function love.load()
     player.buildings = { { name = "camNet", x = 950, y = 200 } }
     check(G.crowdTarget() == nil, "the bunch under the net, the lone man in the bush: no call")
     player.buildings, player.forest, player.deployedTroops = nil, nil, { ours }
-    -- commandos every 2nd wave from 35 men; a vehicle every 3rd wave from 45
+    -- what you field: the share of Volkssturm and elites, the crewed tanks
+    local army = {}
+    for i = 1, 10 do army[i] = { faction = "allied", playerControlled = 1, health = 50, gsGroup = i <= 6 and "volks" or i <= 8 and "ss" or nil } end
+    player.deployedTroops = army
+    player.deployedVehicles = { { faction = "allied", tag = "tiger", health = 100, driver = 1, gunner = 1 },
+        { faction = "allied", tag = "panther", health = 100, driver = 0, gunner = 0 },
+        { faction = "allied", tag = "kubel", health = 100, driver = 1, gunner = 1 } }
+    local a = G.army()
+    check(a.men == 10 and a.volks == 0.6 and a.elite == 0.2 and a.eliteMen == 2 and a.tanks == 1 and a.vehicles == 2,
+        "6 of 10 Volkssturm, 2 SS, one crewed tank (an empty one and a car don't count)")
+    local g1, r1 = G.answerFor(10, { volks = 1, elite = 0 })
+    local g2, r2 = G.answerFor(10, { volks = 0, elite = 1 })
+    check(g1 == 3 and r1 == 0 and g2 == 0 and r2 == 5, "10 extra men: at most 3 gunners against Volkssturm, 5 Rangers against the SS")
+    player.deployedTroops, player.deployedVehicles, rolls = {}, {}, { 50, 51, 51 }
+    G.reinforceWave(42, { volks = 1, elite = 0 })
+    local came = 0
+    for _, d in ipairs(player.deployedTroops) do if d.spec == "gunner" then came = came + 1 end end
+    check(came == 1 and #player.deployedTroops == 10, "each gunner is a 50% roll, the others come as riflemen")
+    player.deployedTroops, player.deployedVehicles, rolls = {}, {}, { 1, 1 }
+    G.reinforceWave(42, { volks = 0.5, elite = 0.5 })
+    local gunners, rangers, bros = 0, 0, 0
+    for _, d in ipairs(player.deployedTroops) do
+        if d.spec == "gunner" then gunners = gunners + 1; check(d.weapon.tag == "m1919" or d.weapon.tag == "bar", "a gunner's gun: " .. d.weapon.tag)
+        elseif d.tag == "ss" then rangers = rangers + 1; check(d.health == 195, "a Ranger's health")
+        elseif d.gsCrowd then bros = bros + 1 end
+    end
+    check(gunners == 2 and rangers == 3 and bros == 5, ("a mixed army: %d gunners, %d Rangers, %d riflemen"):format(gunners, rangers, bros))
+    check(a.vehicles == 2, "the tank and the car are vehicles")
+    local function wanted(vehicles, tanks) return G.bazookasWanted({ vehicles = vehicles, tanks = tanks }) end
+    check(wanted(0, 0) == 0 and wanted(1, 0) == 1 and wanted(2, 2) == 1 and wanted(4, 4) == 2 and wanted(9, 9) == 3,
+        "bazookas: 1 for any vehicle, 2 for 4 tanks, never more than 3")
+    player.deployedVehicles = { { faction = "allied", tag = "pak38", health = 100, driver = 1, gunner = 1 } }
+    check(G.army().vehicles == 0, "a gun on the ground is no vehicle")
+    player.deployedVehicles = {}
+    player.deployedTroops, player.currentWave = {}, 20
+    local fourTanks = { volks = 0, elite = 0, eliteMen = 0, tanks = 4, vehicles = 4 }
+    done = G.waveSupport(5, fourTanks)
+    check(done.bazookas == 2 and player.deployedTroops[2].shrek == 1 and player.deployedTroops[2].shrekShot == 1,
+        "4 tanks and few men: 2 loaded bazookas")
+    check(G.waveSupport(5, fourTanks).bazookas == 0, "both alive: no more the next wave")
+    player.deployedTroops[1].dead = 1
+    check(G.waveSupport(5, fourTanks).bazookas == 1, "one killed: the next wave brings one")
+    -- they do their job themselves: a bazooka man fires at a crewed vehicle, a gunner sets up
+    local hunter = player.deployedTroops[2]
+    hunter.x, hunter.y, hunter.state = 1500, 300, "idle"
+    local target = { faction = "allied", tag = "tiger", health = 600, driver = 1, gunner = 1, x = 1000, y = 300 }
+    local mg = { faction = "axis", tag = "axis", dead = 0, health = 150, x = 1500, y = 200, buff = {}, weapon = { tag = "k98" } }
+    G.makeGunner(mg)
+    local german = { faction = "allied", playerControlled = 1, dead = 0, health = 50, x = 1000, y = 200 }
+    player.deployedTroops, player.deployedVehicles = { hunter, mg, german }, { target }
+    love.update(1)
+    check(hunter.state == "bazooka1" and math.abs(hunter.fragx - 1000) <= 50, "the bazooka man fires at the tank")
+    check(mg.bipod == 1 and mg.gsHold and mg.buff[1].buffType == "bipod", "the gunner sees a German and puts his bipod down")
+    mg.targetx = 0
+    love.update(1)
+    check(mg.targetx == 1500 and mg.patrolTimer >= 1, "and stays there")
+    love.update(12)
+    check(mg.gsHold == nil, "for a while, then he moves up")
+    hunter.state, target.driver, target.gunner = "idle", 0, 0
+    love.update(1)
+    check(hunter.state == "idle", "no rocket at an empty tank")
+    player.deployedVehicles, player.deployedTroops = {}, {}
+    -- commandos every 2nd wave, one per 4 elite men; a vehicle every 3rd wave from 45
+    function G.army() return { volks = 0, elite = 0.3, eliteMen = 16, tanks = 0 } end
     player.gsCrowdCommandos, player.gsCrowdVehicle, player.deployedTroops, calls = nil, nil, {}, {}
     player.currentWave = 40
-    rolls = { 1 }
+    rolls = { 1 } -- (no one to aim at: the calls' rolls bring nothing)
+    function G.crowdTarget() return nil end
+    randNbr, realRoll = function(n) return n == 2 and 1 or n end, randNbr
     done = G.waveSupport(50)
+    randNbr = realRoll
     check(done.commandos == 4 and done.vehicle == 1 and calls.opel == 1, "50 seen: a team of 4 commandos, a vehicle")
-    local c = player.deployedTroops[1]
+    local c, second = player.deployedTroops[1], player.deployedTroops[2]
     player.currentWave = 41
     done = G.waveSupport(50)
     check(done.commandos == 0 and done.vehicle == 0, "the next wave: no commandos or vehicle")
@@ -140,8 +299,12 @@ function love.load()
     check(done.vehicle == 0, "no vehicle under the no-tanks directive")
     player.noEnemyTanks = 0
     player.currentWave = 60
+    function G.army() return { volks = 0, elite = 0.2, eliteMen = 6, tanks = 0 } end
     done = G.waveSupport(40)
-    check(done.commandos == 3 and done.vehicle == 0, "40 seen: a team of 3, no vehicle below 45")
+    check(done.commandos == 1 and done.vehicle == 0, "6 elite men: one commando; no vehicle below 45 men")
+    player.currentWave = 70
+    function G.army() return { volks = 1, elite = 0, eliteMen = 0, tanks = 0 } end
+    check(G.waveSupport(40).commandos == 0, "no commandos against Volkssturm")
     -- the game's crowd control (Combined Force) is off on this side
     spawnCombinedForce()
     check(combined == 0, "no Combined Force on the German side")
@@ -153,7 +316,8 @@ function love.load()
     -- 3. commandos
     check(c.gsUsCommando and c.gsNoBreak and c.health == 210 and c.skill == 43 and c.morale == 100 and c.frags == 9999
         and c.pinResist == 75, "a commando: +60 health, +12 skill, full morale, endless grenades, hard to pin, never breaks")
-    check(c.weapon.tag == "tommy" or c.weapon.tag == "m3", "with a Thompson or an M3: " .. c.weapon.tag)
+    check(c.weapon.tag == "bren", "the team's first man has the Bren: " .. c.weapon.tag)
+    check(second.weapon.tag == "sten" or second.weapon.tag == "stenMKVI", "the others a Sten: " .. second.weapon.tag)
     dropLoot(c)
     check(dropped == 0, "his grenades don't drop as 9999 loot when he dies")
 
@@ -197,16 +361,16 @@ function love.load()
     check(unlucky.gsEliteRolled and not unlucky.gsEliteKit, "anything but a 1: a plain rifleman")
     randNbr = realRoll
 
-    -- 6. the bazooka men: reloaded 10 s after a shot, not while firing
+    -- 6. the bazooka men: reloaded 20 s after a shot, not while firing
     local zook = { faction = "axis", tag = "axis", dead = 0, state = "idle", shrek = 1, shrekShot = 0, buff = {},
         gsEliteRolled = true, weapon = { tag = "springfield" } }
     player.deployedTroops = { zook }
-    for _ = 1, 9 do love.update(1) end
-    check(zook.shrekShot == 0, "9 s after his shot: still empty")
+    for _ = 1, 19 do love.update(1) end
+    check(zook.shrekShot == 0, "19 s after his shot: still empty")
     love.update(1)
-    check(zook.shrekShot == 1, "10 s: a rocket in again")
+    check(zook.shrekShot == 1, "20 s: a rocket in again")
     zook.shrekShot, zook.state, zook.gsZookReload = 0, "bazooka2", 0
-    for _ = 1, 20 do love.update(1) end
+    for _ = 1, 30 do love.update(1) end
     check(zook.shrekShot == 0, "not reloaded while still firing")
 
     -- co-op Classic (mnb_coop): the team may field twice the crowd, so it counts as one share

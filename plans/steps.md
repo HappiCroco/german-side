@@ -713,6 +713,36 @@ engine.
       counter battery and HQ, taunt and yield, the Brandenburgers, the end letter; the misses are the
       Avenger star; Kampfgeist's icon the Iron Cross.
     - Wounded Americans (1-10 health) can be taken prisoner ("Gefangen!", G.SPOILS.captureWounded).
+26. **0.22.0: the Americans answer your army, British commandos** (2026-12-22; script_crowd.lua). The owner's aim: "to kill
+    Volkssturm spam", but as "more of a show and a spook than actually harm".
+    - Calls: each chance comes 50% of the time (was always), never the same kind twice in a wave. Two thirds and more are
+      planes ("mavericks more often"). Mortars 6 shells (were 9). Shells start beside your men:
+      the artillery's 450 px off, the mortars' 350.
+    - Strafing run: our own, along the thickest group, 10 small hits: it wounds ("treat the meat before it gets cut"),
+      so the next blast kills. Always lands ahead of the wave's other calls.
+    - Rocket run: the enemy's Me 262 (the P-38 here), 6 rockets, timed to its pass. Both warn 5 s ahead.
+    - The ground attack's siren is back (it was never played). No airburst: it hits everyone within 300 px, both sides.
+    - Simulated on 21 bunched Volkssturm, no cover, killed: artillery 3 (was 12), mortars 3 (was 10), rockets 4 (9 after a strafe), strafe 2,
+      ground attack 1; the old airburst 18.
+    - The commandos are British: one Bren a team, Stens, some silenced.
+    - Same day, the owner's vision: "change the tactics of the US depending on what your crowd is", and nothing announced
+      ("boring as hell"): you hear the planes. G.ANSWER / G.army: of a wave's extra men, machine gunners by your share of
+      Volkssturm (40%, max 3, each a 50% roll; the riflemen who happen to carry an M1919 stay, the owner likes them), Rangers by your share of SS / FJ / Brandenburgers (50%, max 5); a commando per 4 elite men,
+      max 4, every 2nd wave (no longer by size); bazookas at any army size, with no delay ("less but present when a vehicle is
+      in play"): each wave fills them up to 1 if you have a crewed vehicle, or 1 per 2 tanks (max 3).
+    - Sanity check (owner: "I don't want to punish a player for trying out a certain tactic", but 20 SS must change the
+      difficulty): the crowd's size is the army's strength in Wehrmacht men (G.WORTH: SS 2.2, Volkssturm 0.6), not heads.
+      By heads 20 SS brought 3 more Americans and 60 Volkssturm 16; now 11 and 8. They answer the average of your last 3
+      waves (G.knownArmy), gunners and Rangers are at most half of the extra men, and bazookas reload in 20 s (was 10).
+      If 20 SS feel like a bad deal, lower their G.WORTH, not their price.
+    - Two strafes: wide (24 hits over the area, wounds) and aimed (30 on a narrow line; about 4 of 21 bunched Wehrmacht
+      die, 15 Volkssturm; rare: only at 8 men within 150 px, never at an army half Volkssturm). Smoke shells between the lines, then the
+      Americans near push through (G.SMOKE).
+    - G.watchSpecialists: the game's AI kept gunners walking and bazookas unfired. A gunner who sees your men lies down 12 s;
+      a bazooka man fires at any crewed vehicle within 750 px (the game's los is blocked by the vehicle's own hull).
+      In the game window: Volkssturm pinned 47% of the time by 4 gunners, 3% by 4 riflemen; 4 bazookas, two Tigers in 30 s.
+    - Your men lose morale under fire (script_morale.lua; the flip of 2026-11-27 had switched it off), and none comes back
+      until 4 s after the last near miss. Still no panic. Every man recovers to 50 out of fire, Volkssturm too (owner: "50 is fine").
 25. **0.21.2 (2026-12-22): engineers slowed, players' reports.**
     - Engineers (script_engineers.lua): a barricade is 24 s of one man's work, the bunker 56 s more and only with two men
       at it (40 s in all for two); never within 500 px of your men, looked at while they dig too; a burning man drops his

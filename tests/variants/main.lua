@@ -9,7 +9,7 @@ local CASES = {
     { "luft", "usAirCorps", "Air Corps soldier" },
     { "officer", "usOfficer", "US Army officer", "jagerMove pistol point rally1 rally2 rally3 handtohand1 handtohand2 handtohand3 handtohand4 faust1 faust2 faust3" },
     -- the crowd's commandos (script_crowd.lua): Wehrmacht underneath, found by their mark
-    { "axis", "usCommando", "Commando", "", "gsUsCommando" },
+    { "axis", "usCommando", "British commando", "", "gsUsCommando" },
     -- a rifleman's rare elite (script_crowd.lua G.ELITE): his division's look, worn by mark
     { "axis", "us29th", "29th assault infantry", "", "gsEliteKit", "us29th" },
     { "axis", "usBigRedOne", "Big Red One veteran", "", "gsEliteKit", "usBigRedOne" },

@@ -57,8 +57,9 @@ campaign is kept beside it. The briefings and the squad screen are still America
 - **Ribbons:** the Classic ribbons become German decorations, with their own pictures, and the German side has
   two of its own for your officers. How to earn them is yours to find out.
 - **The attackers** are Americans, with six specialist uniforms, US guns, bazookas, vehicles and planes. They answer
-  a big army, cam nets or not: more men, Big Red One riflemen who rarely break, vehicles, red-beret commandos who
-  never break, and fire missions where your men stand thickest (a cam net hides men from those). Their elite never
+  a big army, cam nets or not: more men, Big Red One riflemen who rarely break, vehicles, and fire support where your
+  men stand thickest (a cam net hides men from it; listen for the planes). And they answer what you field: machine
+  gunners against Volkssturm, Rangers and British commandos against the SS, bazookas against tanks. Their elite never
   break either: Rangers, and the rare 29th assault man, rarer still the Big Red One's, and an American officer who
   sees his men running rallies them back into the line. Your elite troops' fire scares them more than the
   Volkssturm's. The French Resistance fight properly.

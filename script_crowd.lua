@@ -8,7 +8,7 @@
 -- Americans count your men and get stronger the more there are. No rolls, no events between
 -- waves (owner, 2026-12-16: "the more units the US soldiers see, the stronger it becomes.
 -- That's all"; random fire missions brought vehicles three times in a row).
--- Every man counts, under a cam net or not (owner, 2026-12-18: "It's scale to the amount of men,
+-- Every man counts, by his worth (G.WORTH), under a cam net or not (owner, 2026-12-18: "It's scale to the amount of men,
 -- no matter if they are under camnets or not"; the game's own crowd control counts the same
 -- way, realSquadSizer), but not vehicles (owner: the Feldgendarmerie's are for pushing to the
 -- front). A cam net still hides a man from the calls below. Each wave, by your men at that
@@ -17,19 +17,25 @@
 --    Red One (owner, same day: so you see which Americans your big army brought): the game's own
 --    Big Red One riflemen, the sergeant model (script_costume.lua G.CROWD_DRAW), full morale, so they rarely
 --    break (and rarely give themselves up for TP: script_spoils.lua). Otherwise the game's men.
--- 2. Support with the wave: from CROWD.commandoFrom men a commando team, at most every
+-- 2. Support with the wave: a commando per CROWD.commandoPer elite men of yours, at most every
 --    CROWD.commandoEvery waves; from CROWD.vehicleFrom men one vehicle, at most every
 --    CROWD.vehicleEvery waves (never under the no-tanks directive); and the Americans' radio
---    calls (G.CROWD_CALLS): one call per CROWD.callPer men above CROWD.from, at most
---    CROWD.callMax a wave, each aimed where your men in the open stand thickest (CROWD.cluster
+--    calls (G.CROWD_CALLS): one chance of a call (CROWD.callChance%; owner, 2026-12-22: "random and a
+--    bit weaker") per CROWD.callPer men above CROWD.from, at most CROWD.callMax a wave, never the
+--    same kind twice in one, each aimed where your men in the open stand thickest (CROWD.cluster
 --    px round one of them: a big army bunched up is what a spotter calls fire on). The owner picked the kinds
 --    (2026-12-16, after a crowd's plain shelling: "artillery strike, heavy mortars, airburst
 --    is fine... strafe run is cool... ground attack on location is all right, or at least the
---    translation of it"; white phosphorus "kind of mid"): the game's enemy-side versions, so
---    the planes are the American ones on this side (its axisStrafe fighter, its Stuka run as
---    the P-47). No bomb drop or rocket strike: the game has them only for your side.
--- 3. Commandos: the engine's red-beret commando kit (script_costume.lua G.COMMANDO), more
---    health and skill, a Thompson or M3, grenades that don't run out, hard to pin, and
+--    translation of it"; white phosphorus "kind of mid"; the airburst went on 2026-12-22): the game's enemy-side planes and shells, so
+--    the planes are the American ones on this side (its fighter, its Stuka run as
+--    the P-47), and a rocket run by its Me 262 (the P-38 here).
+--    Since 2026-12-22 what comes answers what you field, not only how many (owner: "change the
+--    tactics of the US depending on what your crowd is"; G.ANSWER, G.army): machine gunners against
+--    Volkssturm, Rangers and commandos against the SS, bazookas against tanks, the aimed strafe
+--    against the rest. Nothing is announced: you hear the planes and see who comes.
+-- 3. British commandos (owner, 2026-12-22; American until then): the engine's red-beret commando
+--    kit (script_costume.lua G.COMMANDO), more health and skill, British guns (one Bren a team,
+--    the others a Sten, some the silenced one), grenades that don't run out, hard to pin, and
 --    they never break (script_morale.lua G.unbreakable).
 -- 4. Rangers (the game's SS underneath): never break, a hold fast that lasts, and mostly
 --    the M1 Garand (owner: "the higher skill, the M1 Garand, the extra health, but also
@@ -41,31 +47,145 @@
 germanSide = germanSide or {}
 local G = germanSide
 
+-- The "men" below are your army's strength in Wehrmacht men, not heads (owner, 2026-12-22, after a
+-- sanity check: no tactic is punished, and 20 SS must matter: by heads they brought 3 more
+-- Americans, 40 cheaper Volkssturm 10). A man's worth: the root of skill x health of his group
+-- (script_reinforcements.lua G.GROUPS) next to the Wehrmacht's.
+G.WORTH = { volks = 0.6, wehr = 1, vg = 0.9, luft = 1.1, jager = 1.1, fj = 1.5, feld = 1.4, brand = 1.8, ss = 2.2 }
+
 G.CROWD = {
     from = 12, perExtra = 3, maxExtra = 20,                 -- bigger waves
-    commandoFrom = 35, commandoEvery = 2, team = 3, bigTeamFrom = 50, -- commandos
+    commandoPer = 4, commandoMax = 4, commandoEvery = 2,    -- commandos: one per 4 elite men of yours (G.ANSWER)
     vehicleFrom = 45, vehicleEvery = 3,                     -- a vehicle
-    callPer = 8, callMax = 3, cluster = 150,                -- radio calls on your men
+    callPer = 8, callMax = 3, callChance = 50, cluster = 150, -- radio calls on your men (each comes callChance% of the time)
 }
 -- the Big Red One men the crowd adds: their morale (the game's max), their look
 G.CROWD_MAN = { morale = 100 }
 -- the Americans' calls: name (for the message), weight, what it does at (x, y)
+-- Weights (owner, 2026-12-22: "mavericks more often, doing strafes on the location.. maybe even the
+-- rocket ones"; the game's Maverick directive is a fighter group hunting over the field): the
+-- planes come about four times out of five. The shells land beside your men, not on them (owner, same
+-- day: "more of a show and a spook than actually harm"): on 21 bunched Volkssturm in the open the
+-- artillery kills about 3 (12 when aimed at them), the mortars 3.
+G.MISS = { artillery = 450, mortars = 350 } -- how far to the left or right the shells start (up to 100 px more)
+G.ROCKETS = { shots = 6, warn = 5 } -- the rocket run: rockets (the game's Me 262 fires 10), seconds of warning
+
+-- The strafing run (owner, same day: "treat the meat before it gets cut"): it wounds the men it
+-- passes over so the next blast kills them. Few hits, all along your thickest group (the game's
+-- axisStrafe spreads 50 over the map's whole height); 10 leave about 18 of 21 bunched Volkssturm
+-- wounded and 2 dead, and the rockets after it kill twice as many. No airburst in the calls: it hits
+-- everyone within 300 px, the Americans too.
+-- Two kinds (owner): the wide one wounds over a big area; the aimed one, a narrow line on your
+-- thickest group, kills Wehrmacht too (about 4 of 21 bunched), so it is rare (owner: "very specific"):
+-- only at ANSWER.bunched men standing together, never at an army half Volkssturm.
+G.STRAFE = { hits = 24, length = 1200, spread = 200, warn = 5 }
+G.AIMED_STRAFE = { hits = 30, length = 900, spread = 60, warn = 5 }
+-- Smoke shells between the lines, then the Americans push through it: up close their shots hit far
+-- more often. (push: seconds until they go; momentum: their % chance to advance, 0-100)
+G.SMOKE = { ahead = 300, push = 20, range = 1800, momentum = 90 }
+
+local function later(action, timer, arg1, arg2, arg3)
+    local list = player.delayedAction
+    if type(list) ~= "table" then return end
+    list[#list + 1] = { action = action, timer = timer, arg1 = arg1 or 0, arg2 = arg2 or 0, arg3 = arg3 or 0, arg4 = 0, arg5 = 0 }
+end
+
+-- It comes in ahead of the wave's other calls (none lands before about 7 s).
+function G.strafeRun(x, y, kind)
+    if (tonumber(player.airSuperiority) or 0) > 0 then return later("airSupTell", 2) end
+    if (tonumber(player.counterIntelTimer) or 0) > 0 then x = x + 2050 end -- (as the game's axisStrafe)
+    local S = kind or G.STRAFE
+    local hit = 1 + S.warn
+    later("playAxisStrafeSound", 1)
+    later("spawnAxisPlane", hit, x + 1200)
+    for i = 1, S.hits do
+        later("createExplosion", hit + 0.2 + i * 0.4 / S.hits, "flakExplosion",
+            x + S.length / 2 - S.length * (i - 0.5) / S.hits + randNbr(30) - 15,
+            math.max(0, math.min(720, y + randNbr(2 * S.spread) - S.spread)))
+    end
+end
+
+local function beside(x, miss)
+    return x + (randNbr(2) == 1 and -1 or 1) * (miss + randNbr(100))
+end
+
+-- The enemy's rocket plane (the game's Me 262, the P-38 on this side) flies over your men as its
+-- rockets walk through them from the right. Not the game's me262Strike: there the plane passes
+-- 8 seconds after the rockets have landed.
+function G.rocketRun(x, y)
+    local R = G.ROCKETS
+    local t = randNbr(8) + 2
+    local hit = t + R.warn
+    later("playAxisStrafeSound", t)      -- a plane, and one of your men shouts
+    later("playME262Sound", hit - 3)     -- its fly-by, about 3 s ahead of it
+    later("spawnME262Plane", hit, x + 1200)
+    local rx, ry = x + 200, y
+    for i = 1, R.shots do
+        later("spawnRocket", hit - 0.7 + i * 0.2, rx, ry) -- (each lands 1 s after it is fired)
+        rx = rx - 40 - randNbr(60)
+        ry = math.max(0, math.min(720, ry + randNbr(160) - 80))
+    end
+end
+
+local pushIn = nil -- seconds until the Americans go through the smoke
+function G.smokeCall()
+    if not germanSmokePrefire then return end
+    germanSmokePrefire(G.ownFrontLine() + G.SMOKE.ahead, 360)
+    pushIn = G.SMOKE.push
+end
+
+function G.updatePush(dt)
+    if not pushIn then return end
+    pushIn = pushIn - (dt or 0)
+    if pushIn > 0 then return end
+    pushIn = nil
+    local front = G.ownFrontLine()
+    for _, d in ipairs(player.deployedTroops) do
+        if d.faction == "axis" and d.dead == 0 and not d.gsRout and not d.gsCaptured and type(d.x) == "number"
+            and d.x > front and d.x - front < G.SMOKE.range then
+            d.momentum = math.max(tonumber(d.momentum) or 0, G.SMOKE.momentum)
+        end
+    end
+end
+
+-- (a weight may be a function of your army, G.army)
 G.CROWD_CALLS = {
-    { "artillery", 3, function(x, y) if germanArtyPrefire then germanArtyPrefire(x, y) end end },
-    { "heavy mortars", 3, function(x, y) if heavyMortars then heavyMortars(x, y, 8) end end },
-    { "an airburst", 2, function(x, y) if preAirBurst then preAirBurst(x, y, 6) end end },
-    { "a strafing run", 2, function(x)
-        local list = player.delayedAction
-        if type(list) ~= "table" then return end
-        local t = randNbr(10) + 3
-        list[#list + 1] = { action = "playAxisStrafeSound", timer = t, arg1 = 0, arg2 = 0, arg3 = 0, arg4 = 0, arg5 = 0 }
-        -- (the run starts up to 500 px right of its x and sweeps left across the field)
-        list[#list + 1] = { action = "axisStrafe", timer = t + 3, arg1 = x + 300, arg2 = 0, arg3 = 0, arg4 = 0, arg5 = 0 }
+    { "artillery", 1, function(x, y) if germanArtyPrefire then germanArtyPrefire(beside(x, G.MISS.artillery), y) end end },
+    { "heavy mortars", 1, function(x, y) if heavyMortars then heavyMortars(beside(x, G.MISS.mortars), y, 5) end end },
+    { "a strafing run", 3, function(x, y) G.strafeRun(x, y) end },
+    { "an aimed strafing run", function(a) return a.volks < 0.5 and (a.bunched or 0) >= G.ANSWER.bunched and 1 or 0 end,
+        function(x, y) G.strafeRun(x, y, G.AIMED_STRAFE) end },
+    { "smoke", 2, function() G.smokeCall() end },
+    { "a rocket run", 3, function(x, y) G.rocketRun(x, y) end },
+    -- (its siren 9 s ahead of the bombs' plane, as the game's own; until 0.21.2 it came unannounced)
+    { "a ground attack", 1, function(x)
+        local t = randNbr(8)
+        later("playStukaSound", t)
+        later("stukaStrafe", t + 9, x - 250)
     end },
-    { "a ground attack", 2, function(x) if stukaStrafe then stukaStrafe(x - 250) end end },
 }
-G.COMMANDO_MAN = { health = 60, skill = 12, pinResist = 75, guns = { "tommy", "tommy", "tommy", "m3", "m3" } }
+G.COMMANDO_MAN = { health = 60, skill = 12, pinResist = 75, leaderGun = "bren", guns = { "sten", "sten", "stenMKVI" } }
 G.RANGER_GUNS = { "m1", "m1", "m1", "m1", "m1", "m1", "bar", "bar", "tommy", "tommy" }
+
+-- What the Americans send against what you field (owner, 2026-12-22). Of the wave's extra men
+-- (CROWD.perExtra), a share is picked for your army; the rest are Big Red One riflemen.
+G.ANSWER = {
+    -- x your share of Volkssturm; each of them comes gunnerChance% of the time, else as a rifleman (owner:
+    -- "4 is way too much, make it 3, and also have it be a chance")
+    gunners = 0.4, gunnersMax = 3, gunnerChance = 50, guns = { "m1919", "m1919", "bar" },
+    bunched = 8, -- the aimed strafe comes only at this many of your men within CROWD.cluster px
+    rangers = 0.5, rangersMax = 5,                                     -- x your share of elite men
+    elite = { ss = true, brand = true, fj = true },
+    tanks = { panzer4 = true, panther = true, tiger = true, stug = true, flakPanzer = true },
+    share = 0.5,  -- gunners and Rangers together: at most this much of the extra men
+    waves = 3,    -- they answer your army's average over this many waves: a new tactic gets its moment
+    -- bazookas (owner: "should be less but should be present when a vehicle is in play"): at any army
+    -- size, each wave fills them up to 1 with a crewed vehicle of yours on the field, or 1 per tanksPer
+    -- tanks, at most atMax; those still alive count. A gun on the ground is no vehicle.
+    tanksPer = 2, atMax = 3,
+    emplaced = { m5 = true, howitzer = true, mattress = true, bofor = true, m2hb = true, zb60 = true, fifty = true,
+        pak36 = true, pak38 = true, pak40 = true, pak88 = true, flak30 = true, flak38 = true },
+}
 
 local function on()
     return G.active and G.active() and type(player) == "table" and player.gameType == 1 and player.mnb2SubGame ~= 8
@@ -75,12 +195,55 @@ end
 local function frontLine()
     return type(alliedFrontLine) == "function" and alliedFrontLine() or 500
 end
+G.ownFrontLine = frontLine
 
--- your men alive, cam net or not (the game's realSquadSizer without its crewed vehicles)
-function G.seenMen()
+-- your army: men, the share (0-1) of Volkssturm and of elite men in it, elite men, crewed
+-- vehicles, and the tanks among them
+function G.army()
+    local A = G.ANSWER
+    local men, volks, elite, tanks, vehicles = 0, 0, 0, 0, 0
+    for _, d in ipairs(player.deployedTroops) do
+        if d.faction == "allied" and d.playerControlled == 1 and (tonumber(d.health) or 0) > 0 then
+            men = men + 1
+            if d.gsGroup == "volks" then volks = volks + 1 elseif A.elite[d.gsGroup] then elite = elite + 1 end
+        end
+    end
+    for _, v in ipairs(player.deployedVehicles or {}) do
+        if v.faction == "allied" and not A.emplaced[v.tag] and (v.dead or 0) == 0 and (tonumber(v.health) or 0) > 0
+            and ((tonumber(v.driver) or 0) > 0 or (tonumber(v.gunner) or 0) > 0) then
+            vehicles = vehicles + 1
+            if A.tanks[v.tag] then tanks = tanks + 1 end
+        end
+    end
+    local all = math.max(1, men)
+    return { men = men, volks = volks / all, elite = elite / all, eliteMen = elite, tanks = tanks,
+        vehicles = vehicles }
+end
+
+-- each wave: this army goes in the book (player.gsArmySeen, in the save), and what comes back is the
+-- average over the last ANSWER.waves (waves before the first count as nothing)
+function G.knownArmy(army)
+    local book = type(player.gsArmySeen) == "table" and player.gsArmySeen or {}
+    local wave = tonumber(player.currentWave) or 0
+    if book[1] and (tonumber(book[#book].wave) or 0) > wave then book = {} end -- (a new match)
+    player.gsArmySeen = book
+    book[#book + 1] = { wave = wave, volks = army.volks, elite = army.elite, eliteMen = army.eliteMen }
+    while #book > G.ANSWER.waves do table.remove(book, 1) end
+    local known = { volks = 0, elite = 0, eliteMen = 0 }
+    for _, seen in ipairs(book) do
+        for k, v in pairs(known) do known[k] = v + (tonumber(seen[k]) or 0) / G.ANSWER.waves end
+    end
+    return known
+end
+
+-- the strength of your men alive, cam net or not, in Wehrmacht men (G.WORTH; the starting men and the
+-- Sarge count as one each)
+function G.strength()
     local n = 0
     for _, d in ipairs(player.deployedTroops) do
-        if d.faction == "allied" and d.playerControlled == 1 and (tonumber(d.health) or 0) > 0 then n = n + 1 end
+        if d.faction == "allied" and d.playerControlled == 1 and (tonumber(d.health) or 0) > 0 then
+            n = n + (G.WORTH[d.gsGroup] or 1)
+        end
     end
     return n
 end
@@ -97,9 +260,9 @@ function G.crowdScale()
     return math.max(1, (okL and limit or 12) / 6)
 end
 
--- the crowd the rules below see: your men in the open, as one player's share in co-op
+-- the crowd the rules below see: your army's strength, as one player's share in co-op
 function G.crowd()
-    return math.floor(G.seenMen() / G.crowdScale() + 0.5)
+    return math.floor(G.strength() / G.crowdScale() + 0.5)
 end
 
 -- ---------------------------------------------------------------- 1. bigger waves
@@ -116,20 +279,167 @@ function G.makeCrowdMan(d)
     d.maxMorale = math.max(tonumber(d.maxMorale) or 0, G.CROWD_MAN.morale)
 end
 
-function G.reinforceWave(seen)
+-- a machine gunner (G.watchGunners sets up his bipod)
+function G.makeGunner(d)
+    G.makeCrowdMan(d)
+    d.spec, d.gsGunner = "gunner", true
+    if type(weaponCreator) == "function" and type(d.weapon) == "table" then
+        weaponCreator(d.weapon, G.ANSWER.guns[randNbr(#G.ANSWER.guns)])
+    end
+end
+
+-- a Ranger: the game's SS underneath, with its numbers (as makeElite); G.watchRangers does the rest
+function G.makeRangerMan(d)
+    local E = G.ELITE
+    d.tag, d.name, d.gsEliteRolled = "ss", "SS soldier", true
+    d.maxHealth = (tonumber(d.maxHealth) or tonumber(d.health) or 100) + E.health
+    d.health = (tonumber(d.health) or 100) + E.health
+    d.skill = (tonumber(d.skill) or 30) + E.skill
+    if type(d.morale) == "number" then d.morale = math.min(tonumber(d.maxMorale) or 100, d.morale + E.morale) end
+end
+
+-- a bazooka man, loaded (reloads: G.reloadBazookas)
+function G.makeBazookaMan(d)
+    G.makeCrowdMan(d)
+    d.shrek, d.shrekShot, d.gsTankHunter = 1, 1, true
+end
+
+-- The game's AI hardly ever stops a gunner (on his bipod 6% of the time in a test) and rarely fires a
+-- loaded bazooka (4 men, 2 rockets in 30 s), so these two do it themselves, looked at twice a second.
+G.SPECIALISTS = { check = 0.5, gunRange = 700, hold = 12, rest = 5, rocketRange = 750, hull = 160 }
+
+local function nearest(d, list, range, ok)
+    local best, bestAt = nil, range * range
+    for _, t in ipairs(list or {}) do
+        if ok(t) and type(t.x) == "number" then
+            local at = (t.x - d.x) ^ 2 + (t.y - d.y) ^ 2
+            if at < bestAt then best, bestAt = t, at end
+        end
+    end
+    return best, math.sqrt(bestAt)
+end
+
+local function yourMan(t) return t.faction == "allied" and t.playerControlled == 1 and t.dead == 0 and t.health > 10 end
+local function yourVehicle(t)
+    return t.faction == "allied" and (t.dead or 0) == 0 and (tonumber(t.health) or 0) > 0
+        and ((tonumber(t.driver) or 0) > 0 or (tonumber(t.gunner) or 0) > 0)
+end
+
+-- a gunner who sees one of your men stops for SPECIALISTS.hold seconds, bipod down, then moves up again
+function G.setUpGun(d)
+    local S = G.SPECIALISTS
+    local man = nearest(d, player.deployedTroops, S.gunRange, yourMan)
+    if not man or (los2 and not los2(d, man)) then return false end
+    d.gsHold, d.gsHoldX, d.gsHoldY = S.hold, d.x, d.y
+    d.targetx, d.targety, d.moving = d.x, d.y, 0
+    if d.bipod ~= 1 then
+        if type(buffer) == "function" and type(d.buff) == "table" then buffer(d, "bipod") end
+        d.bipod = 1
+    end
+    return true
+end
+
+-- a loaded bazooka man who sees a crewed vehicle of yours fires (the game's own firing state)
+function G.fireRocket(d)
+    local v, far = nearest(d, player.deployedVehicles, G.SPECIALISTS.rocketRange, yourVehicle)
+    if not v then return false end
+    -- (the game's los counts the vehicle's own hull as in the way: look as far as its edge)
+    local part = math.max(0, far - G.SPECIALISTS.hull) / math.max(far, 1)
+    if los and part > 0 and not los(d.x, d.x + (v.x - d.x) * part, d.y, d.y + (v.y - d.y) * part) then return false end
+    local spread = math.max(1, math.floor(far / 10))
+    d.state, d.stateTimer, d.actionTimer, d.temporaryStop = "bazooka1", 1 + randNbr(100) / 100, 3, 3
+    d.fragx = v.x - (spread - randNbr(spread * 2))
+    d.fragy = v.y - (spread - randNbr(spread * 2))
+    d.rotation = math.atan2(d.y - v.y, d.x - v.x) + 1.5
+    return true
+end
+
+function G.watchSpecialists(dt)
+    local S = G.SPECIALISTS
+    for _, d in ipairs(player.deployedTroops) do
+        if (d.gsGunner or d.gsTankHunter) and d.dead == 0 and d.health > 10 and not d.gsRout and not d.gsCaptured then
+            local free = d.pinned ~= 1 and (tonumber(d.onFire) or 0) == 0
+            if d.gsHold then
+                d.gsHold = d.gsHold - (dt or 0)
+                d.targetx, d.targety = d.gsHoldX, d.gsHoldY
+                d.patrolTimer = math.max(tonumber(d.patrolTimer) or 0, 1)
+                if d.gsHold <= 0 or not free then
+                    d.gsHold, d.gsHoldX, d.gsHoldY, d.gsLook = nil, nil, nil, S.rest
+                    d.patrolTimer = 0
+                end
+            else
+                d.gsLook = (d.gsLook or randNbr(10) / 20) - (dt or 0)
+                if d.gsLook <= 0 then
+                    d.gsLook = S.check
+                    if free and d.gsGunner then
+                        G.setUpGun(d)
+                    elseif free and (tonumber(d.shrekShot) or 0) > 0 and (d.state == "idle" or d.state == "aim") then
+                        G.fireRocket(d)
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- how many of `extra` men come as gunners (at most) and as Rangers against this army
+function G.answerFor(extra, army)
+    local A = G.ANSWER
+    local gunners = math.min(A.gunnersMax, math.floor(extra * A.gunners * army.volks + 0.5))
+    local rangers = math.min(A.rangersMax, math.floor(extra * A.rangers * army.elite + 0.5))
+    local most = math.ceil(extra * A.share)
+    gunners = math.min(gunners, most)
+    return gunners, math.min(rangers, most - gunners)
+end
+
+function G.reinforceWave(seen, army)
     local extra = G.extraForCrowd(seen or G.crowd())
     if extra <= 0 or type(spawnAxisTroops) ~= "function" then return 0 end
+    local most, rangers = G.answerFor(extra, army or G.army())
+    local gunners = 0
+    for _ = 1, most do
+        if randNbr(100) <= G.ANSWER.gunnerChance then gunners = gunners + 1 end
+    end
     local wave = tonumber(player.currentWave) or 99
     local x = math.min(14000, frontLine() + (wave <= 10 and 750 or 1500))
-    for _ = 1, extra do
+    for n = 1, extra do
+        local make = n <= gunners and G.makeGunner or n <= gunners + rangers and G.makeRangerMan or G.makeCrowdMan
         local before = #player.deployedTroops
         spawnAxisTroops(x, randNbr(720), "")
         for i = before + 1, #player.deployedTroops do
             local d = player.deployedTroops[i]
-            if d.faction == "axis" and d.tag == "axis" then G.makeCrowdMan(d) end
+            if d.faction == "axis" and d.tag == "axis" then make(d) end
         end
     end
     return extra
+end
+
+function G.bazookasWanted(army)
+    local A = G.ANSWER
+    if (army.vehicles or 0) <= 0 then return 0 end
+    return math.max(1, math.min(A.atMax, math.ceil((army.tanks or 0) / A.tanksPer)))
+end
+
+function G.bazookasHere()
+    local n = 0
+    for _, d in ipairs(player.deployedTroops) do
+        if d.gsTankHunter and d.faction == "axis" and d.dead == 0 and d.health > 10 and not d.gsCaptured then n = n + 1 end
+    end
+    return n
+end
+
+function G.spawnBazookas(n)
+    if n <= 0 or type(spawnAxisTroops) ~= "function" then return 0 end
+    local x = math.min(14000, frontLine() + 1500)
+    for _ = 1, n do
+        local before = #player.deployedTroops
+        spawnAxisTroops(x + randNbr(150), randNbr(720), "")
+        for i = before + 1, #player.deployedTroops do
+            local d = player.deployedTroops[i]
+            if d.faction == "axis" and d.tag == "axis" then G.makeBazookaMan(d) end
+        end
+    end
+    return n
 end
 
 local vanillaSpawnWave = spawnMNB2Wave
@@ -147,7 +457,7 @@ function spawnCombinedForce(...)
 end
 
 -- ---------------------------------------------------------------- 3. commandos
-function G.makeCommando(d)
+function G.makeCommando(d, first)
     local C = G.COMMANDO_MAN
     d.gsUsCommando, d.gsNoBreak = true, true
     d.maxHealth = (tonumber(d.maxHealth) or tonumber(d.health) or 100) + C.health
@@ -158,7 +468,7 @@ function G.makeCommando(d)
     d.pinResist = math.max(tonumber(d.pinResist) or 0, C.pinResist)
     d.momentum = 100
     if type(weaponCreator) == "function" and type(d.weapon) == "table" then
-        weaponCreator(d.weapon, C.guns[randNbr(#C.guns)])
+        weaponCreator(d.weapon, first and C.leaderGun or C.guns[randNbr(#C.guns)])
     end
 end
 
@@ -170,9 +480,8 @@ function G.spawnCommandos(n)
     for _ = 1, n do spawnAxisTroops(x + randNbr(150), math.max(20, math.min(700, y + randNbr(160) - 80)), "") end
     for i = before + 1, #player.deployedTroops do
         local d = player.deployedTroops[i]
-        if d.faction == "axis" then G.makeCommando(d) end
+        if d.faction == "axis" then G.makeCommando(d, n >= 3 and i == before + 1) end -- (a Bren from 3 men)
     end
-    if anounceStuff then anounceStuff("American commandos are coming for your line!") end
     return #player.deployedTroops - before
 end
 
@@ -232,42 +541,53 @@ function G.crowdTarget()
         end
         if n > most then best, most = { d }, n elseif n == most then best[#best + 1] = d end
     end
-    return best[randNbr(#best)]
+    return best[randNbr(#best)], most -- (the man, and how many stand round him, himself too)
 end
 
-function G.pickCall()
-    local total = 0
-    for _, c in ipairs(G.CROWD_CALLS) do total = total + c[2] end
-    local roll = randNbr(total)
+-- a call by weight against this army, none of the kinds in `used` (call name -> true)
+function G.pickCall(used, army)
+    local left, weights, total = {}, {}, 0
     for _, c in ipairs(G.CROWD_CALLS) do
-        roll = roll - c[2]
+        local w = c[2]
+        if type(w) == "function" then w = w(army or G.army()) end
+        if w > 0 and not (used and used[c[1]]) then
+            left[#left + 1], weights[#left + 1], total = c, w, total + w
+        end
+    end
+    local roll = randNbr(total)
+    for i, c in ipairs(left) do
+        roll = roll - weights[i]
         if roll <= 0 then return c end
     end
-    return G.CROWD_CALLS[1]
+    return left[1]
 end
 
 -- what this wave's support brings for this many men (returned for the tests)
-function G.waveSupport(seen)
-    local C = G.CROWD
-    local done = { vehicle = 0, commandos = 0, calls = {} }
+-- (army: what they know of yours, G.knownArmy; now: yours at this moment, for the calls)
+function G.waveSupport(seen, army, now)
+    local C, A = G.CROWD, G.ANSWER
+    army = army or G.army()
+    now = now or army
+    local done = { vehicle = 0, commandos = 0, bazookas = 0, calls = {} }
+    -- by what you field, at any army size
+    done.bazookas = G.spawnBazookas(G.bazookasWanted(now) - G.bazookasHere())
+    local team = math.min(C.commandoMax, math.floor(army.eliteMen / G.crowdScale() / C.commandoPer + 0.01))
+    if team > 0 and due("gsCrowdCommandos", C.commandoEvery) then done.commandos = G.spawnCommandos(team) end
     if seen <= C.from then return done end
     local calls = math.min(C.callMax, math.floor((seen - C.from) / C.callPer))
     if calls > 0 then
-        local names = {}
+        local used = {}
         for _ = 1, calls do
-            local target = G.crowdTarget()
-            if not target then break end
-            local call = G.pickCall()
-            call[3](target.x, target.y)
-            done.calls[#done.calls + 1] = call[1]
-            names[#names + 1] = call[1]
+            local target, bunched
+            if randNbr(100) <= C.callChance then target, bunched = G.crowdTarget() end
+            if target then
+                now.bunched = bunched
+                local call = G.pickCall(used, now)
+                used[call[1]] = true
+                call[3](target.x, target.y)
+                done.calls[#done.calls + 1] = call[1]
+            end
         end
-        if #names > 0 and anounceStuff then
-            anounceStuff("The Americans see your crowd and call in " .. table.concat(names, ", ") .. "!")
-        end
-    end
-    if seen >= C.commandoFrom and due("gsCrowdCommandos", C.commandoEvery) then
-        done.commandos = G.spawnCommandos(C.team + (seen >= C.bigTeamFrom and 1 or 0))
     end
     if seen >= C.vehicleFrom and (tonumber(player.noEnemyTanks) or 0) <= 0 and due("gsCrowdVehicle", C.vehicleEvery) then
         local spawn = randNbr(2) == 1 and rawget(_G, "spawnOpel") or rawget(_G, "spawnPanzer")
@@ -278,9 +598,10 @@ end
 
 -- each wave: the men seen right now decide both
 function G.answerCrowd()
-    local seen = G.crowd()
-    local extra = G.reinforceWave(seen)
-    local done = G.waveSupport(seen)
+    local seen, now = G.crowd(), G.army()
+    local known = G.knownArmy(now)
+    local extra = G.reinforceWave(seen, known)
+    local done = G.waveSupport(seen, known, now)
     done.extra = extra
     return done
 end
@@ -344,7 +665,7 @@ end
 -- (owner, 2026-12-18: "infinite rockets type of mentality"): the game's Panzerschreck has one
 -- round loaded and only a loader or an ammo box reloads it, so his is reloaded US_BAZOOKA.reload
 -- seconds after each shot.
-G.US_BAZOOKA = { reload = 10 }
+G.US_BAZOOKA = { reload = 20 } -- (10 until 2026-12-22: they really fire now, G.fireRocket)
 local FIRING = { bazooka1 = true, bazooka2 = true, bazooka3 = true }
 
 function G.reloadBazookas(dt)
@@ -364,6 +685,12 @@ local vanillaUpdate = love.update
 function love.update(dt, ...)
     local results = { vanillaUpdate(dt, ...) }
     G.watchRangers()
-    if not (G.paused and G.paused()) then G.reloadBazookas(dt) end
+    if not (G.paused and G.paused()) then
+        G.reloadBazookas(dt)
+        if on() then
+            G.updatePush(dt)
+            G.watchSpecialists(dt)
+        end
+    end
     return unpack(results)
 end

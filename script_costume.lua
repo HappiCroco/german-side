@@ -138,7 +138,8 @@ G.UNIFORMS = {
 -- The commandos the Americans send against a crowd (script_crowd.lua): the Modular
 -- Soldiers engine's own commando kit (red beret, rucksack). They are the game's Wehrmacht
 -- underneath (tag "axis"), so they are found by their mark (gsUsCommando), not their tag.
-G.COMMANDO = { kit = "usCommando", tag = "axis", name = "Commando" }
+-- British since 2026-12-22 (owner); the kit and the mark keep their old names, saves hold them.
+G.COMMANDO = { kit = "usCommando", tag = "axis", name = "British commando" }
 
 -- A rifleman's rare elite version (script_crowd.lua G.ELITE; owner, 2026-12-14: "their Ranger
 -- variant appear like an officer"): the Ranger's assault kit with his division's patch,

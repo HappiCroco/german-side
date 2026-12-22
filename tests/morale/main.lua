@@ -45,7 +45,23 @@ function love.load()
     yank.morale = 30
 
     moraleHit(yours, 5)
-    check(yours.morale == 0 and vanillaHits == 0, "fire doesn't take your men's morale")
+    check(yours.morale == 0, "your man's morale never goes below 0")
+    yours.morale = 30
+    moraleHit(yours, 5)
+    check(yours.morale == 25 and vanillaHits == 0, "fire takes your men's morale too")
+    local gun = man(30, "axis", 2000); gun.weapon.class = "lmg"
+    table.insert(player.deployedTroops, gun)
+    soldierMissed(30, 1)
+    check(yours.morale == 24, "an American machine gun's miss costs 1 more than the game's")
+    table.remove(player.deployedTroops)
+    yours.morale = 25 -- (the game giving a point back)
+    love.update(1)
+    check(yours.morale == 24, "no morale back while he is shaken")
+    love.update(4)
+    yours.morale = 25
+    love.update(1)
+    check(yours.morale == 25 and yours.gsShaken == nil, "it comes back 4 s after the last near miss")
+    yours.morale = 0
     moraleHit(yank, 5)
     check(yank.morale == 25, "fire takes the attackers' morale")
     soldierMissed(1, 3)
