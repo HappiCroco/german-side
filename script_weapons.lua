@@ -22,8 +22,9 @@
 -- The gun menu (mnb2MenuDisplay 5) shows the German guns on the same buttons, same prices.
 -- A new gun of ours: the scoped G33/40 (sniper tier 3), the scoped Kar98k's gun with
 -- its own numbers (G.SCOPED_G33); pictures in script_weaponPictures.lua.
--- Classic only, like the rest of the mod (the game's "standard issue" battle condition,
--- which re-arms allies holding German guns, bcChecks ~720, is Campaign only).
+-- In Classic and the German campaign. (The campaign's "standard issue" battle condition re-arms
+-- your men holding German guns with the Garand or the BAR, bcChecks ~757: here that comes out as
+-- the Gewehr 43 and the ZB 26.)
 -- =========================================================
 germanSide = germanSide or {}
 local G = germanSide
@@ -48,6 +49,10 @@ G.OWN_GUNS = {
     -- AT rifle
     boysRifle = "pz39",
 }
+
+-- In a campaign the rifleman's Garand is a Gewehr 43, not a Kar98k: the role is built round a
+-- semi-automatic rifle, and the Wehrmacht's campaign is meant to play as the game's own.
+G.CAMPAIGN_GUNS = { m1 = "g43" }
 
 -- the attackers: the German gun -> a US one. The plain Kar98k (most of them) becomes the
 -- Springfield, another 5-round bolt rifle: the M1 Garand it was until 2026-11-29 (semi-auto,
@@ -90,11 +95,16 @@ local function fillGunTexts()
 end
 
 -- ---------------------------------------------------------------- re-arming
+-- the German gun for one of your US guns, or nil
+function G.ownGun(tag)
+    return player.gameType == 0 and G.CAMPAIGN_GUNS[tag] or G.OWN_GUNS[tag]
+end
+
 -- the tag this soldier's gun should become, or nil
 function G.gunFor(soldier)
     local weapon = type(soldier) == "table" and soldier.weapon
     if type(weapon) ~= "table" or type(weapon.tag) ~= "string" then return nil end
-    if soldier.faction == "allied" then return G.OWN_GUNS[weapon.tag] end
+    if soldier.faction == "allied" then return G.ownGun(weapon.tag) end
     if soldier.faction == "axis" then return G.ENEMY_GUNS[weapon.tag] end
     return nil
 end
@@ -117,7 +127,7 @@ function G.rearmAll()
             local item = loot[i]
             local name = type(item) == "table" and item.name
             if type(name) == "string" and name:sub(1, 5) == "side_" then
-                local tag = G.OWN_GUNS[name:sub(6)]
+                local tag = G.ownGun(name:sub(6))
                 if tag then item.name = "side_" .. tag end
             end
         end

@@ -28,7 +28,7 @@ G.SPOILS = { beuteChance = 10, beuteTp = 1, beuteLife = 120, captureRange = 50, 
 G.BEUTE = "Beute"
 
 local function on()
-    return G.active and G.active() and type(player) == "table" and player.mnb2SubGame ~= 8
+    return G.active and G.active() and type(player) == "table" and player.gameType == 1 and player.mnb2SubGame ~= 8
 end
 
 local function ours(d)

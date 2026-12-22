@@ -39,6 +39,7 @@ function love.load()
     local function check(c, m) if not c then ok = false; print("FAIL " .. m) end end
 
     function randNbr(n) return math.random(n) end -- the game's (urb_engine.lua ~78)
+    Weapons = assert(loadstring(read(SRC .. "includes/weapons.lua"), "@weapons.lua"))() -- (1.0: weaponCreator's own file)
     gameFunction("includes/urb_engine.lua", "weaponCreator")
     gameFunction("includes/urb_engine.lua", "getRandomGermGun")
     gameFunction("includes/urb_engine.lua", "getRandomAlliedGun")

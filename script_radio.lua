@@ -25,7 +25,7 @@ G.RADIO = {
 }
 
 local function on()
-    return G.active and G.active() and type(player) == "table"
+    return G.active and G.active() and type(player) == "table" and player.gameType == 1 -- (a campaign keeps the game's calls)
 end
 
 local function delayed(action, timer, a1, a2, a3, a4, a5)

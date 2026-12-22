@@ -7,6 +7,10 @@ It needs no other mod.
 button, Settings, German Side. It takes effect on the main menu. Each side keeps its own Classic
 career (stats and ribbons), so switching never touches your American one. On the U.S. side the game is unchanged.
 
+**Play Campaign as**, on the same page, does the same for the Campaign (a first version, Wehrmacht only): a German
+squad with its own campaign, beginning the day after Omaha, by the game's own rules and numbers. Your American
+campaign is kept beside it. The briefings and the squad screen are still American.
+
 ## On the German side
 
 - **Your men** wear the game's German uniforms and carry German names, ranks (Schütze to Feldwebel) and voices.

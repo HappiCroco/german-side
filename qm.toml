@@ -59,7 +59,7 @@
 # Needs no other mod. The mod.json id is german-side (the registry wants lowercase ids);
 # the Lua global and the module names stay germanSide.
 [manifest]
-version = "0.20.0"
+version = "0.21.0"
 priority = 25
 
 [publish]
@@ -73,6 +73,12 @@ channel = "stable"
 source = "script_side.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/side"
+
+[[patches]]
+[patches.module]
+source = "script_campaign.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/campaign"
 
 [[patches]]
 [patches.module]
@@ -392,6 +398,7 @@ position = "append"
 payload = '''
 require("msEngine/german-side")
 require("includes/mods/germanSide/side")
+require("includes/mods/germanSide/campaign")
 require("includes/mods/germanSide/costume")
 require("includes/mods/germanSide/look")
 require("includes/mods/germanSide/names")

@@ -3,7 +3,7 @@
 -- Every uniform decision is in this file. You play the Germans: your soldiers
 -- are drawn as Germans, the attackers as Americans. The sides stay as the game
 -- knows them (your men are still the "allied" side on the left): only the
--- looks change, so every system keeps working. Classic only for now.
+-- looks change, so every system keeps working. Classic and the German campaign.
 --
 -- Each battle frame (the wrapper around drawState0 at the bottom), in order:
 --   1. Pictures: the game draws a soldier with _G[tag .. "_" .. state]
@@ -502,9 +502,13 @@ local function swapOut()
 end
 
 -- On in Classic when the career loaded is the German side's (the main menu's side
--- switch, script_side.lua); a US career is the game as it is.
+-- switch, script_side.lua), and in a German campaign (script_campaign.lua); a US career or
+-- campaign is the game as it is. The scripts that change Classic's rules, not only what is
+-- seen and heard, ask for player.gameType == 1 too.
 function G.active()
-    return type(player) == "table" and player.gameType == 1 and player.gsSide == "german"
+    if type(player) ~= "table" then return false end
+    if player.gameType == 1 then return player.gsSide == "german" end
+    return player.gsCampaign == "german" and player.gameType == 0 and not player.mazocore
 end
 
 -- The mod's own TP prices, booked as the game's buttons book theirs (1.0: BattleRecords keeps

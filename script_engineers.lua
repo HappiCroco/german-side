@@ -61,7 +61,7 @@ G.ENGINEERS = {
 -- (holdBehind, blindRelease, holdAgain).
 
 local function on()
-    if not (G.active and G.active() and type(player) == "table" and player.mnb2SubGame ~= 8
+    if not (G.active and G.active() and type(player) == "table" and player.gameType == 1 and player.mnb2SubGame ~= 8
         and type(player.deployedTroops) == "table") then return false end
     local coop = rawget(_G, "mnbCoop")
     if type(coop) == "table" and type(coop.battle) == "table" and coop.battle.viewing then return false end

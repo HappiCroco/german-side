@@ -30,6 +30,8 @@ G.OWN_OFFICER_RANKS = { "Leutnant", "Oberleutnant", "Hauptmann", "Major", "Obers
 G.OFFICER = { xpPerRank = 25, maxRank = 11, cooldownPerRank = 0.05 }
 
 local function on() return G.active and G.active() and type(player) == "table" end
+-- the officer's ladder, orders and Iron Cross call (2-4) are Classic's; a campaign has 1 only
+local function ladder() return on() and player.gameType == 1 end
 
 local function ours(d)
     return type(d) == "table" and d.faction == "allied" and d.playerControlled == 1
@@ -168,7 +170,7 @@ function giveXp(dude, xp, ...)
     local before = type(dude) == "table" and tonumber(dude.xp)
     if not vanillaGiveXp then return end
     local results = { vanillaGiveXp(dude, xp, ...) }
-    if before and tonumber(xp) and on() and ours(dude) and dude.spec == "officer" then
+    if before and tonumber(xp) and ladder() and ours(dude) and dude.spec == "officer" then
         local over = math.max(0, before + xp - 100) - math.max(0, before - 100)
         if over > 0 then dude.gsXpOver = (tonumber(dude.gsXpOver) or 0) + over end
     end
@@ -298,7 +300,7 @@ local vanillaDeath = death
 function death(dude, ...)
     local alive = type(dude) == "table" and dude.dead == 0
     local results = { vanillaDeath(dude, ...) }
-    if alive and on() and ours(dude) and dude.dead == 1 and type(player.deployedTroops) == "table" then
+    if alive and ladder() and ours(dude) and dude.dead == 1 and type(player.deployedTroops) == "table" then
         G.onOwnDeath(dude)
     end
     return unpack(results)
@@ -309,7 +311,7 @@ function love.update(dt, ...)
     local results = { vanillaUpdate(dt, ...) }
     if on() and type(player.deployedTroops) == "table" then
         if pictures == nil and love.graphics and love.graphics.newCanvas then G.rankPictures() end
-        for _, d in ipairs(player.deployedTroops) do
+        for _, d in ipairs(ladder() and player.deployedTroops or {}) do
             if ours(d) and d.spec == "officer" and d.dead == 0 then
                 promote(d)
                 hurry(d, "skill1Timer", "gsSeen1")

@@ -30,7 +30,7 @@ G.BLITZ = { extraRolls = 14, tp = 10 }
 G.SCOUT = { ahead = 220, aheadRandom = 140, spread = 50, windUp = 0.3, windUpRandom = 1.5, spare = 1 }
 
 local function on()
-    return G.active and G.active() and type(player) == "table" and player.mnb2SubGame ~= 8
+    return G.active and G.active() and type(player) == "table" and player.gameType == 1 and player.mnb2SubGame ~= 8
         and type(player.deployedTroops) == "table"
 end
 

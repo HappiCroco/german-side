@@ -197,6 +197,7 @@ local function coopProfileOpen()
     if campaign.active == true then return "campaign" end
     return type(campaign.classic) == "table" and campaign.classic.active == true and "classic" or nil
 end
+G.coopProfileOpen = coopProfileOpen
 
 function G.drawMenu()
     if menuPage ~= 1 or type(player) ~= "table" then return end
@@ -259,6 +260,7 @@ local function upgraded(p)
     if not ok then print("[germanSide] the other career's save upgrade failed: " .. tostring(err)) end
     return p
 end
+G.upgraded = upgraded -- (script_campaign.lua: the campaign that rode inside its save)
 
 -- A side never played: a new Classic career, made as ProfileStore.loadOrNew makes one.
 local function newCareer()

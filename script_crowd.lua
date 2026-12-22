@@ -68,7 +68,7 @@ G.COMMANDO_MAN = { health = 60, skill = 12, pinResist = 75, guns = { "tommy", "t
 G.RANGER_GUNS = { "m1", "m1", "m1", "m1", "m1", "m1", "bar", "bar", "tommy", "tommy" }
 
 local function on()
-    return G.active and G.active() and type(player) == "table" and player.mnb2SubGame ~= 8
+    return G.active and G.active() and type(player) == "table" and player.gameType == 1 and player.mnb2SubGame ~= 8
         and type(player.deployedTroops) == "table"
 end
 

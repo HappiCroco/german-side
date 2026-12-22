@@ -713,7 +713,11 @@ engine.
       counter battery and HQ, taunt and yield, the Brandenburgers, the end letter; the misses are the
       Avenger star; Kampfgeist's icon the Iron Cross.
     - Wounded Americans (1-10 health) can be taken prisoner ("Gefangen!", G.SPOILS.captureWounded).
-22. **0.20.0 (2026-12-21): Mud and Blood 1.0.** By Gamiseus for the 1.0 release (game_version >=1.0);
+23. **0.21.0 (2026-12-21): the German campaign, step 1** (plans/german-campaign.md "Step 1, as built";
+    script_campaign.lua, `lovec tests/campaignGame` on the real game code). Not played in the real game before
+    release. G.active is true in a German campaign too; the scripts that change Classic's rules also ask for
+    player.gameType == 1.
+22. **0.20.0 (2026-12-21, not released on its own): Mud and Blood 1.0.** By Gamiseus for the 1.0 release (game_version >=1.0);
     LuaJIT stand-in tests only (tests/side10), not run in the game yet.
     - The side switch is "Play Classic as" on QuarterMaster's Settings page (config.toml, registered in
       script_side.lua with no default, so an old save keeps its side); a pick applies on the main menu.

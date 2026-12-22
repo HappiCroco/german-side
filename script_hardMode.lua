@@ -22,7 +22,7 @@ G.REVERSE = {
 }
 
 local function on()
-    return G.active and G.active() and player.mnb2SubGame ~= 8
+    return G.active and G.active() and player.gameType == 1 and player.mnb2SubGame ~= 8
 end
 
 -- Your men's skill (owner, 2026-12-17: "a straightforward number"): not the game's exploding

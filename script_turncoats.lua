@@ -27,7 +27,7 @@ local G = germanSide
 G.TURNCOAT = { cluster = 4, radius = 100, patience = 90, check = 1, xp = 20, sight = 1000, netRadius = 100 }
 
 local function on()
-    if not (G.active and G.active() and type(player) == "table" and player.mnb2SubGame ~= 8
+    if not (G.active and G.active() and type(player) == "table" and player.gameType == 1 and player.mnb2SubGame ~= 8
         and type(player.deployedTroops) == "table") then return false end
     -- a teammate's game only shows the host's battle (mnb_coop: battle.viewing)
     local coop = rawget(_G, "mnbCoop")

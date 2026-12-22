@@ -172,7 +172,8 @@ function G.jobAllowed(groupId, jobId)
 end
 
 local function on()
-    return G.active and G.active() and type(player) == "table" and player.mnb2SubGame ~= 7 and player.mnb2SubGame ~= 8
+    return G.active and G.active() and type(player) == "table" and player.gameType == 1
+        and player.mnb2SubGame ~= 7 and player.mnb2SubGame ~= 8
 end
 G.ownReinforcements = on
 

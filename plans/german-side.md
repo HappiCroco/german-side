@@ -61,6 +61,25 @@ The player stays the game's "allied" side, on the left; the attackers stay "axis
 Costume first (a playable German Classic fast: German squad, buyable Tiger, US attackers), then swap brains only
 where the feel needs it (US-specific enemy waves and support, German barks, maybe US AI tactics).
 
+## German Campaign: formations (idea, 2026-12-21, not built)
+The owner's design: before a German campaign you pick the formation the whole squad belongs to, and it is the
+difficulty. Wehrmacht is the baseline (no bonus, no penalty) and keeps the game's whole toolbox of roles. The elite
+formations are stronger men but lose the complex roles: a Brandenburger or SS squad may end up with only officer,
+medic, light rifleman and maybe gunner (no engineer, sapper, signaller, intelligence, scout, sniper, commando;
+Brandenburgers and SS can't take commando, they already are). The game's roles: rifle, light, gunner, medic, scout,
+sniper, comms (Signaller), engy, sapper, intel, commando, officer (squadMenu.lua roles).
+- Draft tiers: Wehrmacht (normal, all roles), Fallschirmjäger (better morale/pin resist, no engineer/sapper),
+  Waffen-SS (more health/morale, basic roles only), Brandenburger (best aim, harder to spot, basic roles only),
+  maybe Volksgrenadier (weaker, all roles: the masochist pick).
+- Watch: no Signaller means no artillery or air calls (radio calls go through a comms man): that is the real price
+  of an elite pick, check the game's other radio paths before relying on it. An aim bonus is strong in this game:
+  start small. Maybe less XP per kill for the stronger formations.
+- Looks: Classic's groups already have the costumes. The 1.0 Pionier (pionierVisual.lua: dark helmet, rolled
+  sleeves, pack with Panzerfaust, shovel, toolbox; tools/pionierPreview) is the engineer's look for Wehrmacht.
+- Open: the story. 1.0's campaign is the 29th Division's war (briefings, letters, citations, memorial); either a
+  rewritten "fighting retreat" or light alt-history texts. Operation Greif (Brandenburgers in US uniforms, the
+  Ardennes sector) as a special event.
+
 ## Vanilla bug seen on the way
 urb_engine ~11527 (vehicle AT hit): `randNbr(100) < 50 and tag ~= "howitzerExplosion" or tag ~= "atMineExplosion"
 or tag ~= "precisionExplosion"` is always true, so `<tag>Explo` (e.g. tigerExplo) never runs; every non-glancing
