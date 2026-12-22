@@ -713,6 +713,11 @@ engine.
       counter battery and HQ, taunt and yield, the Brandenburgers, the end letter; the misses are the
       Avenger star; Kampfgeist's icon the Iron Cross.
     - Wounded Americans (1-10 health) can be taken prisoner ("Gefangen!", G.SPOILS.captureWounded).
+24. **0.21.1 (2026-12-22): the settings can be reached on game 1.0.** QuarterMaster 2.5.0 neither draws
+    its settings page there nor puts a way to it on the main menu, so without the co-op mod nobody could pick a side.
+    script_qmMenu.lua does both (the same file as the co-op's coop_qmmenu.lua: keep them identical; it stands back when
+    QuarterMaster does it). Seen in the real game window with tests/screens.lua (run by the co-op's tests/screentest):
+    Classic, the campaign and a co-op battle as the Germans.
 23. **0.21.0 (2026-12-21): the German campaign, step 1** (plans/german-campaign.md "Step 1, as built";
     script_campaign.lua, `lovec tests/campaignGame` on the real game code). Not played in the real game before
     release. G.active is true in a German campaign too; the scripts that change Classic's rules also ask for
