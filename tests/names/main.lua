@@ -33,12 +33,19 @@ function love.load()
     function rankTextSelector() return "rankText_" .. (player.deployedTroops[specID].rank + 1) end
     rankText_3 = "Promote to Sergeant"
     local missIcon
-    ironCross, perk_5 = "iron cross", "avenger star"
-    function displayMNB2() missIcon = ironCross end -- the HUD's misses, drawn with ironCross
+    local ownIcon
+    ironCross, rarity3 = "iron cross", "american star"
+    function displayMNB2() missIcon, ownIcon = ironCross, rarity3 end -- the HUD's misses, drawn with ironCross
     assert(loadfile(BASE .. "script_costume.lua"))()
     assert(loadfile(BASE .. "script_names.lua"))()
     displayMNB2()
-    check(missIcon == "avenger star" and ironCross == "iron cross", "the misses: the Avenger star, the Iron Cross back after")
+    check(missIcon == "american star" and ironCross == "iron cross", "the misses: trench mode's American icon, the Iron Cross back after")
+    local subGame = player.mnb2SubGame
+    player.mnb2SubGame = 8
+    displayMNB2()
+    check(missIcon == "american star" and ownIcon == "iron cross" and rarity3 == "american star" and ironCross == "iron cross",
+        "trench mode: the two icons trade sides, both back after")
+    player.mnb2SubGame = subGame
     player.gsSide = "us"
     displayMNB2()
     check(missIcon == "iron cross", "the US side: the Iron Cross")

@@ -713,6 +713,8 @@ engine.
       counter battery and HQ, taunt and yield, the Brandenburgers, the end letter; the misses are the
       Avenger star; Kampfgeist's icon the Iron Cross.
     - Wounded Americans (1-10 health) can be taken prisoner ("Gefangen!", G.SPOILS.captureWounded).
+31. **0.22.4: an American through your line has trench mode's icon** (2026-12-22; owner): the gold star (rarity3) in place of the
+    Avenger perk's (script_names.lua G.MISS_ICON). In trench mode the two sides' icons trade places.
 30. **0.22.3: the Americans blew up their own bunkers** (2026-12-22): the game's palisadeDemolish has any attacker with a shovel
     put TNT on any building or cover near, whoever built it. Their own works (gsAmerican) are left alone now, unless one of
     your men is within 100 px (script_engineers.lua).

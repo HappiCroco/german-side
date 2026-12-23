@@ -325,10 +325,11 @@ end
 
 -- The misses: each attacker who crosses your lines (player.mnb2Miss, ten and the battle is lost)
 -- is drawn on the left of the HUD as an Iron Cross (displayMNB2, mnb2.lua:1211-1222). Here the
--- attackers are the Americans (owner, 2026-12-20: "change the iron cross when a German crosses the
--- line into the avenger icon"): the Avenger perk's star (perk_5) for that draw only; the Iron
--- Cross stays everywhere else (your veterans' save, script_ranks.lua).
-G.MISS_ICON = "perk_5"
+-- attackers are the Americans, so it is trench mode's icon for an American who got through (rarity3,
+-- mnb2.lua:1418; owner, 2026-12-22; the Avenger perk's star until then), for that draw only; the Iron
+-- Cross stays everywhere else (your veterans' save, script_ranks.lua). In trench mode, which draws
+-- both, your men who get through have the Iron Cross in return.
+G.MISS_ICON = "rarity3"
 
 local vanillaDisplayMissesMNB2 = displayMNB2
 if type(vanillaDisplayMissesMNB2) == "function" then
@@ -336,8 +337,9 @@ if type(vanillaDisplayMissesMNB2) == "function" then
         local cross, star = rawget(_G, "ironCross"), rawget(_G, G.MISS_ICON)
         if not (active() and cross and star) then return vanillaDisplayMissesMNB2(...) end
         ironCross = star
+        if player.mnb2SubGame == 8 then _G[G.MISS_ICON] = cross end
         local results = { pcall(vanillaDisplayMissesMNB2, ...) }
-        ironCross = cross -- always back, even if the draw failed
+        ironCross, _G[G.MISS_ICON] = cross, star -- always back, even if the draw failed
         if not results[1] then error(results[2], 0) end
         return unpack(results, 2)
     end
