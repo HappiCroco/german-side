@@ -64,7 +64,7 @@ campaign is kept beside it. The briefings and the squad screen are still America
   sees his men running rallies them back into the line. Your elite troops' fire scares them more than the
   Volkssturm's. The French Resistance fight properly.
 - **They attack with force:** their own blitzes (Rangers, paratroopers, a Sherman platoon, M10s, cavalry recon,
-  truck-borne GIs and more) come about twice as often as the game's. Their Scouts lay a smoke wall as they come in.
+  truck-borne GIs and more) come about twice as often as the game's, but never in the first 30 waves. Their Scouts lay a smoke wall as they come in.
   A carrier of actionable intel who sees your men bunched up turns them into partisans. From wave 10 their combat
   engineers come too: under smoke, by their leading men, they put up a barricade and then a wooden bunker where
   your fire has hurt them most, and hold it. A shell or grenade blows them apart.

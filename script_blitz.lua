@@ -26,7 +26,9 @@
 germanSide = germanSide or {}
 local G = germanSide
 
-G.BLITZ = { extraRolls = 14, tp = 10 }
+-- quiet: no blitz at all up to this wave (owner, 2026-12-22: "a saving grace where for the first 30
+-- waves there's no blitzes"); by the rolls about 1.7 would have come by then
+G.BLITZ = { extraRolls = 14, tp = 10, quiet = 30 }
 G.SCOUT = { ahead = 220, aheadRandom = 140, spread = 50, windUp = 0.3, windUpRandom = 1.5, spare = 1 }
 
 local function on()
@@ -151,6 +153,7 @@ end
 
 -- after the wave: one blitz per game blitz held back, then the extra rolls; returns how many
 function G.americanBlitzes(due)
+    if (tonumber(player.currentWave) or 0) <= G.BLITZ.quiet then return 0 end
     local sent = 0
     for _ = 1, due or 0 do
         if G.sendBlitz() then sent = sent + 1 end

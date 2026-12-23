@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "german-side",
   "name": "German Side",
-  "version": "0.22.2",
+  "version": "0.22.3",
   "game_version": ">=1.0",
   "description": "Play Classic as the Germans: a U.S. Army / Wehrmacht switch in QuarterMaster's settings, each side with its own Classic career. Your men wear German uniforms, names, ranks and voices and carry German guns; you buy squads by group (Wehrmacht to SS) and pick the leader's job; your officer climbs from Leutnant to Generalfeldmarschall; your tanks are a Panzer IV, StuG III, Panther and Tiger, your planes Stukas, Me 262s and Ju 52s; your ribbons are German decorations. The attackers are Americans with US uniforms, guns, vehicles and planes. New: a first version of the Campaign as the Wehrmacht. Needs no other mod.",
   "category": "Gameplay",

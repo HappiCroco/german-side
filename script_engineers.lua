@@ -411,6 +411,7 @@ local function dig(w, amount)
         createBarricade(w.x, w.y)
         local p = player.placeables[#player.placeables]
         w.cheese = p and p.cheeseID
+        if p then p.gsAmerican = true end
         w.stage = 1
         groundChanged()
     elseif w.stage == 1 and w.dug >= E.foxhole + E.trench then
@@ -424,6 +425,7 @@ local function dig(w, amount)
         createMNB2WoodBunker(w.x, w.y)
         local b = player.buildings[#player.buildings]
         w.cheese = b and b.cheeseID
+        if b then b.gsAmerican = true end
         w.stage = 2
         groundChanged()
     end
@@ -606,6 +608,44 @@ if okPionier and type(Pionier) == "table" and type(Pionier.tryTrench) == "functi
         local job = s.pionierJob
         if job and (job.phase == "approach" or job.phase == "dig") and on() then s.pionierJob = nil end -- (from a save)
         return vanillaPionier(s, ...)
+    end
+end
+
+-- The game's rule (palisadeDemolish, urb_engine.lua ~44057): an attacker with a shovel puts TNT on any
+-- building within 100 px and any cover within 75, whoever built it, so the Americans blew up their own
+-- works (owner, 2026-12-22: "does the engineer blow up his own bunkers?"). Theirs (gsAmerican, in the
+-- save) are out of his sight for that call, unless one of your men is in or by it.
+G.TAKEN = 100 -- px: a man of yours this near an American work has taken it
+local vanillaDemolish = palisadeDemolish
+if type(vanillaDemolish) == "function" then
+    function palisadeDemolish(soldier, ...)
+        if not (on() and type(soldier) == "table" and soldier.faction == "axis" and (tonumber(soldier.shovel) or 0) > 0) then
+            return vanillaDemolish(soldier, ...)
+        end
+        local theirs, men = nil, nil
+        for _, list in ipairs({ player.buildings or {}, player.placeables or {} }) do
+            for _, p in ipairs(list) do
+                if p.gsAmerican and dist2(p.x, p.y, soldier.x, soldier.y) < 300 ^ 2 then
+                    men = men or yourMen()
+                    if not yoursNear(p.x, p.y, G.TAKEN, men) then
+                        theirs = theirs or {}
+                        theirs[p.cheeseID] = true
+                    end
+                end
+            end
+        end
+        if not theirs then return vanillaDemolish(soldier, ...) end
+        local buildings, ground = player.buildings, player.groundType
+        local function without(list)
+            local kept = {}
+            for _, p in ipairs(list) do if not theirs[p.cheeseID or false] then kept[#kept + 1] = p end end
+            return kept
+        end
+        player.buildings, player.groundType = without(buildings), without(ground)
+        local results = { pcall(vanillaDemolish, soldier, ...) }
+        player.buildings, player.groundType = buildings, ground
+        if not results[1] then error(results[2], 0) end
+        return unpack(results, 2)
     end
 end
 

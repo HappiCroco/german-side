@@ -713,6 +713,11 @@ engine.
       counter battery and HQ, taunt and yield, the Brandenburgers, the end letter; the misses are the
       Avenger star; Kampfgeist's icon the Iron Cross.
     - Wounded Americans (1-10 health) can be taken prisoner ("Gefangen!", G.SPOILS.captureWounded).
+30. **0.22.3: the Americans blew up their own bunkers** (2026-12-22): the game's palisadeDemolish has any attacker with a shovel
+    put TNT on any building or cover near, whoever built it. Their own works (gsAmerican) are left alone now, unless one of
+    your men is within 100 px (script_engineers.lua).
+29. **0.22.3: no blitz in the first 30 waves** (2026-12-22; owner: "a saving grace"): G.BLITZ.quiet (script_blitz.lua), the
+    game's rolls and our extra ones. About 1.7 used to come by wave 30, so about 17 TP go with them.
 28. **0.22.2: endless grenades on the ground** (2026-12-22): a man of yours with 9999 grenades (Brandenburger, or
     bought) turned by American intel is an American, whose grenades drop one by one: 9999. dropLoot (script_crowd.lua) drops
     none for any American with 100 or more.

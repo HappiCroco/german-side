@@ -92,6 +92,13 @@ function love.load()
     print(string.format("extra blitzes in 1000 waves at wave 150: %d", total))
     check(total > 200 and total < 360, "about one extra blitz in 3.5 waves at wave 150: " .. total)
     check(G.americanBlitzes(3) >= 3, "each game blitz held back is sent as one of ours")
+    player.currentWave = 30
+    local early = 0
+    for _ = 1, 3000 do early = early + G.americanBlitzes(1) end
+    check(early == 0, "none up to wave 30, the game's own neither: " .. early)
+    player.currentWave = 31
+    check(G.americanBlitzes(1) >= 1, "from wave 31 they come")
+    player.currentWave = 150
     counts = {}
     for _ = 1, 2000 do G.sendBlitz() end
     local kinds = 0
@@ -163,6 +170,20 @@ function love.load()
         print(string.format("M10 turret turned up to %.0f deg off its hull", math.deg(apart)))
         check(apart > math.rad(10), "its turret turns on its own, off the hull's line")
     end
+
+    -- a match's first 30 waves for real, every blitz roll coming up: nothing special
+    player.currentWave, player.logicalWaveCounter, said = 0, 0, {}
+    local realRoll, lastQuiet, firstBlitz = randNbr, 0, nil
+    function randNbr(n) if n == 15000 then return 0 end return realRoll(n) end
+    for _ = 1, 40 do
+        spawnMNB2Wave()
+        local blitz = false
+        for _, text in ipairs(said) do if text:find("+10tp", 1, true) then blitz = true end end
+        if blitz then firstBlitz = player.currentWave break end
+        lastQuiet = player.currentWave
+    end
+    randNbr = realRoll
+    check(firstBlitz == 31 and lastQuiet == 30, "the first blitz of a match: wave " .. tostring(firstBlitz))
 
     -- real waves at wave 300: blitzes come, none of the game's German ones
     player.currentWave, player.logicalWaveCounter = 300, 300

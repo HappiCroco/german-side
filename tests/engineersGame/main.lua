@@ -290,6 +290,35 @@ function love.load()
         G.updateEngineers(1)
     end
     check(s.stage == 2 and took == 28, "with a second man: 28 s more, 40 in all for two (" .. took .. ")")
+    -- an American with a shovel by his own side's bunker, then a barricade: the game has him blow it up
+    -- (demolish says whether he lit a charge)
+    local function demolish(x)
+        local sapper = player.deployedTroops[#player.deployedTroops]
+        sapper.x, sapper.y, sapper.shovel = x, 360, 1
+        local before = #player.deco
+        palisadeDemolish(sapper)
+        return sapper.shovel == 0 and #player.deco > before
+    end
+    local near = s.x + 60
+    local keptB, keptG = #player.buildings, #player.groundType
+    germanSide.active = function() return false end
+    check(demolish(near), "the game's rule: TNT on their own bunker (the bug)")
+    germanSide.active = german
+    check(not demolish(near), "on your side he leaves it alone")
+    check(#player.buildings == keptB and #player.groundType == keptG, "and the map is as it was")
+    m.x, m.y = s.x, s.y
+    check(demolish(near), "one of your men in it: he blows it up")
+    m.x = -2000
+    createMNB2WoodBunker(s.x + 1500, 360)
+    check(demolish(s.x + 1560), "a bunker of yours: he blows it up")
+    local b2 = site(s.x + 3000)
+    G.works, mate.gsWork = { b2 }, nil
+    b2.dug = 23
+    local digger = engineer()
+    digger.x, digger.gsWork = b2.x, b2
+    G.updateEngineers(1)
+    check(b2.stage == 1 and not demolish(b2.x + 40), "nor their own barricade")
+
     -- paused: nothing of theirs moves on
     G.paused = function() return true end
     local clock = G.holdClock
