@@ -5,6 +5,7 @@ return function(T)
     local STEPS, check, rested, clickOn = T.STEPS, T.check, T.rested, T.clickOn
     for _, name in ipairs({ "pick", "classic", "campaign", "battle", "skills", "globals" }) do T.ORDER[#T.ORDER + 1] = name end
     if (os.getenv("STEPS") or ""):find("upgrades") then T.ORDER[#T.ORDER + 1] = "upgrades" end
+    if (os.getenv("STEPS") or ""):find("crews") then T.ORDER[#T.ORDER + 1] = "crews" end
     if (os.getenv("STEPS") or ""):find("trees") then T.ORDER[#T.ORDER + 1] = "trees" end
     if (os.getenv("STEPS") or ""):find("priest") then T.ORDER[#T.ORDER + 1] = "priest" end
     if T.coop then T.ORDER[#T.ORDER + 1] = "together" end
@@ -94,6 +95,75 @@ return function(T)
         local husk = false
         for _, d in ipairs(player.deco) do husk = husk or d.name == "priest_husk" end
         check(husk, "it leaves a Priest's wreck")
+    end
+
+    -- the crews of the enemy's open vehicles: the game's own US machine above, the enemy's (a German one in its
+    -- looks) below, turrets turned off the hull's line; then with the crew shot. STEPS=crews
+    function STEPS.crews()
+        toMenu()
+        if germanSide.chosenSide() ~= "german" then pick("german") end
+        clickOn("menu_classic")
+        rested()
+        clickOn("mnb2SubDeploy1")
+        T.untilTrue("the battle", 20, function() return player.gameState == 0 end)
+        T.seconds(1)
+        player.deployedTroops = {}
+        player.gainz = 100
+        player.forest, player.rocks, player.placeables, player.buildings = {}, {}, {}, {}
+        local G = germanSide
+        local function bring(spawn, real)
+            G.realVehicles = real
+            local before = #player.deployedVehicles
+            if type(_G[spawn]) ~= "function" then return nil end
+            _G[spawn](300, 300)
+            G.realVehicles = nil
+            local v = player.deployedVehicles[before + 1]
+            if v and real then v.gsReal = true end
+            return v
+        end
+        local SETS = {
+            { "open", { "spawnM10", "spawnStug" }, { "spawnGreyHound", "spawnPuma" }, { "spawnM20", "spawnSdkfz222" }, { "spawnPriest", "spawnWespe" } },
+            { "guns", { "createMNB2Bofor", "spawnPak88" }, { "createMNB2Bofor", "spawnFlak38" }, { "spawnM5", "spawnPak38" }, { "spawnM5", "spawnPak36" } },
+            { "cars", { "spawnJeep", "spawnKubel" }, { "spawnHalfTrack", "spawnSdkfz" }, { "spawnHalfTrack", "spawnFlakPanzer" }, { "spawnWeasel", "spawnSDKFZ2" } },
+        }
+        for _, set in ipairs(SETS) do
+            player.deployedVehicles = {}
+            local placed = {}
+            for col = 2, #set do
+                for row = 1, 2 do
+                    local v = bring(set[col][row], row == 1)
+                    if check(v ~= nil, set[col][row] .. " made one") then
+                        placed[#placed + 1] = { v = v, x = 200 + (col - 2) * 290, y = row == 1 and 220 or 480, tag = v.tag }
+                    end
+                end
+            end
+            local function hold()
+                for _, p in ipairs(placed) do
+                    local v = p.v
+                    v.x, v.y, v.targetx, v.targety, v.speed, v.flagged = player.screenx + p.x, p.y, player.screenx + p.x, p.y, 0, 1000
+                    v.rotation, v.intendedRotation = math.rad(90), math.rad(90)
+                    v.turretCurrentAngle = (v.turret or 0) > 0 and math.rad(125) or v.rotation
+                    v.turretTargetAngle = v.turretCurrentAngle
+                    v.stunned, v.noFireTimer = 0, 1000
+                end
+                T.frames(1)
+            end
+            for _ = 1, 8 do hold() end
+            T.shot("crews-" .. set[1])
+            for _, p in ipairs(placed) do
+                local v = p.v
+                io.stdout:write(("  %-10s %-6s armour %s driver %s/%s gunner %s/%s health %s\n"):format(v.tag, v.faction, tostring(v.armor),
+                    tostring(v.driver), tostring(v.showDriver), tostring(v.gunner), tostring(v.showGunner), tostring(v.health)))
+            end
+            if set[1] == "open" then
+                for _, p in ipairs(placed) do p.v.gunner = 0 end
+                for _ = 1, 4 do hold() end
+                T.shot("crews-one-left")
+                for _, p in ipairs(placed) do p.v.driver, p.v.gsDropped = 0, true end
+                for _ = 1, 4 do hold() end
+                T.shot("crews-empty")
+            end
+        end
     end
 
     -- men seen under trees and bushes (script_trees.lua): two of yours in a planted hedge and two under a big

@@ -16,7 +16,8 @@
 # a StuG III and a Panther, real German machines (script_vehicles.lua); your other
 # vehicles wear German pictures and the enemy's wear US ones (script_vehicleLooks.lua);
 # your halftrack is a 251 with its upgrades moved onto it (script_halftrack.lua);
-# they fire their German counterpart's weapon (script_vehicleWeapons.lua).
+# they fire their German counterpart's weapon (script_vehicleWeapons.lua). The enemy's M10 and
+# Greyhound have a crew you see and can shoot (script_openCrews.lua).
 # Step 11: planes: your air support flies German planes, the enemy's American ones
 # (script_planes.lua; sounds in script_voices.lua).
 # Step 12: infantry weapons: your men carry German guns, the attackers American ones,
@@ -60,7 +61,7 @@
 # Needs no other mod. The mod.json id is german-side (the registry wants lowercase ids);
 # the Lua global and the module names stay germanSide.
 [manifest]
-version = "0.23.3"
+version = "0.23.4"
 priority = 25
 
 [publish]
@@ -172,6 +173,24 @@ name = "includes/mods/germanSide/planes"
 source = "script_vehicleWeapons.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/vehicleWeapons"
+
+[[patches]]
+[patches.module]
+source = "script_openCrews.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/openCrews"
+
+# the second man in the turret of the enemy's M10, Greyhound and 88 (script_openCrews.lua): the game
+# draws him there by the vehicle's tag, and a look has its own
+[[patches]]
+[patches.pattern]
+id = "germanSide-driverInTurret"
+target = "includes/drawFiles.lua"
+pattern = 'if(soldier.showDriver == 1 and (soldier.tag == "greyHound" or soldier.tag == "bofor" or soldier.tag == "m10") and soldier.driver == 1 ) then'
+position = "at"
+payload = 'if(soldier.showDriver == 1 and (soldier.tag == "greyHound" or soldier.tag == "bofor" or soldier.tag == "m10" or (germanSide and germanSide.driverInTurret and germanSide.driverInTurret(soldier))) and soldier.driver == 1 ) then'
+match_indent = true
+times = 1
 
 [[patches]]
 [patches.module]
@@ -578,6 +597,7 @@ require("includes/mods/germanSide/trees")
 require("includes/mods/germanSide/horseCart")
 require("includes/mods/germanSide/puma")
 require("includes/mods/germanSide/flakPanzer")
+require("includes/mods/germanSide/openCrews")
 require("includes/mods/germanSide/morale")
 require("includes/mods/germanSide/ranks")
 require("includes/mods/germanSide/ribbons")

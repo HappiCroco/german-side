@@ -37,14 +37,15 @@ G.OWN_VEHICLE_LOOK = {
 -- the enemy's, by the German machine they are: the US look of the same weight
 -- (turret = true: a turretless machine drawn with the look's turret, fixed to the hull;
 -- blankTurret = true: the look has no turret picture and the machine's turret is an invisible one,
--- the gun is in the body that turns to aim, so a clear one stands in)
+-- the gun is in the body that turns to aim, so a clear one stands in;
+-- crew = true: a closed machine in an open one's look, its two men are shown: script_openCrews.lua)
 -- The AT guns (owner, 2026-12-20: "American spawned Flak 88"): the M5 has no turret picture, and the
 -- Pak 36/38 carry an invisible turret (pak38Turret.png is blank, main.lua:1312), so the look never fit
 -- and they stayed German. The Pak 36/38 now wear the M5 with a clear turret. The 88 aims with a real
 -- turret on a fixed cross mount: the Bofors (a gun on a mount, its own turret), as the Flak 30/38 are.
 G.ENEMY_VEHICLE_LOOK = {
-    panzer4 = "sherman", stug = { look = "m10", turret = true }, panther = "churchill", tiger = "churchill",
-    puma = "greyHound", sdkfz222 = "m20", kubel = "jeep", sdkfz = "halfTrack", opel = "deuce", sdkfz2 = "weasel",
+    panzer4 = "sherman", stug = { look = "m10", turret = true, crew = true }, panther = "churchill", tiger = "churchill",
+    puma = { look = "greyHound", crew = true }, sdkfz222 = "m20", kubel = "jeep", sdkfz = "halfTrack", opel = "deuce", sdkfz2 = "weasel",
     -- (owner, 2026-12-20: "American also spawn the kettenkrad": one carrying an ammo crate is tag
     -- sdkfz2Boxed, ai.lua:5256, which had no look)
     sdkfz2Boxed = "weaselBoxed",
@@ -162,8 +163,9 @@ function G.dressVehicles()
     for _, v in ipairs(list) do
         local rule = type(v) == "table" and type(v.tag) == "string" and ruleFor(v)
         if rule and fits(v, rule) then
-            dressed[v] = { tag = v.tag, turret = v.turret }
+            dressed[v] = { tag = v.tag, turret = v.turret, showDriver = v.showDriver, showGunner = v.showGunner }
             v.tag = makeLook(rule.look, rule.blankTurret)
+            if rule.crew then v.showDriver, v.showGunner = 1, 1 end
             if rule.turret and (tonumber(v.turret) or 0) == 0 then
                 v.turret = 1 -- the turretless machine's gun follows its hull (turretCurrentAngle)
             end
@@ -179,7 +181,7 @@ end
 
 function G.undressVehicles()
     for v, real in pairs(dressed) do
-        v.tag, v.turret = real.tag, real.turret
+        v.tag, v.turret, v.showDriver, v.showGunner = real.tag, real.turret, real.showDriver, real.showGunner
         dressed[v] = nil
     end
     for i = #madeNames, 1, -1 do

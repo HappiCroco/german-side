@@ -812,6 +812,12 @@ engine.
       what was paid, G.atRecordedPrice).
     - Left for Croco: Trench mode (as it is), ribbons 9-13 (1.0's new Classic ribbons, US names), the
       side switch's place in the game's menu, the scoped G43's 1.0 sniper bonus (accepted for now).
+- 2026-12-24, crews in open turrets (owner: the M10 and others with exposed gunners "do not render and cant get killed"):
+  script_openCrews.lua. The enemy's M10 is a StuG and their Greyhound a Puma, closed machines of armour 2, so no crew was
+  drawn and bullets never reached one. Now two men in each, shot as in the game's own (20 rifle hits empty an M10, 16 the
+  game's), also by splinters, fire, gas, flamethrowers and airbursts. The hull keeps armour 2 and its health (the StuG's 300;
+  the game's M10 has 450: a lever if they die too fast). The 88 in the Bofors look shows its second man. Tests:
+  tests/openCrewsGame, tests/screens.lua STEPS=crews.
 - 2026-12-24, the Feldgendarmerie's road (owner: "too many free vehicles", price kept at 4 TP): one roll a wave for all who
   wait on a road, 5% + 2% per further man, 15% at most (G.feldChance; 10 / 3 / 25 was offered first, the owner took the lower
   one), for one vehicle; it was 10% for each man. A vehicle is worth 9-10 TP on average. In 50 waves, each vehicle lasting 10:
