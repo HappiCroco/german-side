@@ -58,7 +58,7 @@ through to them.
   and new ones: Goliaths, a Nebelwerfer salvo, five V-1s on a spot you click, and a Ju 52 Panzerfaust drop. Supply
   drops come down under German parachutes as German crates.
 - **Building:** roads, a big trench, a hedge of three bushes to hide in (5 TP, weak cover;
-  a man inside can't be seen and can't see out), and houses and ruins of the game's own (a shovel man and a toolbox man, or a
+  a man inside can't be seen and can't see out; trees and bushes fade over your own men), and houses and ruins of the game's own (a shovel man and a toolbox man, or a
   pioneer), each with its own drawn icon. The manor is your staff HQ: officers inside count two ranks higher.
 - **Guns:** your men carry German guns and the gun menu sells them, at about half the game's prices (an MG 42 is 4).
   *Sturmausbildung* (the game's Ranger training) gives a man +5 combat and health, and a Kar98k in place of the plain
@@ -90,6 +90,8 @@ the German bar with their own TP. Every player needs this mod, in the same versi
 Works with Gamiseus's **Wayfinder** (pathfinding) and **TrueSight** (line of sight). With Wayfinder the American
 engineers stand beside their barricade, since Wayfinder makes it solid. With TrueSight they pick their sites by
 TrueSight's line of sight.
+
+With **Happi Fixes** loaded, its own "See men under trees" fades the trees, and its option turns that on or off.
 
 ## Photos
 

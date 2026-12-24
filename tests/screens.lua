@@ -5,6 +5,7 @@ return function(T)
     local STEPS, check, rested, clickOn = T.STEPS, T.check, T.rested, T.clickOn
     for _, name in ipairs({ "pick", "classic", "campaign", "battle", "skills", "globals" }) do T.ORDER[#T.ORDER + 1] = name end
     if (os.getenv("STEPS") or ""):find("upgrades") then T.ORDER[#T.ORDER + 1] = "upgrades" end
+    if (os.getenv("STEPS") or ""):find("trees") then T.ORDER[#T.ORDER + 1] = "trees" end
     if (os.getenv("STEPS") or ""):find("priest") then T.ORDER[#T.ORDER + 1] = "priest" end
     if T.coop then T.ORDER[#T.ORDER + 1] = "together" end
 
@@ -93,6 +94,66 @@ return function(T)
         local husk = false
         for _, d in ipairs(player.deco) do husk = husk or d.name == "priest_husk" end
         check(husk, "it leaves a Priest's wreck")
+    end
+
+    -- men seen under trees and bushes (script_trees.lua): two of yours in a planted hedge and two under a big
+    -- tree, an American under another. With happi-fixes in MODS that mod draws them. STEPS=trees
+    function STEPS.trees()
+        toMenu()
+        if germanSide.chosenSide() ~= "german" then pick("german") end
+        clickOn("menu_classic")
+        rested()
+        clickOn("mnb2SubDeploy1")
+        T.untilTrue("the battle", 20, function() return player.gameState == 0 end)
+        T.seconds(1)
+        local yank, mine
+        for i = #player.deployedTroops, 1, -1 do
+            local d = player.deployedTroops[i]
+            if d.faction == "axis" and yank then table.remove(player.deployedTroops, i) elseif d.faction == "axis" then yank = d end
+        end
+        mine = {}
+        for _, d in ipairs(player.deployedTroops) do if d.faction == "allied" and d.playerControlled == 1 then mine[#mine + 1] = d end end
+        if not yank then
+            spawnAxis()
+            yank = player.deployedTroops[#player.deployedTroops]
+        end
+        player.forest = {}
+        local ox, oy = player.screenx, player.screeny or 0
+        germanSide.plantBushes(ox + 400, 330)
+        for i, at in ipairs({ { 640, 330 }, { 880, 330 } }) do
+            player.forest[#player.forest + 1] = { type = 1, x = ox + at[1], y = at[2], size = 10, rotation = i, radius = 60 }
+        end
+        local function put(d, x, y) d.x, d.y, d.targetx, d.targety, d.speed = ox + x, y, ox + x, y, 0 end
+        local function hold()
+            for i, at in ipairs({ { 400, 300 }, { 400, 360 }, { 620, 320 }, { 665, 345 }, { 500, 330 } }) do
+                if mine[i] then put(mine[i], at[1], at[2]) end
+            end
+            put(yank, 880, 330)
+            yank.flagged, yank.health = 1000, 100
+            T.frames(1)
+        end
+        local G, taken = germanSide, germanSide.treesTaken()
+        check(taken == (rawget(_G, "happiFixes") ~= nil), "Happi Fixes' business: " .. tostring(taken))
+        local seen, begin, finish = {}, G.treesBegin, G.treesEnd
+        G.treesBegin = function() begin() seen.now = love.graphics.getShader() ~= nil end
+        G.treesEnd = function() finish() seen.after = love.graphics.getShader() ~= nil end
+        for _ = 1, 10 do hold() end
+        T.shot("trees" .. (taken and "-happi" or ""))
+        check(seen.now == true, "the trees are drawn with the fade")
+        check(seen.after == taken, "and what comes after them without it") -- (Happi's own ends just after the loop)
+        if not taken then
+            G.treesBegin, G.treesEnd = function() end, function() end
+            for _ = 1, 3 do hold() end
+            T.shot("trees-the-game")
+            G.treesBegin, G.treesEnd = begin, finish
+            local active = G.active
+            G.active = function() return false end
+            begin()
+            check(love.graphics.getShader() == nil, "nothing on the U.S. side")
+            G.active = active
+        end
+        G.treesBegin, G.treesEnd = begin, finish
+        T.log[#T.log + 1] = "trees done"
     end
 
     -- the Campaign page: the switch, the units, the three missions, the briefing (script_warPages.lua).

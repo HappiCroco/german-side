@@ -812,6 +812,10 @@ engine.
       what was paid, G.atRecordedPrice).
     - Left for Croco: Trench mode (as it is), ribbons 9-13 (1.0's new Classic ribbons, US names), the
       side switch's place in the game's menu, the scoped G43's 1.0 sniper bonus (accepted for now).
+- 2026-12-24 (owner: tree see-through belongs with this side's tree tactics, and should notice if it is already there):
+  script_trees.lua, Happi Fixes' treeGhosts for the German side only. With Happi Fixes loaded it does nothing, also when
+  that option is off (the player's choice). Its two patches sit inside the forest loop, Happi's around it: QuarterMaster's
+  own check shows no conflict. Test: tests/screens.lua STEPS=trees, with and without happi-fixes in MODS.
 
 ## Later
 - US-style enemy waves and support (the "brains" where the feel needs them).

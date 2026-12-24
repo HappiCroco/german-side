@@ -46,7 +46,8 @@
 # (script_coop.lua).
 # The infantry tree: what each group does on the field (Volkssturm refills, Luftwaffe steadies,
 # SS counter-intelligence and counter-battery, Volkssturm mimic: script_groups.lua); roads and the
-# big trench to build, Feldgendarmerie waving vehicles in from a road (script_build.lua); the
+# big trench to build, Feldgendarmerie waving vehicles in from a road (script_build.lua); trees and
+# bushes fade over your men, unless Happi Fixes does it (script_trees.lua); the
 # Americans' horse cart with US riders, your Pferdewagen on the radio menu (script_horseCart.lua).
 # Your Puma brings 4 Jäger on its hull; right click it to drop them off (script_puma.lua). A
 # Flakpanzer IV of your own on the vehicle menu's second row (script_flakPanzer.lua).
@@ -59,7 +60,7 @@
 # Needs no other mod. The mod.json id is german-side (the registry wants lowercase ids);
 # the Lua global and the module names stay germanSide.
 [manifest]
-version = "0.23.1"
+version = "0.23.2"
 priority = 25
 
 [publish]
@@ -207,6 +208,12 @@ name = "includes/mods/germanSide/groups"
 source = "script_build.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/build"
+
+[[patches]]
+[patches.module]
+source = "script_trees.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/trees"
 
 [[patches]]
 [patches.module]
@@ -502,6 +509,32 @@ match_indent = true
 times = 1
 payload = "if germanSide and germanSide.squadRing then germanSide.squadRing(soldier) end"
 
+# your men show through the trees and bushes over them (script_trees.lua). Both patches sit inside
+# drawState0's forest loop, at its first tree and after its last: Happi Fixes' own two are on the lines
+# around the loop, so the mods never edit the same place.
+[[patches]]
+[patches.pattern]
+id = "germanSide-treesBegin"
+target = "includes/drawFiles.lua"
+pattern = '''
+for n=1, #player.forest, 1 do
+--shadows
+'''
+position = "after"
+match_indent = true
+times = 1
+payload = "if n == 1 and germanSide and germanSide.treesBegin then germanSide.treesBegin() end"
+
+[[patches]]
+[patches.pattern]
+id = "germanSide-treesEnd"
+target = "includes/drawFiles.lua"
+pattern = 'love.graphics.draw( _G["tree"..player.forest[n].type], player.forest[n].x, player.forest[n].y, player.forest[n].rotation, player.forest[n].size/10, player.forest[n].size/10, _G["tree"..player.forest[n].type]:getWidth( )/2, _G["tree"..player.forest[n].type]:getHeight( )/2)'
+position = "after"
+match_indent = true
+times = 1
+payload = "if n == #player.forest and germanSide and germanSide.treesEnd then germanSide.treesEnd() end"
+
 # a body left on the ground keeps the unit its man was drawn as (script_costume.lua G.markBody)
 [[patches]]
 [patches.pattern]
@@ -541,6 +574,7 @@ require("includes/mods/germanSide/hardMode")
 require("includes/mods/germanSide/reinforcements")
 require("includes/mods/germanSide/groups")
 require("includes/mods/germanSide/build")
+require("includes/mods/germanSide/trees")
 require("includes/mods/germanSide/horseCart")
 require("includes/mods/germanSide/puma")
 require("includes/mods/germanSide/flakPanzer")
