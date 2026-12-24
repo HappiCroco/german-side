@@ -5,7 +5,7 @@
 -- name. Saves the two SS cards as the game gets them (ss_cards_game.png, LÖVE's save folder for this
 -- test) for a look.
 local BASE = (love.filesystem.getSource():gsub("[/\\]+$", "")) .. "/../../"
-local SRC = BASE .. "../../vanilla-src/sprites/"
+local SRC = BASE .. "../../../game-versions/current/sprites/"
 
 local function image(path)
     local f = assert(io.open(path, "rb"), path)

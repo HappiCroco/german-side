@@ -7,7 +7,7 @@
 --                 only if script_cards.lua is there
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local BASE = HERE .. "/../../"
-local SRC = HERE .. "/../../../../vanilla-src/sprites/"
+local SRC = HERE .. "/../../../../../game-versions/current/sprites/"
 
 local lg = love.graphics
 

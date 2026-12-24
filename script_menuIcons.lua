@@ -1012,6 +1012,12 @@ local function eisernesKreuz()
     lg.line(10.4, 20.6, 19.6, 22.2)
 end
 
+G.ICON_KIT.ironCross = eisernesKreuz -- (script_hudIcons.lua)
+function G.ICON_KIT.plainCross() -- two flat colours, no ink round it
+    fillCross(crossPattee(22, 4.6, 12.2), "d6d8d0")
+    fillCross(crossPattee(20.4, 3.6, 10.8), "161618")
+end
+
 local LIST = {
     eisernesKreuz = eisernesKreuz,
     build_ruins1 = build_ruins1, build_ruins2 = build_ruins2, build_achRuins1 = build_achRuins1,

@@ -1,12 +1,12 @@
 -- Game 1.0's Pionier, drawn by the game's own code (pionierVisual.lua) next to the plain
 -- Wehrmacht soldier he is made from, to look at for German Side:  lovec tools/pionierPreview
--- Boots the unpacked game (<workspace>/vanilla-src, or MNB_VANILLA_DIR) with real drawing
--- (the headless loader of ../mnb-qm-mods/tools/vcBot, its stand-ins put back for graphics),
+-- Boots the unpacked game (<workspace>/game-versions/current, or MNB_VANILLA_DIR) with real drawing
+-- (the headless loader of ../../workspace/mnb-tools/tools/vcBot, its stand-ins put back for graphics),
 -- then writes out/pionier.png (git-ignored). Reference only: nothing of the game's art is kept.
 local HERE = love.filesystem.getSource():gsub("[/\\]+$", "")
-local WORKSPACE = HERE:gsub("/GitHub/german%-side/tools/pionierPreview$", ""):gsub("\\", "/")
-local VANILLA = os.getenv("MNB_VANILLA_DIR") or (WORKSPACE .. "/vanilla-src")
-local H = assert(loadfile(WORKSPACE .. "/GitHub/mnb-qm-mods/tools/vcBot/headless.lua"), "no headless.lua")()
+local WORKSPACE = HERE:gsub("/GitHub/published/german%-side/tools/pionierPreview$", ""):gsub("\\", "/")
+local VANILLA = os.getenv("MNB_VANILLA_DIR") or (WORKSPACE .. "/game-versions/current")
+local H = assert(loadfile(WORKSPACE .. "/GitHub/workspace/mnb-tools/tools/vcBot/headless.lua"), "no headless.lua")()
 H.VANILLA, H.MOD = VANILLA, "none"
 local real = { graphics = love.graphics, image = love.image, window = love.window }
 H.install()

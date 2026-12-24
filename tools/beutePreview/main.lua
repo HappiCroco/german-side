@@ -1,12 +1,12 @@
 -- The Beute crate (script_beute.lua): lovec tools/beutePreview
 -- Writes tools/beutePreview/out/beute.png: the game's K-ration box it replaces and the crate, ten
--- times as big and at game size (the box comes from vanilla-src, so out/ is git-ignored).
+-- times as big and at game size (the box comes from game-versions/current, so out/ is git-ignored).
 function love.load()
     local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
     assert(loadfile(HERE .. "/../../script_beute.lua"))()
     local lg = love.graphics
     local pictures = { false, (assert(germanSide.beutePicture(), "not drawn")) }
-    local f = io.open(HERE .. "/../../../../vanilla-src/sprites/loot_ration.png", "rb")
+    local f = io.open(HERE .. "/../../../../../game-versions/current/sprites/loot_ration.png", "rb")
     if f then
         pictures[1] = lg.newImage(love.filesystem.newFileData(f:read("*a"), "r.png"))
         f:close()

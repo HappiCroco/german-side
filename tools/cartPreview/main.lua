@@ -1,9 +1,9 @@
 -- The Americans' horse cart: the game's cart with its German riders (left) and with the US
 -- olive drab riders of script_horseCart.lua (right), 3x.   lovec tools/cartPreview
--- Writes tools/cartPreview/out/horse_cart_x3.png from the game's own sprites (vanilla-src).
+-- Writes tools/cartPreview/out/horse_cart_x3.png from the game's own sprites (game-versions/current).
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local BASE = HERE .. "/../../"
-local SRC = HERE .. "/../../../../vanilla-src"
+local SRC = HERE .. "/../../../../../game-versions/current"
 
 local function readImage(path)
     local f = assert(io.open(path, "rb"), "no " .. path)

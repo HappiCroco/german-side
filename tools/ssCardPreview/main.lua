@@ -4,7 +4,7 @@
 -- then each SS_CARD variant drawn the way the hover card will (overlay at 4x, halved twice).
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local BASE = HERE .. "/../../"
-local SRC = HERE .. "/../../../../vanilla-src/sprites/"
+local SRC = HERE .. "/../../../../../game-versions/current/sprites/"
 
 function love.errorhandler(msg)
     io.write("ERROR " .. tostring(msg) .. "\n" .. debug.traceback("", 2) .. "\n")

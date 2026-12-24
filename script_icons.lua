@@ -306,9 +306,11 @@ local cache = {}
 -- for the other icon files (script_menuIcons.lua): the same pens, and a way to add drawings
 G.ICON_KIT = { hex = hex, shape = shape, disc = disc, frame = frame, gun = gun, runningGear = runningGear,
     cross = cross, INK = INK, LINE = LINE, WHEEL_LINE = WHEEL_LINE }
-function G.addIconDrawing(name, fn)
+local bare = {} -- the ones without the round button behind them: how solid, 0 to 1
+function G.addIconDrawing(name, fn, solid)
     DRAWINGS[name] = fn
     cache[name] = nil
+    bare[name] = solid
 end
 
 -- One drawing at 4x, halved twice: a smooth SIZE x SIZE layer on a clear background.
@@ -345,6 +347,15 @@ function G.icon(name)
     if cache[name] then return cache[name] end
     local draw = DRAWINGS[name]
     if not draw then return nil end
+    if bare[name] then
+        local data = render(draw):newImageData()
+        data:mapPixel(function(_, _, r, g, b, a) -- (a canvas holds its colours already multiplied by alpha)
+            if a <= 0 then return 0, 0, 0, 0 end
+            return r / a, g / a, b / a, a * bare[name]
+        end)
+        cache[name] = love.graphics.newImage(data)
+        return cache[name]
+    end
     local lg = love.graphics
     local background = rawget(_G, "whiteCircle")
     local okBg = type(background) == "userdata" and background.typeOf and background:typeOf("Drawable")

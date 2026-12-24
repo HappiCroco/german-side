@@ -246,7 +246,7 @@ engine.
     rally, smokeTalk from the game at runtime (nothing shipped); offered to the owner.
     Then the owner decided he doesn't want to hear his own voice, except rally_de_1 ("Steht auf, Männer! Das
     ist kein Kinderspiel!", which he likes): his other takes and the raw videos were moved out of the mod to
-    <workspace>/voice-takes/germanSide-2026-11-27 (not deleted). script_voices.lua G.ACTOR_LINES now fills
+    <workspace>/bin/archive/voice-takes/germanSide-2026-11-27 (not deleted). script_voices.lua G.ACTOR_LINES now fills
     rog (73 slots: Jawohl x3, Verstanden x3, Wir rücken aus!, Ausrücken!, Deckt mich! Ich rücke vor!), rdy,
     groupRdy, letsGo, rally (3 actor lines + rally_de_1) and smokeTalk from those unused game files, loaded
     at runtime; the "_3_versions" files are cut at their pauses (G.splitTakes). vetSaveVoice is silent again,
@@ -713,7 +713,18 @@ engine.
       counter battery and HQ, taunt and yield, the Brandenburgers, the end letter; the misses are the
       Avenger star; Kampfgeist's icon the Iron Cross.
     - Wounded Americans (1-10 health) can be taken prisoner ("Gefangen!", G.SPOILS.captureWounded).
-32. **0.22.5, not released: the Gebüsch is a hedge, and no more rockets at bushes** (2026-12-22; owner: random and 5 TP while
+33. **0.23.1: German equipment on the battle's buttons** (2026-12-24; two players' wishes and the owner's).
+    - The specialization column closes up over the roles a unit can't learn; clicks and hover words move with it
+      (script_war.lua hideRoles, buttonEngine).
+    - A man's next gun is shown and described as the German one he gets; skills and the main bar show ours
+      (script_hudIcons.lua). TP star: a plain see-through Iron Cross; the reinforcements' button: the Iron Cross alone;
+      the gun menu's: the game's own MP 40 (owner: use what the game has before drawing, no extras).
+    - Seen with STEPS=pick,classic,campaign,upgrades of tests/screens.lua. Picture: tools/iconPreview/out/hud_and_upgrades.png.
+    - The campaign rifleman's guns: Kar98k, then SVT-40, G43, FG 42 (owner). It was a G43 three times over. Nobody's gun is
+      changed in a career going on: his next upgrade follows the new list.
+    - A co-op teammate's window has its own click boxes for the column: W.fitTeammatePanel moves them too (seen with two
+      real games, mnb-coop tests/screentest/pairGerman.lua).
+32. **Released in 0.23.0: the Gebüsch is a hedge, and no more rockets at bushes** (2026-12-22; owner: random and 5 TP while
     the Americans "mag dump their Panzerfausts on the bushes").
     - Always 3 bushes in a row up the field, no gap to see through, about 150 px; weak cover (35%), each bush takes 2 blasts
       (script_build.lua G.HEDGE). Still 5 TP. Bushes planted before keep the old rules.

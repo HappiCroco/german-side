@@ -1,9 +1,9 @@
 -- The vehicle menu and the radio menu, button by button: the game's icon above, ours below
 -- (script_icons.lua; blank where we have none), 3x.   lovec tools/menuIconPreview
--- Writes tools/menuIconPreview/out/menu_icons_x3.png from the game's own pictures (vanilla-src).
+-- Writes tools/menuIconPreview/out/menu_icons_x3.png from the game's own pictures (game-versions/current).
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local BASE = HERE .. "/../../"
-local SRC = HERE .. "/../../../../vanilla-src"
+local SRC = HERE .. "/../../../../../game-versions/current"
 
 local function readImage(path)
     local f = io.open(path, "rb")

@@ -50,9 +50,11 @@ G.OWN_GUNS = {
     boysRifle = "pz39",
 }
 
--- In a campaign the rifleman's Garand is a Gewehr 43, not a Kar98k: the role is built round a
--- semi-automatic rifle, and the Wehrmacht's campaign is meant to play as the game's own.
-G.CAMPAIGN_GUNS = { m1 = "g43" }
+-- In a campaign the Garand is a Gewehr 43, not a Kar98k (the last upgrade of an officer, a medic, an
+-- engineer). The rifleman's own four, a new gun each time (owner, 2026-12-24; they were G43, G43, G43,
+-- FG 42): the Kar98k he starts with (G.gunFor), then SVT-40, G43, FG 42.
+G.CAMPAIGN_GUNS = { m1 = "g43", matchGarand = "svt40" }
+G.CAMPAIGN_RIFLEMAN = "k98"
 
 -- the attackers: the German gun -> a US one. The plain Kar98k (most of them) becomes the
 -- Springfield, another 5-round bolt rifle: the M1 Garand it was until 2026-11-29 (semi-auto,
@@ -104,7 +106,12 @@ end
 function G.gunFor(soldier)
     local weapon = type(soldier) == "table" and soldier.weapon
     if type(weapon) ~= "table" or type(weapon.tag) ~= "string" or soldier.gsRogue or soldier.gsYank then return nil end
-    if soldier.faction == "allied" then return G.ownGun(weapon.tag) end
+    if soldier.faction == "allied" then
+        if weapon.tag == "m1" and player.gameType == 0 and soldier.spec == "rifle" and (tonumber(soldier.weaponUpgrade) or 0) == 0 then
+            return G.CAMPAIGN_RIFLEMAN
+        end
+        return G.ownGun(weapon.tag)
+    end
     if soldier.faction == "axis" then return G.ENEMY_GUNS[weapon.tag] end
     return nil
 end
@@ -212,7 +219,9 @@ function troopClick(idz, ...)
         end
     end
     local results = { atOurPrice(SHOP_BY_PROMPT[tonumber(mousePrompt)], vanillaTroopClick, idz, ...) }
-    if trainee and trainee.ranger == 1 and not G.TRAINING_SWAPS[gun.tag] and trainee.weapon.tag ~= gun.tag then
+    if trainee and trainee.ranger == 1 and player.gameType == 0 and gun.tag == "k98" then
+        weaponCreator(trainee.weapon, "g43") -- (a campaign's rifleman: the ability's words promise it)
+    elseif trainee and trainee.ranger == 1 and not G.TRAINING_SWAPS[gun.tag] and trainee.weapon.tag ~= gun.tag then
         local w = trainee.weapon
         for k in pairs(w) do w[k] = nil end
         for k, v in pairs(gun) do w[k] = v end

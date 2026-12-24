@@ -366,6 +366,7 @@ ext.watchFrame = ext.watchFrame or {}
 ext.watchFrame[#ext.watchFrame + 1] = function()
     if G.inGermanCampaign() then
         G.updateCampaignTexts()
+        W.fitTeammatePanel()
         W.hideRoles()
     end
 end

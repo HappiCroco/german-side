@@ -5,7 +5,7 @@
 -- tools/iconPreview/out, where the icon previews are.
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local BASE = HERE .. "/../../"
-local DEFAULT_SRC = HERE .. "/../../../../vanilla-src"
+local DEFAULT_SRC = HERE .. "/../../../../../game-versions/current"
 
 local SPRITES = {
     halfTrackBody = "halfTrackBody", halfTrackTurret = "halfTrackTurret", halfTrackGunner = "halfTrackGunner",

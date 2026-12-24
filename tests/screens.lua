@@ -4,6 +4,7 @@
 return function(T)
     local STEPS, check, rested, clickOn = T.STEPS, T.check, T.rested, T.clickOn
     for _, name in ipairs({ "pick", "classic", "campaign", "battle", "skills", "globals" }) do T.ORDER[#T.ORDER + 1] = name end
+    if (os.getenv("STEPS") or ""):find("upgrades") then T.ORDER[#T.ORDER + 1] = "upgrades" end
     if (os.getenv("STEPS") or ""):find("priest") then T.ORDER[#T.ORDER + 1] = "priest" end
     if T.coop then T.ORDER[#T.ORDER + 1] = "together" end
 
@@ -277,6 +278,60 @@ return function(T)
         end
         T.seconds(9)
         T.shot("skills-salvo")
+    end
+
+    -- a man's own column in a battle, after STEPS=campaign: the unit's roles without holes, then his upgrades and
+    -- his skills for every role (script_war.lua, script_hudIcons.lua). STEPS=pick,campaign,upgrades UNIT=vg
+    function STEPS.upgrades()
+        clickOn("menu_go")
+        T.untilTrue("the mission", 20, function() return player.gameState == 0 end)
+        T.seconds(2)
+        local unit = germanSide.war.unitOf()
+        local d = player.deployedTroops[3]
+        local function open(spec, skill, gun)
+            specDisplay, skillDisplay, abilityDisplay = 0, 0, 0
+            d.health, d.dead = 100, 0
+            d.spec, d.promo, d.skillUpgrade, d.weaponUpgrade = spec, 1, skill or 0, gun or 0
+        end
+        open("")
+        iconClick(d.id)
+        T.frames(5)
+        local tops, n = {}, 0
+        for _, b in ipairs(buttons) do
+            local spec = tostring(b.label):match("^specking_(%a+)$")
+            if spec then tops[#tops + 1], n = b.Y, n + 1 check(unit.roles[spec], spec .. " is one of theirs") end
+        end
+        table.sort(tops)
+        for i = 2, #tops do check(tops[i] - tops[i - 1] == 50, "no hole in the column: " .. tops[i] - tops[i - 1]) end
+        T.shot("column-" .. unit.id)
+        local x = 3 * 60 + 22
+        T.move(x, 632 - n * 50) -- (over the top one: nothing there)
+        T.frames(3)
+        check(mouseOverText == "", "no words where a hidden role stood: " .. tostring(mouseOverText))
+        local top
+        for _, b in ipairs(buttons) do if tostring(b.label):match("^specking_") and b.Y == tops[1] then top = b end end
+        T.move(x, tops[1] + 15 - player.screeny)
+        T.frames(3)
+        check(mouseOverText == top.mouseOverText and mouseOverText ~= "", "the top role's own words: " .. tostring(mouseOverText))
+        T.shot("column-hover-" .. unit.id)
+        local label = top.label:match("_(%a+)$")
+        T.click(x, tops[1] + 15 - player.screeny)
+        T.frames(5)
+        check(d.spec == label, "a click there makes him a " .. label .. ": " .. tostring(d.spec))
+        for i, r in ipairs(germanSide.war.ROLES) do
+            for step = 0, 2 do
+                open(r[1], step, step)
+                specID, skillDisplay = d.id, 1
+                T.move(3 * 60 + 22, 532)
+                T.frames(4)
+                if i <= 5 or step == 0 then T.shot("next-" .. r[1] .. "-" .. step + 1) end
+            end
+            open(r[1], 3, 3)
+            d.skill1Timer, d.skill2Timer, d.skill3Timer = 0, 0, 0
+            specID, abilityDisplay = d.id, 1
+            T.frames(4)
+            T.shot("skills-" .. r[1])
+        end
     end
 
     -- the co-op lobby with German Side: the side switch on the Classic tile, a German co-op battle

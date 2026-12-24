@@ -5,7 +5,7 @@
 -- test save folder (LÖVE identity germanSideSideTest), never the game's.
 -- (tests/side10 has the same flow in plain LuaJIT; this one adds the real serializer and files.)
 local BASE = (love.filesystem.getSource():gsub("[/\\]+$", "")) .. "/../../"
-local VANILLA = (os.getenv("MNB_VANILLA_DIR") or (BASE .. "../../vanilla-src")) .. "/"
+local VANILLA = (os.getenv("MNB_VANILLA_DIR") or (BASE .. "../../../game-versions/current")) .. "/"
 local fs = love.filesystem
 
 function love.load()

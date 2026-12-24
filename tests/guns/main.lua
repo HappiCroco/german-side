@@ -1,11 +1,11 @@
 -- germanSide infantry weapons test (step 12): your men's US guns turn German, the
 -- attackers' German guns turn American, the scoped G33/40, the gun menu's pictures and
 -- texts. Runs the game's own weaponCreator (cut out of urb_engine.lua) and pictures, so
--- it needs <workspace>/vanilla-src.
+-- it needs <workspace>/game-versions/current.
 --   lovec tests/guns
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local BASE = HERE .. "/../../"
-local SRC = HERE .. "/../../../../vanilla-src/"
+local SRC = HERE .. "/../../../../../game-versions/current/"
 
 function love.errorhandler(msg)
     print("ERROR: " .. tostring(msg) .. "\n" .. debug.traceback())

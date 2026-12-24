@@ -4,7 +4,7 @@
 -- Writes bushes.png into tools/iconPreview/out.
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local BASE = HERE .. "/../../"
-local DEFAULT_SRC = HERE .. "/../../../../vanilla-src"
+local DEFAULT_SRC = HERE .. "/../../../../../game-versions/current"
 
 function love.errorhandler(msg)
     io.write("ERROR " .. tostring(msg) .. "\n" .. debug.traceback("", 2) .. "\n")

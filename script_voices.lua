@@ -126,7 +126,7 @@ end
 -- 2. The owner's own recordings, sounds/<bank>_de_<n>.wav in this mod, picked up by
 --    name alone. Kept (2026-11-27): rally_de_1 "Steht auf, Männer! Das ist kein
 --    Kinderspiel!"; his other takes were moved out of the mod at his wish
---    (<workspace>/voice-takes/germanSide-2026-11-27).
+--    (<workspace>/bin/archive/voice-takes/germanSide-2026-11-27).
 -- Each slot of a bank plays one of them at its own pitch, so a few lines sound like
 -- several men.
 G.ACTOR_LINES = {

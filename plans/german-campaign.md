@@ -400,8 +400,8 @@ Each step can be released alone. Steps 1 and 2 give you nine different campaigns
 - **The Wehrmacht plays by the game's own numbers.** Uniforms, names, rank insignia, voices, guns, vehicles and planes
   follow the side. Classic's rules (halved health, the shop, crowd, blitzes, morale, prisoners, officer's ladder, our
   own radio calls) stay in Classic.
-- **Guns:** the rifleman's Garand is a Gewehr 43 here, not Classic's Kar98k, because his role is a semi-automatic
-  rifle. The officer's light tank is a Panzer IV, which is stronger than the Stuart: to be judged in play.
+- **Guns:** the rifleman starts with a Kar98k, then SVT-40, Gewehr 43, FG 42 (until 2026-12-24 a Gewehr 43 three times
+  over). For everyone else the Garand is a Gewehr 43 here. The officer's light tank is a Panzer IV, which is stronger than the Stuart: to be judged in play.
 - **Still American:** the briefings, the squad screen's pictures, the GO button, letters, citations and memorial.
 - **Co-op:** co-op Campaign stays American for now; its second roster comes after step 2.
 

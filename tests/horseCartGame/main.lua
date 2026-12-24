@@ -1,19 +1,19 @@
 -- germanSide: your Pferdewagen in the REAL game, headless (the vcBot's headless game from
--- mnb-qm-mods: no window, no sound, the vanilla Lua from vanilla-src).   lovec tests/horseCartGame
+-- mnb-tools: no window, no sound, the vanilla Lua from game-versions/current).   lovec tests/horseCartGame
 -- Calls the cart from the radio menu, lets the battle run, and checks it drove to your front
 -- line, unloaded your men there (not Americans) and drove away.
 local HERE = (love.filesystem.getSource():gsub("\\", "/"):gsub("/+$", ""))
 local BASE = HERE .. "/../../"
-local WORKSPACE = HERE:gsub("/GitHub/german%-side/tests/horseCartGame$", "")
-local HEADLESS = os.getenv("MNB_HEADLESS") or (WORKSPACE .. "/GitHub/mnb-qm-mods/tools/vcBot/headless.lua")
-if not io.open(HEADLESS, "rb") then HEADLESS = HERE .. "/../../../mnb-qm-mods/tools/vcBot/headless.lua" end
+local WORKSPACE = HERE:gsub("/GitHub/published/german%-side/tests/horseCartGame$", "")
+local HEADLESS = os.getenv("MNB_HEADLESS") or (WORKSPACE .. "/GitHub/workspace/mnb-tools/tools/vcBot/headless.lua")
+if not io.open(HEADLESS, "rb") then HEADLESS = HERE .. "/../../../../workspace/mnb-tools/tools/vcBot/headless.lua" end
 
 function love.load()
     local ok = true
     local H = assert(loadfile(HEADLESS), "no headless game at " .. HEADLESS)()
     local print = H.print
     local function check(c, m) if not c then ok = false; print("FAIL " .. m) end end
-    H.VANILLA = os.getenv("MNB_VANILLA_DIR") or (WORKSPACE .. "/vanilla-src")
+    H.VANILLA = os.getenv("MNB_VANILLA_DIR") or (WORKSPACE .. "/game-versions/current")
     love.math.setRandomSeed(11)
     math.randomseed(11)
     H.install()

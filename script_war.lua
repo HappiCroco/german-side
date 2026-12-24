@@ -137,16 +137,27 @@ function specClick(spec, ...)
     return vanillaSpecClick(spec, ...)
 end
 
+-- The game's column (displaySpecMenu, urb_engine.lua ~26606; its buttons ~42989), from the bottom up, 50 px
+-- each. The unit's own close up: no holes where the others were (owner, 2026-12-24).
+local SPEC_COLUMN = { "light", "rifle", "gunner", "medic", "comms", "officer", "engy", "scout", "sniper", "commando",
+    "sapper", "intel" }
+local function column()
+    local own, slot = {}, {}
+    for _, spec in ipairs(SPEC_COLUMN) do
+        if W.roleAllowed(spec) then own[#own + 1] = spec slot[spec] = #own end
+    end
+    return own, slot
+end
+
 local blank
 local vanillaSpecMenu = displaySpecMenu
 function displaySpecMenu(...)
     local unit = roleUnit()
     if not unit or unit.id == "wehr" then return vanillaSpecMenu(...) end
     blank = blank or love.graphics.newCanvas(1, 1)
-    local real = {}
-    for _, r in ipairs(W.ROLES) do
-        if not W.roleAllowed(r[1]) then real[r[1]], _G["spec_" .. r[1]] = _G["spec_" .. r[1]], blank end
-    end
+    local real, own = {}, column()
+    for _, spec in ipairs(SPEC_COLUMN) do real[spec] = _G["spec_" .. spec] end
+    for i, spec in ipairs(SPEC_COLUMN) do _G["spec_" .. spec] = own[i] and real[own[i]] or blank end
     local ok, err = pcall(vanillaSpecMenu, ...)
     for spec, picture in pairs(real) do _G["spec_" .. spec] = picture end
     if not ok then error(err, 0) end
@@ -154,9 +165,56 @@ end
 
 local function hideRoles()
     if not roleUnit() then return end
+    local _, slot = column()
     for i = #buttons, 1, -1 do
         local spec = tostring(buttons[i].label):match("^specking_(%a+)$")
-        if spec and not W.roleAllowed(spec) then table.remove(buttons, i) end
+        if spec and not slot[spec] then
+            table.remove(buttons, i)
+        elseif spec then
+            buttons[i].Y = 632 - (slot[spec] - 1) * 50 + player.screeny - 15
+        end
+    end
+end
+
+-- the game picks the hovered button while it makes them, where they stood before the move
+local vanillaButtonEngine = buttonEngine
+function buttonEngine(...)
+    local results = { vanillaButtonEngine(...) }
+    if specDisplay ~= 1 or type(player) ~= "table" or player.gameState ~= 0 or not roleUnit() then return unpack(results) end
+    local mx, my = love.mouse.getX() + player.screenx, love.mouse.getY() + player.screeny
+    local function hovered()
+        for _, b in ipairs(buttons) do
+            if tostring(b.label):find("^specking_") and mx > b.X and mx < b.X + b.width and my > b.Y and my < b.Y + b.height then return b end
+        end
+    end
+    local before = hovered()
+    hideRoles()
+    local now = hovered()
+    if now then
+        mouseOverText, activeButton = now.mouseOverText, 1
+    elseif before then
+        mouseOverText, activeButton = "", 0
+    end
+    return unpack(results)
+end
+
+-- a co-op teammate's window makes these buttons itself, at the game's own heights (coop_squad.lua panelButtons)
+function W.fitTeammatePanel()
+    local squad = type(mnbCoop) == "table" and mnbCoop.squad
+    if type(squad) ~= "table" or W.fittedPanel == squad or type(squad.panelButtons) ~= "function" then return end
+    W.fittedPanel = squad
+    local plain = squad.panelButtons
+    function squad.panelButtons(...)
+        local list = plain(...)
+        if type(list) ~= "table" or specDisplay ~= 1 or not roleUnit() then return list end
+        local _, slot = column()
+        local out = {}
+        for _, b in ipairs(list) do
+            local spec = tostring(b[1]):match("^specking_(%a+)$")
+            if spec and slot[spec] then b[3] = 632 - (slot[spec] - 1) * 50 - 15 end
+            if not spec or slot[spec] then out[#out + 1] = b end
+        end
+        return out
     end
 end
 

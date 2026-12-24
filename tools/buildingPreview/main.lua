@@ -2,9 +2,9 @@
 -- the right: for choosing what the player may build (plans/steps.md step 20).
 --   lovec tools/buildingPreview [out folder] [game source folder]
 -- Writes buildings.png into tools/buildingPreview/out. The pictures come from the game's own
--- sprites (<workspace>/vanilla-src), found through main.lua's newImage lines.
+-- sprites (<workspace>/game-versions/current), found through main.lua's newImage lines.
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
-local DEFAULT_SRC = HERE .. "/../../../../vanilla-src"
+local DEFAULT_SRC = HERE .. "/../../../../../game-versions/current"
 
 -- name in player.buildings (mapBuild.lua) -> shown name; the pictures are <name>_roof / <name>_floor
 local BUILDINGS = {

@@ -1,15 +1,15 @@
 -- Fights in the real campaign code, headless: MEN of yours, FRIENDS computer soldiers, FOES enemies with
 -- SKILL and HP, SPECS=mixed|double, XP of your men; N fights of SECS game seconds. Prints averages.
-local WORKSPACE = "D:/URB Game Systems"
-local BASE = WORKSPACE .. "/GitHub/german-side/"
+local WORKSPACE = "D:/URB Game Systems/Mud and Blood"
+local BASE = WORKSPACE .. "/GitHub/published/german-side/"
 local function env(n, d) return tonumber(os.getenv(n)) or d end
 
 function love.errorhandler(m) io.write("ERROR " .. tostring(m) .. "\n" .. debug.traceback() .. "\n") io.flush() os.exit(1) end
 
 function love.load()
-    local H = assert(loadfile(WORKSPACE .. "/GitHub/mnb-qm-mods/tools/vcBot/headless.lua"))()
+    local H = assert(loadfile(WORKSPACE .. "/GitHub/workspace/mnb-tools/tools/vcBot/headless.lua"))()
     local say = H.print
-    H.VANILLA = WORKSPACE .. "/vanilla-src"
+    H.VANILLA = WORKSPACE .. "/game-versions/current"
     local seed = env("SEED", 5)
     love.math.setRandomSeed(seed) math.randomseed(seed)
     H.install()

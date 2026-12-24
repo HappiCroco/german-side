@@ -2,12 +2,12 @@
 --   lovec tools/iconPreview [out folder] [game source folder]
 -- Writes <name>Icon.png (46 px) and <name>Icon_x8.png (8x, nearest) for every icon, plus
 -- compare_x6.png: one row per button, the game's US icon left, ours right, in buy-menu
--- order. The game's pictures come from <workspace>/vanilla-src (ui/, sprites/).
+-- order. The game's pictures come from <workspace>/game-versions/current (ui/, sprites/).
 -- Default out folder: tools/iconPreview/out (next to this file, so the
 -- pictures are always in the same place; the release zip leaves tools/ out).
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local BASE = HERE .. "/../../"
-local DEFAULT_SRC = HERE .. "/../../../../vanilla-src"
+local DEFAULT_SRC = HERE .. "/../../../../../game-versions/current"
 
 -- the game's icon each of ours replaces on the buy menu (displayMNB2, mnb2.lua ~1463)
 local THEIRS = {

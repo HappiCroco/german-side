@@ -1,9 +1,9 @@
 -- germanSide planes test (step 11): your P-47 flies as a Stuka, the enemy's Stuka as a
--- P-47, with the game's own pictures (needs <workspace>/vanilla-src/sprites).
+-- P-47, with the game's own pictures (needs <workspace>/game-versions/current/sprites).
 --   lovec tests/planes
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local BASE = HERE .. "/../../"
-local SPRITES = HERE .. "/../../../../vanilla-src/sprites/"
+local SPRITES = HERE .. "/../../../../../game-versions/current/sprites/"
 
 function love.errorhandler(msg)
     print("ERROR: " .. tostring(msg) .. "\n" .. debug.traceback())

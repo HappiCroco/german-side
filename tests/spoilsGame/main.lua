@@ -1,19 +1,19 @@
 -- germanSide: the Beute crate in the REAL game, headless (the vcBot's headless game from
--- mnb-qm-mods: no window, no sound, the vanilla Lua from vanilla-src).   lovec tests/spoilsGame
+-- mnb-tools: no window, no sound, the vanilla Lua from game-versions/current).   lovec tests/spoilsGame
 -- Drops a crate, points the mouse at it and checks the game picks its hover line, and that it
 -- sparkles like the game's own loot for as long as the game's loot does.
 local HERE = (love.filesystem.getSource():gsub("\\", "/"):gsub("/+$", ""))
 local BASE = HERE .. "/../../"
-local WORKSPACE = HERE:gsub("/GitHub/german%-side/tests/spoilsGame$", "")
-local HEADLESS = os.getenv("MNB_HEADLESS") or (WORKSPACE .. "/GitHub/mnb-qm-mods/tools/vcBot/headless.lua")
-if not io.open(HEADLESS, "rb") then HEADLESS = HERE .. "/../../../mnb-qm-mods/tools/vcBot/headless.lua" end
+local WORKSPACE = HERE:gsub("/GitHub/published/german%-side/tests/spoilsGame$", "")
+local HEADLESS = os.getenv("MNB_HEADLESS") or (WORKSPACE .. "/GitHub/workspace/mnb-tools/tools/vcBot/headless.lua")
+if not io.open(HEADLESS, "rb") then HEADLESS = HERE .. "/../../../../workspace/mnb-tools/tools/vcBot/headless.lua" end
 
 function love.load()
     local ok = true
     local H = assert(loadfile(HEADLESS), "no headless game at " .. HEADLESS)()
     local print = H.print
     local function check(c, m) if not c then ok = false; print("FAIL " .. m) end end
-    H.VANILLA = os.getenv("MNB_VANILLA_DIR") or (WORKSPACE .. "/vanilla-src")
+    H.VANILLA = os.getenv("MNB_VANILLA_DIR") or (WORKSPACE .. "/game-versions/current")
     love.math.setRandomSeed(5)
     math.randomseed(5)
     H.install()

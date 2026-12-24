@@ -1,14 +1,14 @@
 -- germanSide: the German campaign in the REAL game, headless (the vcBot's headless game from
--- mnb-qm-mods: no window, no sound, the vanilla Lua from vanilla-src), with every script of this
+-- mnb-tools: no window, no sound, the vanilla Lua from game-versions/current), with every script of this
 -- mod loaded as qm.toml's last patch loads them (the Modular Soldiers engine left out: nothing is drawn).
 --   lovec tests/campaignGame          (SEED=n for another run)
 -- Two campaigns in one save, the American one always the save itself; the campaign played by the
 -- game's own rules; the ways in and out of it (Classic, Mazocore, resets, a broken save).
 local HERE = (love.filesystem.getSource():gsub("\\", "/"):gsub("/+$", ""))
 local BASE = HERE .. "/../../"
-local WORKSPACE = HERE:gsub("/GitHub/german%-side/tests/campaignGame$", "")
-local HEADLESS = os.getenv("MNB_HEADLESS") or (WORKSPACE .. "/GitHub/mnb-qm-mods/tools/vcBot/headless.lua")
-if not io.open(HEADLESS, "rb") then HEADLESS = HERE .. "/../../../mnb-qm-mods/tools/vcBot/headless.lua" end
+local WORKSPACE = HERE:gsub("/GitHub/published/german%-side/tests/campaignGame$", "")
+local HEADLESS = os.getenv("MNB_HEADLESS") or (WORKSPACE .. "/GitHub/workspace/mnb-tools/tools/vcBot/headless.lua")
+if not io.open(HEADLESS, "rb") then HEADLESS = HERE .. "/../../../../workspace/mnb-tools/tools/vcBot/headless.lua" end
 local SLOT = "saveMNB3.lua"
 
 function love.load()
@@ -16,7 +16,7 @@ function love.load()
     local H = assert(loadfile(HEADLESS), "no headless game at " .. HEADLESS)()
     local say = H.print
     local function check(c, m) if c then passes = passes + 1 else fails = fails + 1; say("FAIL " .. m) end return c end
-    H.VANILLA = os.getenv("MNB_VANILLA_DIR") or (WORKSPACE .. "/vanilla-src")
+    H.VANILLA = os.getenv("MNB_VANILLA_DIR") or (WORKSPACE .. "/game-versions/current")
     local seed = tonumber(os.getenv("SEED")) or 5
     love.math.setRandomSeed(seed)
     math.randomseed(seed)
@@ -108,7 +108,30 @@ function love.load()
     specID = man.id
     specClick("rifle")
     frames(1)
-    check(man.spec == "rifle" and man.weapon.tag == "g43", "a rifleman gets a Gewehr 43: " .. tostring(man.weapon.tag))
+    check(man.spec == "rifle" and man.weapon.tag == "k98", "a rifleman starts with a Kar98k: " .. tostring(man.weapon.tag))
+    local prompt, ranger = mousePrompt, man.ranger
+    man.ranger, mousePrompt, playerSkillNbr = 0, 27, 1
+    local skill = player.skill[1]
+    player.skill[1] = { id = 19, name = "x", rarity = 1, timer = 0, use = 0 }
+    buttoned = 0
+    troopClick(man.id)
+    frames(1)
+    buttoned = 0
+    check(man.ranger == 1 and man.weapon.tag == "g43", "Sturmausbildung gives him the G43 it promises: " .. tostring(man.weapon.tag))
+    man.ranger, mousePrompt, player.skill[1] = ranger, prompt, skill
+    weaponCreator(man.weapon, "k98")
+    for i, tag in ipairs({ "svt40", "g43", "fg42" }) do
+        man.promo, specID = 1, man.id
+        check(weaponTextSelector() == "weaponText_" .. tag, "upgrade " .. i .. " is offered as " .. tag .. ": " .. weaponTextSelector())
+        weaponSelectButton()
+        frames(1)
+        check(man.weapon.tag == tag and man.weaponUpgrade == i, "upgrade " .. i .. " gives it: " .. tostring(man.weapon.tag))
+    end
+    local officer = player.deployedTroops[3]
+    officer.spec, officer.weaponUpgrade, officer.promo, specID = "officer", 2, 1, officer.id
+    weaponSelectButton()
+    frames(1)
+    check(officer.weapon.tag == "g43", "an officer's last gun stays the G43: " .. tostring(officer.weapon.tag))
     local before = #player.deployedVehicles
     spawnStuart()
     local tank = player.deployedVehicles[#player.deployedVehicles]

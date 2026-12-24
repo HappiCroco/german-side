@@ -1,16 +1,16 @@
 -- germanSide with Gamiseus's Wayfinder (pathfinding) and TrueSight (line of sight) in the REAL
--- game, headless (the vcBot's headless game from mnb-qm-mods; their mods from the read-only clone
--- external/MnB-Mods, patched in as QuarterMaster does it: their qm.toml patches on the vanilla Lua).
+-- game, headless (the vcBot's headless game from mnb-tools; their mods from the read-only clone
+-- GitHub/external/MnB-Mods, patched in as QuarterMaster does it: their qm.toml patches on the vanilla Lua).
 --   lovec tests/gamiseusModsGame
 -- The engineers' scenario of tests/engineersGame with both mods on: Wayfinder counts a barricade
 -- solid and moves destinations off it, which once left the engineers out of reach of their work.
 -- Also: a planted bush blocks TrueSight's rays and is in Wayfinder's grid; G.sees answers as los.
 local HERE = (love.filesystem.getSource():gsub("\\", "/"):gsub("/+$", ""))
 local BASE = HERE .. "/../../"
-local WORKSPACE = HERE:gsub("/GitHub/german%-side/tests/gamiseusModsGame$", "")
-local HEADLESS = os.getenv("MNB_HEADLESS") or (WORKSPACE .. "/GitHub/mnb-qm-mods/tools/vcBot/headless.lua")
-if not io.open(HEADLESS, "rb") then HEADLESS = HERE .. "/../../../mnb-qm-mods/tools/vcBot/headless.lua" end
-local MNB_MODS = os.getenv("MNB_MODS_DIR") or (WORKSPACE .. "/external/MnB-Mods")
+local WORKSPACE = HERE:gsub("/GitHub/published/german%-side/tests/gamiseusModsGame$", "")
+local HEADLESS = os.getenv("MNB_HEADLESS") or (WORKSPACE .. "/GitHub/workspace/mnb-tools/tools/vcBot/headless.lua")
+if not io.open(HEADLESS, "rb") then HEADLESS = HERE .. "/../../../../workspace/mnb-tools/tools/vcBot/headless.lua" end
+local MNB_MODS = os.getenv("MNB_MODS_DIR") or (WORKSPACE .. "/GitHub/external/MnB-Mods")
 if not io.open(MNB_MODS .. "/Wayfinder/qm.toml", "rb") then MNB_MODS = HERE .. "/../../../../external/MnB-Mods" end
 local MODS = { "Wayfinder", "TrueSight" }
 
@@ -131,7 +131,7 @@ function love.load()
     local H = assert(loadfile(HEADLESS), "no headless game at " .. HEADLESS)()
     local print = H.print
     local function check(c, m) if not c then ok = false; print("FAIL " .. m) end end
-    H.VANILLA = os.getenv("MNB_VANILLA_DIR") or (WORKSPACE .. "/vanilla-src")
+    H.VANILLA = os.getenv("MNB_VANILLA_DIR") or (WORKSPACE .. "/game-versions/current")
     love.math.setRandomSeed(21)
     math.randomseed(21)
 

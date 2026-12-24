@@ -5,15 +5,15 @@
 -- front, the save, an older campaign taken over.
 local HERE = (love.filesystem.getSource():gsub("\\", "/"):gsub("/+$", ""))
 local BASE = HERE .. "/../../"
-local WORKSPACE = HERE:gsub("/GitHub/german%-side/tests/warGame$", "")
+local WORKSPACE = HERE:gsub("/GitHub/published/german%-side/tests/warGame$", "")
 local SLOT = "saveMNB3.lua"
 
 function love.load()
     local fails, passes = 0, 0
-    local H = assert(loadfile(WORKSPACE .. "/GitHub/mnb-qm-mods/tools/vcBot/headless.lua"))()
+    local H = assert(loadfile(WORKSPACE .. "/GitHub/workspace/mnb-tools/tools/vcBot/headless.lua"))()
     local say = H.print
     local function check(c, m) if c then passes = passes + 1 else fails = fails + 1; say("FAIL " .. m) end return c end
-    H.VANILLA = WORKSPACE .. "/vanilla-src"
+    H.VANILLA = WORKSPACE .. "/game-versions/current"
     local seed = tonumber(os.getenv("SEED")) or 5
     love.math.setRandomSeed(seed)
     math.randomseed(seed)

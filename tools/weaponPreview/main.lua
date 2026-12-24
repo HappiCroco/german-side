@@ -8,7 +8,7 @@
 --   gun_menu.png         the gun menu's buttons, the game's and ours, drawn as the game draws them (x2)
 --   scoped_rifles_x6.png the made scoped G43 and G33/40, side and top views, next to the Kar98k's
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
-local DEFAULT_SRC = HERE .. "/../../../../vanilla-src"
+local DEFAULT_SRC = HERE .. "/../../../../../game-versions/current"
 
 -- tag -> { name, action, rounds, range, damage }
 local GUNS = {
