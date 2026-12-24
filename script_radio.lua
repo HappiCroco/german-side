@@ -56,11 +56,12 @@ end
 -- ---------------------------------------------------------------- the Nebelwerfer salvo
 -- the game's Nebelwerfer rocket (rocketing, urb_engine.lua ~48534): the launch, the scream
 -- coming in, then a rocketExplosion each, scattered over the spot
-function G.nebelSalvo(x, y, shooter)
+-- (count: a command ability's, script_warSkills.lua; else RADIO.salvo)
+function G.nebelSalvo(x, y, shooter, count)
     local R = G.RADIO
     local launch = rawget(_G, "nebelFire")
     if launch and launch.clone then launch:clone():play() end
-    for i = 0, R.salvo - 1 do
+    for i = 0, (count or R.salvo) - 1 do
         local t = R.salvoFirst + i * R.salvoGap + randNbr(10) / 20
         if i % 4 == 0 then delayed("playIcomingNebelSound", math.max(0.1, t - 3)) end
         delayed("createExplosion", t, "rocketExplosion",
@@ -71,10 +72,10 @@ end
 -- ---------------------------------------------------------------- the V-1
 -- the game's callV1 (urb_engine.lua ~45319), but it is ours: it flies whatever your air
 -- superiority, and keeps the V-1's picture (script_planes.lua dresses the enemy's as a Loon)
-function G.ownV1(x, y)
+function G.ownV1(x, y, count)
     local R = G.RADIO
     local timer = randNbr(30)
-    for i = 0, R.v1s - 1 do
+    for i = 0, (count or R.v1s) - 1 do
         local t = timer + i * R.v1Gap
         if i % 2 == 0 then delayed("playV1Sound", t) end
         local s = R.v1Scatter

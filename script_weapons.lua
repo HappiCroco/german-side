@@ -103,7 +103,7 @@ end
 -- the tag this soldier's gun should become, or nil
 function G.gunFor(soldier)
     local weapon = type(soldier) == "table" and soldier.weapon
-    if type(weapon) ~= "table" or type(weapon.tag) ~= "string" then return nil end
+    if type(weapon) ~= "table" or type(weapon.tag) ~= "string" or soldier.gsRogue or soldier.gsYank then return nil end
     if soldier.faction == "allied" then return G.ownGun(weapon.tag) end
     if soldier.faction == "axis" then return G.ENEMY_GUNS[weapon.tag] end
     return nil

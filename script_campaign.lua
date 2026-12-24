@@ -38,7 +38,7 @@ function G.campaignSide()
 end
 
 -- ---------------------------------------------------------------- what both campaigns share
-local EXTRA = { "gsWantSide", "gsMirror", "lastMnb2RankTold", "brutalityWarn" }
+local EXTRA = { "gsWantSide", "gsOneSide", "gsMirror", "lastMnb2RankTold", "brutalityWarn" }
 
 local function copy(v, seen)
     if type(v) ~= "table" then return v end
@@ -73,7 +73,7 @@ local rawSave, rawLoad = store.save, store.load
 
 -- A profile that isn't the main menu's (Classic's: the options' "reset both" writes the same table
 -- to both saves) doesn't carry the campaigns' fields.
-local FIELDS = { "gsCampaign", "gsOtherCampaign", "gsCampaignSide" }
+local FIELDS = { "gsCampaign", "gsOtherCampaign", "gsCampaignSide", "gsUnit", "gsWars", "gsWar" }
 local function saveWithout(slot, p)
     local kept = {}
     for _, k in ipairs(FIELDS) do kept[k], p[k] = p[k], nil end
@@ -123,8 +123,12 @@ local function saveGerman(p)
     return unpack(results, 2)
 end
 
+-- The co-op's profiles are whole saves of their own, a side each (mnb_coop: coop_campaign.lua, THE SIDE OF
+-- THE WAR): nothing rides in them.
+local function coopOpen() return G.coopProfileOpen and G.coopProfileOpen() end
+
 function store.save(slot, p, ...)
-    if type(p) ~= "table" or p.mazocore then return rawSave(slot, p, ...) end
+    if type(p) ~= "table" or p.mazocore or coopOpen() then return rawSave(slot, p, ...) end
     if slot ~= SLOT then
         if p.gsCampaign or p.gsOtherCampaign or p.gsCampaignSide then return saveWithout(slot, p) end
         return rawSave(slot, p, ...)
@@ -144,11 +148,12 @@ local function unpacked(p)
     if not valid then return nil, reason end
     return p
 end
+G.unpackedCampaign = unpacked -- (script_war.lua: another unit's war)
 
 function store.load(slot, ...)
     local results = { rawLoad(slot, ...) }
     local top = results[1]
-    if slot ~= SLOT or type(top) ~= "table" then return unpack(results) end
+    if slot ~= SLOT or type(top) ~= "table" or coopOpen() then return unpack(results) end
     local other = type(top.gsOtherCampaign) == "table" and top.gsOtherCampaign or nil
     -- a German campaign written as it was in memory (the co-op writes the real profile itself when
     -- the game is closed from it): it is the one played, and it carries the American one
@@ -193,7 +198,10 @@ end
 local vanillaNewProfile = newProfile
 function newProfile(...)
     local results = { vanillaNewProfile(...) }
-    if type(player) == "table" and player.gsCampaign == "german" then G.skipLanding(player) end
+    if type(player) == "table" and player.gsCampaign == "german" then
+        player.gsWar = nil -- (script_war.lua: a reset begins this unit's war again)
+        G.skipLanding(player)
+    end
     return unpack(results)
 end
 
@@ -204,9 +212,10 @@ function menu_campaignButton(...)
 end
 
 -- A side never played: a new campaign, made as ProfileStore.loadOrNew makes one.
-local function newGerman()
+-- `unit`: whose war it is (script_war.lua), nil = the Wehrmacht's.
+local function newGerman(unit)
     local previous = player
-    player = { gsCampaign = "german", gameType = 0 }
+    player = { gsCampaign = "german", gameType = 0, gsUnit = unit }
     local ok, err = pcall(function()
         newProfile()
         player.bloop = 0
@@ -218,6 +227,7 @@ local function newGerman()
     p.gameType, p.gameState = 0, 1
     return p
 end
+G.newGerman = newGerman
 
 -- ---------------------------------------------------------------- choosing
 -- Only on the main menu, with your own profile in (not the co-op's). A battle left half way stays
@@ -260,23 +270,9 @@ function G.chooseCampaign(side)
     return true
 end
 
--- "Play Campaign as" on QuarterMaster's Settings page, beside "Play Classic as"
--- (script_side.lua), until the formation screen (step 2) takes its place.
-G.wantedCampaign = nil -- the side picked there, until the main menu applies it
-
-local qm = rawget(_G, "QM")
-if type(qm) == "table" and type(qm.Menu) == "table" and type(qm.Menu.registerOption) == "function" then
-    qm.Menu.registerOption(G.MOD_ID or "german-side", "German Side", {
-        id = "playCampaignAs",
-        label = "Play Campaign as",
-        type = "cycle",
-        options = { "us", "german" },
-        labels = { "U.S. Army", "Wehrmacht" },
-        description = "The side you play in Campaign. Each side keeps its own campaign.",
-        get = function() return G.wantedCampaign or G.campaignSide() end,
-        set = function(side) if side == "us" or side == "german" then G.wantedCampaign = side end end,
-    })
-end
+-- The side is picked on the Campaign page (script_warPages.lua) and remembered in the save alone. Until
+-- 0.23.0 it was an option of QuarterMaster's, which puts a profile's settings back at every launch: a
+-- profile set to the U.S. Army hid the German squad of a save played on another one.
 
 -- ---------------------------------------------------------------- texts
 -- The campaign's own texts, German while a German campaign is the profile in
@@ -290,6 +286,10 @@ function G.updateCampaignTexts()
     local want = G.inGermanCampaign()
     if want and not savedTexts then
         savedTexts = {}
+        -- every face the game draws itself (the battle's bar, the report) is on this picture: the grey German
+        -- shirt for the green American one
+        G.CAMPAIGN_TEXTS.faceBase = rawget(_G, "faceBase2")
+        if G.campaignPictures then G.campaignPictures() end -- (script_warHonours.lua)
         for name, text in pairs(G.CAMPAIGN_TEXTS) do
             savedTexts[name] = rawget(_G, name) or false
             _G[name] = text
@@ -303,11 +303,6 @@ end
 local vanillaLoveUpdate = love.update
 function love.update(...)
     if G.canChooseCampaign() then
-        if G.wantedCampaign then
-            local side = G.wantedCampaign
-            G.wantedCampaign = nil
-            G.chooseCampaign(side)
-        end
         -- a war just won or lost starts again at 1
         if player.ui_gameStarted ~= 1 then G.skipLanding(player) end
     end

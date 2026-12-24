@@ -65,7 +65,14 @@ local function germanTemplate(spawnName, wantTag)
     local real, gainz = player.deployedVehicles, player.gainz
     player.deployedVehicles = {}
     player.gainz = math.max(tonumber(gainz) or 0, 100)
+    -- Nobody is told of it: QuarterMaster announces each new vehicle (vehicle_spawned), and a difficulty mod
+    -- took this one for an enemy (a player, 2026-12-23: "300 for the Tiger", TURBO's enemy vehicle health at
+    -- 50%), scaled it before we read it, or sent copies of it into the battle.
+    local events = type(rawget(_G, "QM")) == "table" and type(QM.Events) == "table" and QM.Events or nil
+    local emit = events and events.emit
+    if emit then events.emit = function() end end
     local ok = pcall(spawn)
+    if emit then events.emit = emit end
     local made = player.deployedVehicles
     player.deployedVehicles, player.gainz = real, gainz
     if not ok then return nil end
@@ -117,7 +124,7 @@ end
 -- spawnOwnMachine runs, the machine it asked for).
 local asMachine = nil -- an OWN_MACHINES entry: the next allied vehicle of its base tag becomes it
 local function convertNew(list, before)
-    if not active() or type(list) ~= "table" then return end
+    if not active() or type(list) ~= "table" or G.realVehicles then return end
     for i = before + 1, #list do
         local v = list[i]
         if type(v) == "table" and v.faction == "allied" then
@@ -280,12 +287,12 @@ G.VEHICLE_NAMES = {
     jeep = "Kubelwagen", m20 = "Sd.Kfz. 222", greyHound = "Puma", halfTrack = "Sd.Kfz. 251",
     ambulance = "Opel Blitz ambulance", m5 = "Pak 38", howitzer = "leFH 18", landMattress = "Nebelwerfer",
     bofor = "Flak 38", m2hb = "ZB 60", horseCart = "Pferdewagen", flakPanzer = "Flakpanzer IV",
-    weasel = "Kettenkrad", weaselBoxed = "Kettenkrad", priest = "Wespe",
+    weasel = "Kettenkrad", weaselBoxed = "Kettenkrad", priest = "Wespe", deuce = "Opel Blitz", clownCar = "Mercedes",
 }
 G.ENEMY_VEHICLE_NAMES = {
     panzer4 = "Sherman", stug = "M10", panther = "Churchill", tiger = "Churchill",
     puma = "Greyhound", sdkfz222 = "M20", kubel = "Jeep", sdkfz = "Halftrack", opel = "Deuce",
-    sdkfz2 = "Weasel", sdkfz2Boxed = "Weasel", wespe = "M10", pak36 = "M5 gun", pak38 = "M5 gun", pak88 = "Bofors", germHowitzer = "Howitzer",
+    sdkfz2 = "Weasel", sdkfz2Boxed = "Weasel", wespe = "M7 Priest", pak36 = "M5 gun", pak38 = "M5 gun", pak88 = "Bofors", germHowitzer = "Howitzer",
     nebel = "Land Mattress", flak38 = "Bofors", flak30 = "Bofors", zb60 = ".50 cal", horseCart = "Horse cart",
     flakPanzer = "M16 AA halftrack",
 }
@@ -296,7 +303,8 @@ function displayVehicle(idz, ...)
     local name
     if type(v) == "table" then
         local tag = G.realTag and G.realTag(v) or v.tag
-        local names = v.faction == "allied" and G.VEHICLE_NAMES or G.ENEMY_VEHICLE_NAMES
+        local names = (v.faction == "allied") ~= (v.gsReal == true) and G.VEHICLE_NAMES or v.gsReal and { sherman = "Sherman" }
+            or G.ENEMY_VEHICLE_NAMES
         -- a dressed vehicle with no name here still shows its own tag, never the look's
         name = names[tag] or (tag ~= v.tag and tag) or nil
     end

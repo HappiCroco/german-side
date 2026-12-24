@@ -417,6 +417,111 @@ Each step can be released alone. Steps 1 and 2 give you nine different campaigns
 - **Saves.** Urb may still change 1.0's campaign. The formation and mission should be stored so that a campaign still
   loads if German Side is switched off.
 
+## The war: three missions to choose from (2026-12-23, the owner's idea)
+
+Not the American side's march of 330 missions but an endless war, "you know you're going to lose at one point, or you
+might keep winning", with a choice before every mission, as in Gates of Hell: Ostfront. It takes the place of the
+percentages in "Who gets what".
+
+- **Three offers each time,** each showing its mission type, place and difficulty.
+- **A formation is a clearance, not a cage.** SS and Brandenburgers are offered spec ops on top of the ordinary missions; the
+  others aren't.
+- **Friends come with the mission, not the formation:** ordinary missions have other Germans on the field, for the SS too. Spec
+  ops are alone, unless the mission says otherwise.
+- **Co-op:** the host's clearance counts for the team, so a Wehrmacht teammate can come along on an SS mission as support.
+- **Spec ops on a shorter map** (about 5,000-6,000, not 12,600), so the Americans stand closer together. The length is one number
+  in the game (player.endLine), and a battle condition changes it already (bcChecks.lua 354).
+- *Proposed, not agreed:* a front line gives the choice weight. Easy missions only slow the Americans, hard ones push them
+  back; the war is lost when they are through. The score is how long you held.
+
+**Built 2026-12-23 (0.23.0, not released), as the pictures shown to the owner** (`tools/campaignPreview`): `script_war.lua` (units,
+missions, front, one war a unit) and `script_warPages.lua` (the pages). Tests: `lovec tests/warGame`, and `tests/screens.lua` steps
+`campaign,battle` with `UNIT=` and `KIND=`. Different from the plan above:
+- Every unit has a war of its own, so changing unit loses nothing. The side switch is at the bottom right of the main menu, one for
+  Campaign and Classic, and only the save remembers it (QuarterMaster's setting hid a player's German squad).
+- After the owner's first run (2026-12-24): rings under your six, the squad lands together on a marked zone with ten more
+  paratroopers strewn about and the Americans 1650 px off, tabs (Campaign, Squad, Career, Options), German cards on the Squad page.
+- Five missions: Breakout, Rearguard (a trench, 8 minutes, waves), Counterattack (a Panzer IV with you, a Sherman after 90 s), Bunker
+  line and Command post (spec ops: SS and Brandenburgers both, Fallschirmjäger the bunkers).
+- Paradrop (owner, same day; Fallschirmjäger only): six men and five more paratroopers land in the middle of the field, 16-20
+  Americans in groups on both sides close in one group at a time; won when none is left. `W.jump`, `W.closeIn`.
+- Battle conditions (owner, same day): all 74 in German words, six remade (`script_conditions.lua`: Red Berets hit squad, H-Hour,
+  One Shot Each, Golden Pheasant, Stragglers, Panzer Ace); 51, 73 and 74 never come up. Their photos are still the game's. In
+  the screen test `BC=56,63,68` picks them. `images/cond56.png` (commandos, 1944, public domain) and
+  `images/cond63.png` (pheasant, CC BY-SA 4.0) are free photos, credited in the README.
+- Honours (`script_warHonours.lua`, `script_warRibbons.lua`): your rank from Fähnrich to Generalfeldmarschall with the game's boards, the
+  game's germanLine at the start, German medals and letters home. A sector's ribbon is a cuff title: a mission won there; in
+  silver for a HARD one or nobody lost, in gold for both (the game's calendar rule means nothing in these wars).
+- Command abilities (`script_warSkills.lua`): the game's 35 by their numbers, in German words and pictures. Four do something else:
+  Strategic Bombing = V-1s at a spot, WP Barrage = Nebelwerfer salvo, French Resistance = Volkssturm car, Big Red One = an Opel of
+  Volksgrenadiers. The same for all nine units. Screen test: `STEPS=campaign,skills`.
+- Blitz (owner, 2026-12-23: "special missions for every thing"; Wehrmacht and Volksgrenadiers): 18 men of your own unit, then 10 more, a
+  Panzer IV and a StuG against 26-28 Americans and two Shermans. The company goes forward by itself, at most `W.AHEAD` px in front of
+  you (`W.pushOn`).
+- The last four units' own missions (proposed and agreed the same day; `script_warMissions.lua`, its header says what each is): Tank
+  Hunt, Ambush, Roadblock, Downed Pilot. No end line in these; Ambush and Pilot can be lost with the squad standing (`W.fail`).
+  Solo only. The numbers (waves, seconds, distances) sit in `W.HUNT`, `W.AMBUSH`, `W.ROAD`, `W.PILOT`: first guesses.
+- Whitelists (owner, same day: "things that makes sense basically"). Roles, on top of the table above: Jäger + sapper, Feldgendarmerie
+  + sapper, Luftwaffe + scout, Brandenburger + engineer, intelligence, commando, SS + engineer; the owner's own three rows
+  (Wehrmacht, Volksgrenadier, Fallschirmjäger) unchanged. Command abilities: `G.UNIT_SKILLS` in `script_warSkills.lua`, eleven for
+  everyone and the unit's own; the Wehrmacht has all. Flanking brings men of your unit in behind the nearest Americans.
+- Uneasy Alliance (owner's idea; `script_warAlliance.lua`): the campaign is a what if, a war that can last into 1946-47, and at some point
+  a unit's interests put it beside the Americans against the SS or the Brandenburgers. Those two get the other side of it
+  (Turncoats). From day 12, a 25% chance with every new set of missions, at most every 10 days (`W.ALLIANCE`). First real use of men who
+  look, shoot and sound like what they are on either side (`gsRogue`, `gsYank`, `gsReal`). Not built: shooting an American ends it.
+  From day 50: more often, for reasons of their own (a robbed bank, horses, fuel...; owner, 2026-12-24: plain and believable, nothing silly), and with a 35% chance that the Americans turn on you after.
+- The war goes on for as long as you hold (owner: it may reach the year 2000 and still be World War II). A mission is a day, the date
+  is shown beside it. The longer, the harder (`script_warYears.lua`, `W.LONG`): skill +14, health +40 and 10 more men by day 300; a
+  step up in difficulty at day 100 and at 250.
+- A blown up HQ tent counts as taken by whoever holds its place for 10 s (owner's run), and the Command Post mission
+  has no end line.
+- ASK FOR OTHERS on the missions page: three new ones for a day and +5 on the front (`W.wait`).
+- Paradrop in co-op: only the Fallschirmjäger jump, other players' squads come on foot behind the Americans on one side and fight their
+  way to them (owner's trade-off, like Link Up). Two real games: mnb-coop's `tests/screentest/pairDrop.lua`.
+- The German war in co-op (owner, 2026-12-24: "the campaign screen will kinda need to be different"): the same page as solo, three
+  missions and a front, in place of the co-op's map of sectors. Everyone has his own war (`C.war` in `script_coopWar.lua`, kept in
+  `p.gsWar`); the host's cards are played, and the result moves everyone's front. The card's difficulty also pays: 0.5x to 2x XP
+  (only there). The same code as solo (`P.cards`, `W.three`, `W.endDay`, `W.setField`, `W.second` with `m.coop`; the battle's own state
+  is `player.gsSpecial`): 30% more Americans, a tank or a lorry more for each player past the first. Two real games:
+  `tests/screentest/pairSpecial.lua` there. Uneasy Alliance stays solo.
+- The front is a map number, 10 at the start, 333 = Berlin and lost. Breakout +5, Rearguard 0, Counterattack -8, Command post -10,
+  Bunker line -15, any mission lost +14. All first guesses, like the numbers of men.
+- Simpler than planned: the Luftwaffe's signaller calls everything; no sneaking squad, false orders, counter-battery, prisoners or
+  better recruits; a captured US HQ gives the game's own calls.
+- Co-op (2026-12-24, `script_coopWar.lua` and mnb-coop 1.14.0): the lobby's switch opens a second co-op career for the Germans
+  (store part `german`, own map, rank and squad, from the day after Omaha), the UNIT tab picks a player's unit (the six of
+  the unit he left wait in `p.coopUnits`), looks, guns and roles go by the man (`gsGroup`). Missions: see the German
+  war in co-op, above. Tests: mnb-coop `tests/germantest`, `tests/screentest/pairGerman.lua`.
+
+## Numbers: friends, squad size, doubled roles (2026-12-23, proposal)
+
+The owner: friendly Germans on the field in most missions, or 30-combat Americans are impossible; or 7-8 men and no "double
+dipping" penalty. Agreed the same day: a war keeps its formation, and each formation keeps its own war.
+
+Measured in the real campaign code (`lovec tools/campaignFights`, 60-80 fights of a minute each: open ground, everyone with a
+rifle, nobody gives orders; so compare the rows, don't read them as a battle):
+
+| Fight | Yours down | Squad wiped out |
+|---|---|---|
+| Today: 8 enemies (skill 6, 50 health) against 6 of yours | 0.2 of 6 | 0% |
+| 8 Americans (skill 30, 100 health) | 4.4 of 6 | 48% |
+| 5 Americans | 1.1 of 6 | 0% |
+| 3 Americans | 0.3 of 6 | 1% |
+| 8 Americans, 4 friends beside you | 1.6 of 6 | 3% |
+| 8 Americans, 6 friends | 0.6 of 6 | 0% |
+| 8 Americans, 8 friends | 0.4 of 6 | 1% |
+| 12 Americans, 8 friends | 3.5 of 6 | 28% |
+| 8 Americans against 8 of yours, no friends | 3.1 of 8 | 9% |
+| 8 Americans, one role doubled | 5.4 of 6 | 85% |
+
+- **Friends, not a bigger squad.** Four friends do more than two more men of yours. Eight win the fight for you.
+- **No doubling penalty.** The game's skillCreep (urb_engine.lua 40182): two of one role = +4 aim and +16 health for every
+  enemy. SS and Brandenburgers have five roles for six men: they must double one.
+- **Missions with the line** (most): 12-15 Americans in groups of 3-5, not 30 strewn about; 4-6 friends near you. They hold or
+  go forward with you, and are not yours to order.
+- **Spec ops** (Brandenburger, SS, some Fallschirmjäger): alone, groups of 3-4 Americans with gaps to slip through.
+- The game has the friends already: assault missions bring six computer soldiers (resetAllies, urb_engine.lua 39388).
+
 ## Questions for you
 
 1. **My extras in the role table:** scout and sniper for the Jäger (Classic keeps the sniper for the Wehrmacht),

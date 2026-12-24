@@ -109,10 +109,7 @@ function love.load()
         ribs = { 1, 67, 20, 107 }, trenchSkill = { "usDeck" }, abilityPreShop = {} }
     mnb3Tomnb2_maxWave = player.maxWave
 
-    -- the option on QuarterMaster's page
-    check(option and option.mod == "german-side" and option.def.id == "playClassicAs" and option.def.default == nil,
-        "the side option is registered under the mod id, with no default")
-    check(option.def.get() == "us", "it shows the save's side")
+    check(option == nil, "no option on QuarterMaster's page: it would overrule the save at every launch")
 
     -- the menu buttons (kept for the co-op's page; nothing draws them on 1.0)
     menuPage, buttons = 1, {}
@@ -157,12 +154,9 @@ function love.load()
     check(player.gsOther and player.gsOther.name == "fresh1" and player.gsOther.maxWave == 15, "German career rides inside")
     endMatch()
 
-    -- the Germans again, picked on QuarterMaster's page (applied on the main menu's next frame):
-    -- the same German career, not a new one
-    option.def.set("german")
-    check(player.gsWantSide ~= "german", "the pick waits for the main menu's frame")
-    love.update(0.016)
-    check(player.gsWantSide == "german" and option.def.get() == "german", "applied on the main menu")
+    -- the Germans again: the same German career, not a new one
+    G.choose("german", true)
+    check(player.gsWantSide == "german" and G.chosenSide() == "german", "the Germans again")
     menu_classicButton()
     check(active() and player.name == "fresh1" and player.maxWave == 15, "German career kept between switches")
     endMatch()

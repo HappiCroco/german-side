@@ -201,10 +201,13 @@ function love.load()
     _G.weaselBoxedBody, _G.weaselBoxedDriver = pic(), pic()
     local krad = { tag = "sdkfz2Boxed", faction = "axis", turret = 0, secondTurret = 0, module = 0 }
     local wespe = { tag = "wespe", faction = "axis", turret = 0, secondTurret = 0, module = 0 }
+    _G.priestBody, _G.priestDriver, _G.priestGunner, _G.priest_husk = pic(), pic(), pic(), pic()
+    check(germanSide.huskFor(wespe) == "priest_husk", "its wreck is the Priest's: " .. tostring(germanSide.huskFor(wespe)))
     player.deployedVehicles = { pak38, pak88, krad, wespe }
     germanSide.dressVehicles()
-    check(krad.tag == "gsvweaselBoxed" and wespe.tag == "gsvm10" and wespe.turret == 1,
-        "an American Kettenkrad with a crate as the Weasel, the Wespe as an M10: " .. krad.tag .. ", " .. wespe.tag)
+    check(krad.tag == "gsvweaselBoxed" and wespe.tag == "gsvgsPriest" and wespe.turret == 0 and gsvgsPriestBody == priestBody
+        and type(gsvgsPriestDriver) == "userdata",
+        "an American Kettenkrad with a crate as the Weasel, the Wespe as a Priest: " .. krad.tag .. ", " .. wespe.tag)
     check(pak38.tag == "gsvm5Clear" and gsvm5ClearBody == m5Body and gsvm5ClearTurret:getWidth() == 1,
         "an American Pak 38 drawn as the M5, a clear turret: " .. tostring(pak38.tag))
     check(pak88.tag == "gsvbofor" and gsvboforTurret == boforTurret, "an American 88 drawn as the Bofors: " .. tostring(pak88.tag))
@@ -325,6 +328,33 @@ function love.load()
     panzer4Explo({ tag = "panzer4", faction = "axis" })
     check(player.deco[#player.deco].name == "panzer4_husk", "the US side: the Panzer IV's own husk")
     player.gsSide = "german"
+
+    -- a difficulty mod (TURBO) halves every new enemy vehicle QuarterMaster announces: never yours
+    do
+        local told, gameTiger, oldQM = 0, spawnTiger, rawget(_G, "QM")
+        local function halve(_, d)
+            told = told + 1
+            if d.faction == "axis" then d.health, d.maxHealth = d.health / 2, d.maxHealth / 2 end
+        end
+        QM = { Events = { emit = halve } }
+        spawnTiger = function()
+            gameTiger()
+            QM.Events.emit("vehicle_spawned", player.deployedVehicles[#player.deployedVehicles])
+        end
+        player.deployedVehicles = {}
+        spawnChurchill()
+        local mine = player.deployedVehicles[1]
+        check(mine.tag == "tiger" and mine.health == 600 and mine.maxHealth == 600,
+            "your Tiger keeps 600 with enemy vehicles at half health: " .. tostring(mine.health))
+        check(told == 0, "nobody is told of the hidden enemy Tiger")
+        check(QM.Events.emit == halve, "QuarterMaster's event is back after")
+        local gainz = player.gainz
+        player.gainz = 100
+        spawnTiger()
+        player.gainz = gainz
+        check(told == 1 and player.deployedVehicles[2].health == 300, "a real enemy Tiger is still announced and halved")
+        spawnTiger, QM = gameTiger, oldQM
+    end
 
     -- outside Classic nothing changes
     player.deployedVehicles = list

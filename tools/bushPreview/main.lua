@@ -1,5 +1,4 @@
--- Draws what a Gebüsch grows (script_build.lua G.BUSHES): each outcome a few times, with the
--- game's bush pictures as the battle draws them (and the circle that hides a man), a German
+-- Draws the hedge a Gebüsch grows (script_build.lua G.HEDGE), six times, with the game's bush pictures as the battle draws them (and the circle that hides a man), a German
 -- rifleman for scale, and the build button's icon.
 --   lovec tools/bushPreview [out folder] [game source folder]
 -- Writes bushes.png into tools/iconPreview/out.
@@ -40,20 +39,11 @@ function love.load(args)
     local canvas = lg.newCanvas(1100, 520)
     lg.setCanvas(canvas)
     lg.clear(0.3, 0.33, 0.24, 1)
-    -- each outcome, 3 times, in its own column
-    local labels = { "one (the usual)", "a clump of small ones", "one big" }
-    for col, o in ipairs(G.BUSHES) do
-        for row = 1, 3 do
+    for col = 1, 3 do
+        for row = 1, 2 do
             player.forest = {}
-            local x, y = 130 + (col - 1) * 300, 90 + (row - 1) * 150
-            -- force this outcome: its roll
-            local roll = 0
-            for i = 1, col - 1 do roll = roll + G.BUSHES[i].chance end
-            local real = randNbr
-            local first = true
-            randNbr = function(n) if first and n == 100 then first = false; return roll + 1 end return real(n) end
+            local x, y = 130 + (col - 1) * 300, 130 + (row - 1) * 220
             G.plantBushes(x, y)
-            randNbr = real
             for _, t in ipairs(player.forest) do
                 local pic = _G["tree" .. t.type]
                 lg.setColor(0, 0, 0, 50 / 255)
@@ -66,9 +56,8 @@ function love.load(args)
             lg.setColor(1, 1, 1, 1)
             lg.draw(axis_idle, x + 110, y, 0, 1, 1, axis_idle:getWidth() / 2, axis_idle:getHeight() / 2)
         end
-        lg.setColor(1, 1, 1, 1)
-        lg.print(labels[col] .. " (" .. o.chance .. "%)", 70 + (col - 1) * 300, 10)
     end
+    lg.setColor(1, 1, 1, 1)
     local icon = G.pictureIcon("tree6")
     if icon then lg.draw(icon, 1000, 60, 0, 0.9, 0.9, icon:getWidth() / 2, icon:getHeight() / 2) end
     lg.print("button", 980, 95)

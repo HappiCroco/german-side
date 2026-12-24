@@ -122,7 +122,7 @@ G.CARD_VOLKS_HATS = { "volks", "volksCap" }
 
 -- the card's look for one of your men (nil: the game's grey-shirt card)
 function G.cardLook(d)
-    if type(d) ~= "table" or d.faction == "axis" then return nil end
+    if type(d) ~= "table" or d.faction == "axis" or d.gsYank then return nil end
     local look = d.tag == "sarge" and "sarge" or G.CARD_SPECS[d.spec]
         or (d.gsGroup and G.CARD_GROUPS[d.gsGroup]) or G.CARD_TAGS[d.tag]
     if look == "volks" then
@@ -207,6 +207,15 @@ local function ssVariant(d)
 end
 G.ssCardVariant = ssVariant
 
+-- the whole card of one of your men, or nil (script_warPages.lua: the campaign's Squad page)
+function G.faceCard(d)
+    local variant = ssVariant(d)
+    if variant then return card("ss" .. variant, G.SS_CARD, variant) end
+    local look = G.CARDS and G.cardLook(d)
+    local layers = look and faceLayers(d)
+    return layers and card(look, G.CARDS, look, layers) or nil
+end
+
 local vanillaNonoSquare = nonoSquare
 function nonoSquare(idz, ...)
     if not active() then return vanillaNonoSquare(idz, ...) end
@@ -214,7 +223,7 @@ function nonoSquare(idz, ...)
     local dude = id and id ~= -1 and player.deployedTroops[id]
     if not dude then return vanillaNonoSquare(idz, ...) end
     local shown = dude.faction == "axis" and G.ENEMY_NAMES[dude.name] or G.OWN_NAMES[dude.name]
-    local greyShirt = dude.faction ~= "axis" and rawget(_G, "faceBase2")
+    local greyShirt = (dude.gsRogue or dude.faction ~= "axis" and not dude.gsYank) and rawget(_G, "faceBase2")
     local variant = ssVariant(dude)
     local made -- the whole card, face and all: the game draws it with no face layers
     if variant then

@@ -41,6 +41,7 @@ function love.load(args)
     germanSide = {}
     love.update = function() end
     assert(loadfile(BASE .. "script_ribbons.lua"))()
+    assert(loadfile(BASE .. "script_warRibbons.lua"))()
     local ours = germanSide.ribbonPictures()
     local names = gameNames(src)
     local ids = {}

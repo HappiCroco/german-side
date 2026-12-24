@@ -24,8 +24,8 @@
 # for the scoped G43 and our scoped G33/40 in script_weaponPictures.lua).
 # The attackers' six specialists have their own US uniforms: who wears which in
 # script_costume.lua (G.UNIFORMS), the kits' drawings in script_look.lua.
-# Step 13a: a U.S. Army / Wehrmacht switch (game 1.0: "Play Classic as" on QuarterMaster's
-# Settings page, config.toml and script_side.lua); everything
+# Step 13a: a U.S. ARMY / GERMANS switch (bottom right of the main menu: script_warPages.lua,
+# script_side.lua); everything
 # above runs only on the German side, and each side keeps its own Classic career
 # inside the game's Classic save (script_side.lua).
 # Step 13b: the two armies swap the game's numbers (your men German health, skill
@@ -59,7 +59,7 @@
 # Needs no other mod. The mod.json id is german-side (the registry wants lowercase ids);
 # the Lua global and the module names stay germanSide.
 [manifest]
-version = "0.22.4"
+version = "0.23.0"
 priority = 25
 
 [publish]
@@ -298,6 +298,73 @@ source = "script_coop.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/coop"
 
+# the German campaign's units, missions and front, and their pages
+[[patches]]
+[patches.module]
+source = "script_war.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/war"
+
+[[patches]]
+[patches.module]
+source = "script_conditions.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/conditions"
+
+[[patches]]
+[patches.module]
+source = "script_warPages.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/warPages"
+
+# the German campaign in co-op (mnb_coop)
+[[patches]]
+[patches.module]
+source = "script_coopWar.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/coopWar"
+
+# the campaign's ribbons; your rank, the start line, medals and letters home
+[[patches]]
+[patches.module]
+source = "script_warRibbons.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/warRibbons"
+
+[[patches]]
+[patches.module]
+source = "script_warHonours.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/warHonours"
+
+# the campaign's command abilities
+[[patches]]
+[patches.module]
+source = "script_warSkills.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/warSkills"
+
+# four units' own missions
+[[patches]]
+[patches.module]
+source = "script_warMissions.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/warMissions"
+
+# the war's calendar: it goes on for years, and gets harder
+[[patches]]
+[patches.module]
+source = "script_warYears.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/warYears"
+
+# Uneasy Alliance: beside the Americans against the SS, or the other way round
+[[patches]]
+[patches.module]
+source = "script_warAlliance.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/warAlliance"
+
 # ranks: the hover card shows your officer's own German board (germRank1-11), not the
 # game's officer picture for his level (rank + 4).
 [[patches]]
@@ -414,9 +481,20 @@ payload = 'if(not (germanSide and germanSide.keepsMoving and germanSide.keepsMov
 match_indent = true
 times = 1
 
-# side: game 1.0 rebuilt the main menu and loads Classic through its save store, so the
-# U.S. Army / Wehrmacht switch is an option on QuarterMaster's Settings page and the two
-# careers are sorted as the Classic save loads, both in Lua (script_side.lua): no patches.
+# side: the U.S. ARMY / GERMANS switch on the main menu (script_warPages.lua) and the two Classic
+# careers, sorted as the Classic save loads (script_side.lua), are Lua: no patches.
+
+# campaign: a ring under each of your six, since the computer's Germans beside them look the same
+# (script_war.lua squadRing). Drawn in the troop loop, under the men.
+[[patches]]
+[patches.pattern]
+id = "germanSide-squadRing"
+target = "includes/drawFiles.lua"
+pattern = "if(soldier.fearCircle > 0) then"
+position = "before"
+match_indent = true
+times = 1
+payload = "if germanSide and germanSide.squadRing then germanSide.squadRing(soldier) end"
 
 # a body left on the ground keeps the unit its man was drawn as (script_costume.lua G.markBody)
 [[patches]]
@@ -470,4 +548,14 @@ require("includes/mods/germanSide/turncoats")
 require("includes/mods/germanSide/engineers")
 require("includes/mods/germanSide/radio")
 require("includes/mods/germanSide/coop")
+require("includes/mods/germanSide/war")
+require("includes/mods/germanSide/conditions")
+require("includes/mods/germanSide/warPages")
+require("includes/mods/germanSide/coopWar")
+require("includes/mods/germanSide/warRibbons")
+require("includes/mods/germanSide/warHonours")
+require("includes/mods/germanSide/warSkills")
+require("includes/mods/germanSide/warMissions")
+require("includes/mods/germanSide/warYears")
+require("includes/mods/germanSide/warAlliance")
 '''

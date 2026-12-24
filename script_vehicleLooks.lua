@@ -23,6 +23,7 @@ G.OWN_VEHICLE_LOOK = {
     jeep = "kubel", m20 = "sdkfz222", greyHound = "puma", ambulance = "opel",
     m5 = "pak38", howitzer = "germHowitzer", landMattress = "nebel", bofor = "flak38", m2hb = "zb60",
     weasel = "sdkfz2", weaselBoxed = "sdkfz2Boxed", -- (a Weasel of yours, if the game gives you one)
+    deuce = "opel", clownCar = "benz", -- a campaign's two command abilities that bring men (script_warSkills.lua)
     -- game 1.0's M7 Priest as the Wespe, the German machine of its kind (the same spawn, spawnMobileArty);
     -- its lowered-gun picture for direct fire (priestBody2) goes with the look
     priest = "wespe",
@@ -45,9 +46,11 @@ G.ENEMY_VEHICLE_LOOK = {
     panzer4 = "sherman", stug = { look = "m10", turret = true }, panther = "churchill", tiger = "churchill",
     puma = "greyHound", sdkfz222 = "m20", kubel = "jeep", sdkfz = "halfTrack", opel = "deuce", sdkfz2 = "weasel",
     -- (owner, 2026-12-20: "American also spawn the kettenkrad": one carrying an ammo crate is tag
-    -- sdkfz2Boxed, ai.lua:5256, which had no look; the Wespe, the counter-battery's self-propelled gun,
-    -- had none either: the M10 with its turret fixed to the hull, as the StuG)
-    sdkfz2Boxed = "weaselBoxed", wespe = { look = "m10", turret = true },
+    -- sdkfz2Boxed, ai.lua:5256, which had no look)
+    sdkfz2Boxed = "weaselBoxed",
+    -- the Wespe, the counter-battery's self-propelled gun: game 1.0's M7 Priest (it was the M10, a tank
+    -- destroyer, until 2026-12-23), its crew moved to the gun (G.MADE_LOOKS.gsPriest below)
+    wespe = "gsPriest",
     pak36 = { look = "m5", blankTurret = true }, pak38 = { look = "m5", blankTurret = true }, pak88 = "bofor",
     germHowitzer = "howitzer", nebel = "landMattress",
     flak38 = "bofor", flak30 = "bofor", zb60 = "m2hb",
@@ -77,11 +80,31 @@ end
 
 -- the look for vehicle v, or nil: { look = <tag>, turret = bool }
 local function ruleFor(v)
+    if v.gsReal then return nil end -- (a German enemy's own Panther, an American friend's Sherman: script_warAlliance.lua)
     local rule
     if v.faction == "allied" then rule = G.OWN_VEHICLE_LOOK[v.tag] else rule = G.ENEMY_VEHICLE_LOOK[v.tag] end
     if type(rule) == "function" then rule = rule(v) end
     if type(rule) == "string" then return { look = rule } end
     return rule
+end
+
+-- The Priest on an enemy Wespe. The game draws a "priest"'s crew 16 px closer to the gun (drawFiles.lua's
+-- crewOffset); a look has a tag of its own, so the crew's pictures are moved instead.
+G.MADE_LOOKS = G.MADE_LOOKS or {}
+G.MADE_LOOKS.gsPriest = function()
+    local function closer(picture)
+        if not isPicture(picture) then return nil end
+        local canvas = love.graphics.newCanvas(picture:getDimensions())
+        love.graphics.push("all")
+        love.graphics.reset()
+        love.graphics.setCanvas(canvas)
+        love.graphics.clear(0, 0, 0, 0)
+        love.graphics.setBlendMode("alpha", "premultiplied") -- (onto a clear canvas: the edges stay as they are)
+        love.graphics.draw(picture, 0, 16)
+        love.graphics.pop()
+        return canvas
+    end
+    return { Body = priestBody, Driver = closer(priestDriver), Gunner = closer(priestGunner) }
 end
 
 -- A look's picture of a part: the game's global <look><part>, or for a made look
@@ -171,7 +194,7 @@ end
 -- <tag>Explo function, urb_engine.lua ~23290-27232): its real machine's, the German one for the
 -- enemy's Panzer IV. Each dressed machine's Explo function is wrapped: the husk it leaves is the
 -- look's (HUSK_OF: a made look's base machine), when the game has one.
-G.HUSK_OF = { sdkfzMount = "sdkfz", sdkfzBed = "sdkfz" }
+G.HUSK_OF = { sdkfzMount = "sdkfz", sdkfzBed = "sdkfz", gsPriest = "priest" }
 
 local function huskFor(v)
     if not (G.active and G.active()) or type(v) ~= "table" or type(v.tag) ~= "string" then return nil end

@@ -64,12 +64,11 @@ G.BUILD = {
     -- ground): the game's trench is 4 TP for 200 px (mnb2Trench), this one spans the field
     { id = "trench", label = "gsBuild_trench", cost = 16, prompt = 9102, icon = "build_trench", kind = "trench",
       tip = "Großer Graben: a long zigzag trench across the field, good cover [16tp]" },
-    -- Gebüsch (owner, 2026-12-18: "similar to the ChemNet, but when you place it down, it's
-    -- random ... the player basically slowly develops coverage for himself"; 5 TP like the net):
-    -- the game's own bushes (player.forest), placed where you click with a man of yours near (as
-    -- the cam net, main.lua ~5478). G.BUSHES decides what grows.
+    -- Gebüsch (owner, 2026-12-18: "similar to the ChemNet ... the player basically slowly develops
+    -- coverage for himself"; 5 TP like the net): the game's own bushes (player.forest), placed where
+    -- you click with a man of yours near (as the cam net, main.lua ~5478). What grows: G.HEDGE.
     { id = "bush", label = "gsBuild_bush", cost = 5, kind = "bush", needs = "man", picture = "tree6", scale = 0.5,
-      tip = "Gebüsch: bushes to hide in, one big or a few small; a man of yours near the spot [5tp]" },
+      tip = "Gebüsch: a hedge of 3 bushes to hide in, weak cover; a man of yours near the spot [5tp]" },
 }
 
 -- needs: "tools" (a shovel man and a toolbox man), "pioneer"; list/anchor: where the builder puts
@@ -280,22 +279,17 @@ function G.buildTrench(x)
 end
 
 -- ---------------------------------------------------------------- bushes
--- What a Gebüsch grows, by chance in %: the game's bush pictures (tree3-5 big, tree6-7 small;
--- the same types the map's woods use, mapBuild.lua ~478), size in tenths. The owner's example
--- (a bush the size of tree6/7 at size 4-5, about 60 px across) is the usual one; sometimes a clump
--- of small ones, sometimes one big. They are the game's own trees in every way: a man inside one
--- can't be seen nor see out past 50 px (los, los2: urb_engine.lua ~3912, ~4002), the Americans
--- throw grenades at men they know are in them (forestFighting), fire and blasts take them.
-G.BUSHES = {
-    { chance = 50, count = { 1, 1 }, types = { 6, 7 }, size = { 4, 5 }, spread = 0 },   -- one, as the example
-    { chance = 30, count = { 2, 3 }, types = { 6, 7 }, size = { 3, 4 }, spread = 55 },  -- a clump of small ones
-    { chance = 20, count = { 1, 1 }, types = { 3, 4, 5 }, size = { 4, 4 }, spread = 0 }, -- one big
-}
+-- A Gebüsch is always the same hedge (owner, 2026-12-22: random and 5 TP was too much; "more
+-- consistent and stronger so that they're able to actually make up a better wall, even if it's a
+-- very weak wall"): `count` of the game's small bushes (tree6-7, mapBuild.lua ~478; size in tenths)
+-- in a row up the field, `step` px apart so no sight line passes between them. They are the game's
+-- own trees: a man inside one can't be seen nor see out past 50 px (los, los2: urb_engine.lua
+-- ~3912, ~4002). More than the game's: weak cover (`cover` % minus the gun's penetration, as every
+-- cover zone; the game's sandbags are 50 and up), and each takes `hits` blasts, not one.
+G.HEDGE = { count = 3, step = 50, types = { 6, 7 }, size = 5, cover = 35, hits = 2 }
 -- a bush's reach (what hides a man and blocks sight) as a share of the half-width it is drawn at:
 -- the game's own radius for these types (40 and 20) is about this share of theirs at size 4
 G.BUSH_REACH = 0.8
-
-local function between(r) return r[1] + randNbr(r[2] - r[1] + 1) - 1 end
 
 -- one of the game's bushes at (x, y); its entry in player.forest
 function G.plantBush(x, y, kind, size)
@@ -309,25 +303,73 @@ function G.plantBush(x, y, kind, size)
     return bush
 end
 
--- a Gebüsch at (x, y): what grows is rolled from G.BUSHES; the bushes made
+-- a Gebüsch at (x, y), the middle of the hedge; the bushes made
 function G.plantBushes(x, y)
-    local roll, pick = randNbr(100), G.BUSHES[#G.BUSHES]
-    for _, o in ipairs(G.BUSHES) do
-        if roll <= o.chance then pick = o; break end
-        roll = roll - o.chance
-    end
-    local made = {}
-    for k = 1, between(pick.count) do
-        local bx, by = x, y
-        if k > 1 or pick.spread > 0 then
-            local a = math.rad(randNbr(360))
-            local r = pick.spread * (0.5 + randNbr(50) / 100)
-            bx, by = x + math.cos(a) * r, y + math.sin(a) * r
-        end
-        made[#made + 1] = G.plantBush(bx, math.max(20, math.min(700, by)), pick.types[randNbr(#pick.types)], between(pick.size))
+    local H, made = G.HEDGE, {}
+    local half = (H.count - 1) / 2 * H.step
+    y = math.max(20 + half, math.min(700 - half, y)) -- (all of it on the field)
+    player.groundType = player.groundType or {}
+    for k = 1, H.count do
+        local by = y - half + (k - 1) * H.step
+        local bush = G.plantBush(x, by, H.types[randNbr(#H.types)], H.size)
+        bush.gsHits, bush.cheeseID = H.hits, randNbr(9999999999)
+        local zone = addGround(x - bush.radius, by - H.step / 2, bush.radius * 2, H.step, "wood")
+        zone.cover, zone.cheeseID, zone.gsBush = H.cover, bush.cheeseID, true
+        made[k] = bush
     end
     sound("bushMove" .. randNbr(5), true)
     return made
+end
+
+-- a bush that is gone (blown up, cleared for a road or a house) takes its cover with it
+function G.tidyBushes()
+    local standing = {}
+    for _, t in ipairs(player.forest or {}) do if t.gsPlanted and t.cheeseID then standing[t.cheeseID] = true end end
+    for i = #(player.groundType or {}), 1, -1 do
+        local g = player.groundType[i]
+        if g.gsBush and not standing[g.cheeseID] then table.remove(player.groundType, i) end
+    end
+end
+
+-- a blast (or a tank driving through) at a hedge: a bush with hits left loses one and stands. The
+-- game's destruction only sees the others.
+local vanillaDestruction = destruction
+function destruction(x, y, radius, ...)
+    local forest = type(player) == "table" and player.forest
+    if type(forest) ~= "table" or type(radius) ~= "number" then return vanillaDestruction(x, y, radius, ...) end
+    local spared, planted = {}, false
+    for i = #forest, 1, -1 do
+        local t = forest[i]
+        if t.gsPlanted then
+            planted = true
+            if (tonumber(t.gsHits) or 1) > 1 and (t.x - x) ^ 2 + (t.y - y) ^ 2 < radius * radius then
+                t.gsHits = t.gsHits - 1
+                spared[#spared + 1] = table.remove(forest, i)
+            end
+        end
+    end
+    local results = { vanillaDestruction(x, y, radius, ...) }
+    for _, t in ipairs(spared) do
+        player.forest[#player.forest + 1] = t
+        if type(spawnSomeLeaves) == "function" then pcall(spawnSomeLeaves, 5, t.x, t.y) end
+    end
+    if planted then G.tidyBushes() end
+    return unpack(results)
+end
+
+-- The game's attackers throw all they carry at a man in a bush: each decision, tension x 2 % for a
+-- grenade, Panzerfaust, rocket or mortar shell (forestFighting: certain from tension 50) and a
+-- Molotov always; against a man in the open those are 5-20% each. On your men in a bush they get the
+-- odds of the open too (owner, 2026-12-22: "mag dump their Panzerfausts on the bushes").
+local vanillaCombatDecision = combatDecision
+function combatDecision(dude, target, ...)
+    if not (on() and ours(target) and target.inTree == 1 and type(dude) == "table" and dude.faction == "axis") then
+        return vanillaCombatDecision(dude, target, ...)
+    end
+    target.inTree = 0
+    local results = { vanillaCombatDecision(dude, target, ...) }
+    target.inTree = 1
+    return unpack(results)
 end
 
 -- a man of yours near the spot (the game's own check for the cam net, alliedNearby2)
@@ -564,7 +606,11 @@ function displayMousePromptIcons(...)
         if type(pic) == "userdata" then
             local y = fixedY or math.max(90, math.min(630, love.mouse.getY() + player.screeny))
             love.graphics.setColor(1, 1, 1, 75 / 255)
-            love.graphics.draw(pic, love.mouse.getX() + player.screenx, y, 0, scale, scale, pic:getWidth() / 2, pic:getHeight() / 2)
+            local row = b.kind == "bush" and G.HEDGE or { count = 1, step = 0 } -- (the hedge: all its bushes)
+            for k = 1, row.count do
+                love.graphics.draw(pic, love.mouse.getX() + player.screenx, y + (k - (row.count + 1) / 2) * row.step, 0,
+                    scale, scale, pic:getWidth() / 2, pic:getHeight() / 2)
+            end
             love.graphics.setColor(1, 1, 1, 1)
         end
     end

@@ -129,6 +129,53 @@ function love.load()
         .. tostring(seesOutside) .. ", " .. tostring(seesHidden))
     check(not los2(hidden, american), "and the man in the bush can't see out either (the game's rule)")
     check(los2(man("axis", bx + 40, by), hidden), "an American who comes within 50 px sees him")
+
+    -- the hedge: a wall to the eye, weak cover, and each bush stands one blast
+    table.remove(player.forest) -- (the lone bush above)
+    local zones, trees = #player.groundType, #player.forest
+    local hedge = G.plantBushes(bx, by)
+    by = hedge[2].y -- (moved in from the field's edge)
+    local through = 0
+    for y = by - 70, by + 70, 5 do
+        if los(bx - 100, bx + 100, y, y) then through = through + 1 end
+    end
+    check(through == 0, "no sight line through the hedge over 140 px (" .. through .. " of 29)")
+    check(underCover(man("allied", bx, by)) and #player.groundType == zones + 3, "a man in it is in cover")
+    local saves = 0
+    for _ = 1, 2000 do
+        if savedByCover(man("allied", bx, by), { penetration = 0, spec = "", x = bx + 400, y = by }) then saves = saves + 1 end
+    end
+    print(string.format("the hedge saves %.0f%% (a gun without penetration)", saves / 20))
+    check(saves > 500 and saves < 900, "weak cover")
+    destruction(bx, by, 80)
+    check(#player.forest == trees + 3 and #player.groundType == zones + 3, "the first blast: all three stand")
+    for _ = 1, 4 do destruction(bx, by, 80) end
+    check(#player.forest == trees and #player.groundType == zones, "more blasts: gone, and their cover with them ("
+        .. #player.forest - trees .. " bushes, " .. #player.groundType - zones .. " zones left)")
+
+    -- what the attackers throw at a man in a bush (the game's own combatDecision), a loaded rocket man
+    -- 500 px off, high tension
+    local function launches(inTree, target)
+        local n = 0
+        player.tension = 60
+        for _ = 1, 1000 do
+            local shooter = setmetatable({ x = bx + 500, y = by, state = "idle", faust = 1, frags = 0, contactFrag = 0, atGrenade = 0,
+                blendkorper = 0, smoke = 0, leuchtPistole = 0, molotov = 0, shrek = 0, fliegerfaust = 0, improvedFaust = 0,
+                spec = "", tag = "axis", pionier = 0, playerControlled = 0 }, { __index = theirs })
+            target.inTree = inTree
+            pcall(combatDecision, shooter, target)
+            check(target.inTree == inTree, "his bush mark is put back")
+            if shooter.state == "bazooka1" then n = n + 1 end
+        end
+        return n / 10
+    end
+    local target = setmetatable({ x = bx, y = by, playerControlled = 1, faction = "allied", flagged = 1 }, { __index = yours })
+    local open, bushed = launches(0, target), launches(1, target)
+    target.playerControlled = 0 -- (not yours: the game's own rule, for comparison)
+    local vanilla = launches(1, target)
+    print(string.format("Panzerfaust fired per decision: man in the open %.0f%%, in a bush %.0f%% (the game's rule: %.0f%%)", open, bushed, vanilla))
+    check(vanilla > 90 and math.abs(open - bushed) < 6 and bushed < 20, "no more rockets at a bush than at a man in the open")
+
     local okBush, berr = pcall(function()
         for _ = 1, 3 do G.plantBushes(bx + 500, 400) end
         for _ = 1, 300 do love.update(0.1) end

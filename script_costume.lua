@@ -167,7 +167,7 @@ function G.dressAttackers()
     local troops = type(player) == "table" and player.deployedTroops
     if not (ms and ms.setVariant and type(troops) == "table") then return end
     for _, soldier in ipairs(troops) do
-        local uniform = soldier.faction == "axis" and not soldier.modularVariant
+        local uniform = soldier.faction == "axis" and not soldier.modularVariant and not soldier.gsRogue
             and (soldier.gsUsCommando and G.COMMANDO or G.ELITE_LOOKS[soldier.gsEliteKit] or G.UNIFORMS[soldier.tag])
         if uniform then ms.setVariant(soldier, uniform.kit) end
     end
@@ -233,6 +233,49 @@ local function dressCrowd()
     end
 end
 
+-- Men who are what they are (script_warAlliance.lua, 2026-12-23): an enemy who really is a German (soldier.gsRogue:
+-- "ss", "brand", "wehr") and a friend who really is an American (gsYank). They keep the game's tags axis and allied
+-- and wear their own side's pictures for the draw.
+G.ROGUE_DRAW = { ss = G.GROUP_DRAW.ss, brand = G.GROUP_DRAW.brand, wehr = { tag = "gsWehr", from = "axis" } }
+G.YANK_DRAW = { tag = "gsYank", from = "allied" }
+
+local function strangerLook(soldier)
+    if type(soldier) ~= "table" then return nil end
+    if soldier.faction == "axis" then return G.ROGUE_DRAW[soldier.gsRogue] end
+    return soldier.gsYank and G.YANK_DRAW or nil
+end
+
+local function dressStrangers()
+    local troops = type(player) == "table" and player.deployedTroops
+    if type(troops) ~= "table" then return end
+    local made = {}
+    for _, soldier in ipairs(troops) do
+        local look = strangerLook(soldier)
+        if look and not relabelled[soldier] then
+            local fallback = soldier.faction == "axis" and "axis_" or "allied_"
+            if not made[look] then
+                made[look] = true
+                for _, states in ipairs({ alliedStates, axisStates }) do
+                    for _, s in ipairs(states) do
+                        local name = look.tag .. "_" .. s
+                        if rawget(_G, name) == nil then
+                            local picture = original(look.from .. "_" .. s)
+                            if not isPicture(picture) and NEAREST[s] then picture = original(look.from .. "_" .. NEAREST[s]) end
+                            if not isPicture(picture) then picture = original(fallback .. s) end
+                            if isPicture(picture) then
+                                _G[name] = picture
+                                specGlobals[#specGlobals + 1] = name
+                            end
+                        end
+                    end
+                end
+            end
+            relabelled[soldier] = soldier.tag
+            soldier.tag = look.tag
+        end
+    end
+end
+
 -- Bodies (owner, 2026-12-20: "the bodies of the Germans so they don't just turn back to the
 -- Wehrmacht body"): a man who dies leaves a body named after his tag ("<tag>_dead",
 -- urb_engine.lua ~42203 and ~42694; qm.toml calls G.markBody right after). Outside the draw your
@@ -249,6 +292,7 @@ function G.markBody(deco, dude)
     local real = relabelled[dude] and { tag = relabelled[dude], spec = dude.spec, gsGroup = dude.gsGroup,
         faction = dude.faction } or dude
     local look = lookOf(real)
+    look = strangerLook(dude) or look
     local from = look and look.from
     if not from and dude.gsCrowd and dude.faction == "axis" and real.tag == "axis" and not dude.modularVariant then
         from = G.CROWD_DRAW.from
@@ -335,7 +379,7 @@ local function armPanzerschreck()
             and isPicture(rawget(_G, tostring(soldier.tag) .. "_" .. as)) then
             armed[soldier] = { soldier.state, soldier.shrek, soldier.bazooka }
             soldier.state, soldier.shrek, soldier.bazooka = as, 1, 0
-        elseif us and soldier.faction == "axis" and (tonumber(soldier.shrek) or 0) > 0 and not soldier.modularVariant
+        elseif us and soldier.faction == "axis" and not soldier.gsRogue and (tonumber(soldier.shrek) or 0) > 0 and not soldier.modularVariant
             and isPicture(rawget(_G, tostring(soldier.tag) .. "_" .. us)) then
             armed[soldier] = { soldier.state, soldier.shrek, soldier.bazooka }
             soldier.state, soldier.shrek = us, 0
@@ -468,6 +512,7 @@ local function swapIn()
     carryGrenades()
     engineerPacks()
     dressCrowd() -- (after the bazooka men's states are set: theirs are made too)
+    dressStrangers()
     dressBodies()
     -- 3. the attackers' US uniforms
     G.dressAttackers()

@@ -1,0 +1,680 @@
+-- germanSide: the German war (script_war.lua, script_warPages.lua) in the REAL game, headless, clicked
+-- through the pages' own ids. See tests/campaignGame for how the game is started.
+--   lovec tests/warGame          (SEED=n for another run)
+-- Nine units with a war each, the role list, the five missions fought by nobody but the clock, the
+-- front, the save, an older campaign taken over.
+local HERE = (love.filesystem.getSource():gsub("\\", "/"):gsub("/+$", ""))
+local BASE = HERE .. "/../../"
+local WORKSPACE = HERE:gsub("/GitHub/german%-side/tests/warGame$", "")
+local SLOT = "saveMNB3.lua"
+
+function love.load()
+    local fails, passes = 0, 0
+    local H = assert(loadfile(WORKSPACE .. "/GitHub/mnb-qm-mods/tools/vcBot/headless.lua"))()
+    local say = H.print
+    local function check(c, m) if c then passes = passes + 1 else fails = fails + 1; say("FAIL " .. m) end return c end
+    H.VANILLA = WORKSPACE .. "/vanilla-src"
+    local seed = tonumber(os.getenv("SEED")) or 5
+    love.math.setRandomSeed(seed)
+    math.randomseed(seed)
+    H.install()
+    assert(loadstring(H.readFile(H.VANILLA .. "/main.lua"), "@main.lua"))()
+    for k, v in pairs(_G) do
+        if type(k) == "string" and k:match("^steam") and type(v) == "function" then _G[k] = function() end end
+    end
+    for name in H.readFile(BASE .. "qm.toml"):gmatch('require%("includes/mods/germanSide/(%w+)"%)') do
+        assert(loadfile(BASE .. "script_" .. name .. ".lua"), "script_" .. name)()
+    end
+    love.load()
+    local G = germanSide
+    local W, P = G.war, G.warPages
+    local C = require("includes/campaignBriefing")
+    G.makeGunPictures = function() return true end
+    local function frames(n) for _ = 1, n do love.update(1 / 30) end end
+    local function press(id) P.since = -10 return C.activate(id) end
+    menuPage, player.gameState = 1, 1
+    frames(2)
+
+    -- ---------------------------------------------------------------- in by the switch
+    menu_campaignButton()
+    check(menuPage == 6 and not W.on(), "the American briefing")
+    menuPage = 1
+    frames(1)
+    MainMenu.activate("gsWarSide_german")
+    check(W.on() and menuPage == 1 and G.chosenSide() == "german", "GERMANS on the main menu: Campaign and Classic")
+    menu_campaignButton()
+    check(menuPage == 6 and P.view == "units" and P.pick == "wehr", "the Campaign tile opens the units")
+    check(not W.started(player), "no war yet")
+    press("gsWarStart")
+    check(P.view == "war" and player.gsWar.day == 1 and player.gsWar.front == W.START, "START: the three missions")
+    local offers, ordinary, seen = player.gsWar.offers, true, {}
+    for i = 1, 3 do
+        if W.TYPES[offers[i].type].spec or seen[offers[i].type] then ordinary = false end
+        seen[offers[i].type] = true
+    end
+    check(#offers == 3 and ordinary and seen.blitz, "three different ones for the Wehrmacht: a Blitz and two ordinary ones")
+    press("gsWarWait")
+    check(player.gsWar.offers ~= offers and #player.gsWar.offers == 3 and player.gsWar.day == 2
+        and player.gsWar.front == W.START + W.WAIT and P.view == "war", "three others for a day and some ground")
+    player.gsWar.day, player.gsWar.front, offers = 1, W.START, player.gsWar.offers
+
+    -- ---------------------------------------------------------------- nine units, nine wars
+    for _, u in ipairs(W.UNITS) do
+        press("menu_back")
+        if P.view ~= "units" then P.show("units") end
+        press("gsWarUnit_" .. u.id)
+        check(P.pick == u.id, u.id .. " picked")
+        press("gsWarStart")
+        check((player.gsUnit or "wehr") == u.id and P.view == "war", u.id .. ": its own war")
+        player.experience = 1000 + #u.id
+        local spec = 0
+        for i = 1, 3 do for _, kind in ipairs(u.spec or {}) do if player.gsWar.offers[i].type == kind then spec = spec + 1 end end end
+        check(spec == #(u.spec or {}), u.id .. ": " .. spec .. " special missions")
+        local d = player.deployedTroops[1]
+        if u.id == "ss" then check(d.maxHealth >= 140 and d.gsGroup == "ss", "an SS man: " .. d.maxHealth) end
+        if u.id == "volks" then check(d.maxHealth <= 60, "a Volkssturm man: " .. d.maxHealth) end
+        d.promo, d.spec, specID = 1, "", d.id
+        specClick("sniper")
+        check((d.spec == "sniper") == (u.roles.sniper == true), u.id .. ": sniper " .. tostring(d.spec))
+        d.spec = ""
+    end
+    local n = 0
+    for _ in pairs(player.gsWars) do n = n + 1 end
+    check(n == 8 and player.gsWars.ss == nil, "eight packed away: " .. n)
+    check(ProfileStore.save(SLOT, player), "saved")
+    local size = #H.saves[SLOT]
+    check(size < 6e6, "the save's size: " .. size)
+    say("  save with nine wars: " .. math.floor(size / 1024) .. " KB")
+    player = ProfileStore.load(SLOT)
+    menuPage, player.gameState = 1, 1
+    frames(2)
+    check(player.gsUnit == "ss" and W.on(), "loaded: the SS")
+    menu_campaignButton()
+    check(P.view == "war", "a war going on opens on its missions")
+    P.show("units")
+    press("gsWarUnit_wehr")
+    press("gsWarStart")
+    check((player.gsUnit or "wehr") == "wehr" and player.experience == 1004 and player.gsWar.offers[1].type == offers[1].type,
+        "the Wehrmacht's war as it was left")
+
+    -- ---------------------------------------------------------------- the missions
+    local function alive(faction, own)
+        local k = 0
+        for _, d in ipairs(player.deployedTroops) do
+            if d.faction == faction and d.dead ~= 1 and d.health > 0 and (own == nil or (d.playerControlled == 1) == own) then k = k + 1 end
+        end
+        return k
+    end
+    local function keepAlive()
+        for i = 1, 6 do
+            local d = player.deployedTroops[i]
+            if d.dead ~= 1 then d.health, d.onFire, d.retreating, d.panic = d.maxHealth, 0, 0, 0 end
+        end
+    end
+    local conditions = { 10, 21, 22 } -- (ones that change nothing counted here)
+    local function fight(unit, kind, during, limit)
+        if player.gameState == 0 then player.gameState = 1 end
+        menuPage = 6
+        P.show("units")
+        press("gsWarUnit_" .. unit)
+        press("gsWarStart")
+        local war = player.gsWar
+        war.front, war.offers = 60, { W.offer(kind, { front = 60 }), W.offer("breakout", war), W.offer("counter", war) }
+        local offer = war.offers[1]
+        press("gsWarTake_1")
+        check(P.view == "brief" and player.gainz == offer.map, kind .. ": the briefing")
+        bcReset()
+        for i = 1, 3 do player.bc[i] = { id = conditions[i] } end
+        press("menu_go")
+        if not check(player.gameState == 0, kind .. ": the battle starts") then return end
+        local t = W.TYPES[kind]
+        local want = (t.minutes or t.waves) and 0 or offer.us
+        check(alive("axis") == want, kind .. ": " .. alive("axis") .. " Americans of " .. want)
+        check(alive("allied", false) >= t.friends, kind .. ": friends " .. alive("allied", false))
+        local day = war.day
+        for i = 1, limit * 30 do
+            keepAlive()
+            if i % 30 == 1 then during(offer, math.floor(i / 30)) end
+            day = war.day -- (a test may set it)
+            frames(1)
+            if player.gameState ~= 0 then break end
+        end
+        check(player.gameState == 1 and (menuPage == 4 or menuPage == 5), kind .. ": it ends, page " .. menuPage)
+        check(player.gsWar.day == day + 1 and #player.gsWar.offers == 3 and not player.gsWar.mission, kind .. ": the next day, three new missions")
+        local result, left = menuPage, 0
+        for i = 1, 6 do if player.deployedTroops[i].dead ~= 1 then left = left + 1 end end
+        say(string.format("  %s: page %d, %d of the squad left, clock %d", kind, result, left, offer.clock))
+        if player.gameState == 0 then
+            say("  end line " .. player.endLine .. ", squadSize " .. squadSize())
+            for i, d in ipairs(player.deployedTroops) do
+                if i <= 6 or d.playerControlled == 1 then
+                    say(("    %d x %s health %s dead %s controlled %s retreating %s"):format(i, d.x, d.health, d.dead, d.playerControlled, d.retreating))
+                end
+            end
+        end
+        menu_backButton()
+        frames(2)
+        check(menuPage == 1, kind .. ": back on the main menu, page " .. menuPage)
+        return result, player.gsWar.front
+    end
+    local function walk(x) for i = 1, 6 do local d = player.deployedTroops[i] d.x, d.targetx = x, x end end
+
+    local page, front = fight("wehr", "breakout", function(_, s) if s > 20 then walk(player.endLine + 50) end end, 60)
+    check(page == 4 and front == 65, "breakout won: the front at " .. tostring(front))
+    page, front = fight("wehr", "breakout", function(_, s) if s > 5 then walk(100) end end, 60)
+    check(page == 5 and front == 60 + W.LOST, "turned back: lost, the front at " .. tostring(front))
+    local most = 0
+    page, front = fight("volks", "rearguard", function() most = math.max(most, alive("axis")) end, 560)
+    check(page == 4 and front == 60, "rearguard held by the clock: the front at " .. tostring(front) .. ", at most " .. most .. " Americans at once")
+    check(most > 0, "Americans came")
+    -- the four units' own missions (script_warMissions.lua), each won the way it is meant to be; two lost on purpose
+    local seen = {}
+    page, front = fight("volks", "hunt", function(m, s)
+        if s == 1 then
+            check(player.endLine > 90000 and player.deployedTroops[1].lootFaust == 2 and #player.buildings >= 4, "a village and two Panzerfausts each")
+            player.deployedTroops[1].lootFaust = 0
+        elseif s == 42 then
+            check(player.deployedTroops[1].lootFaust == 1, "more in the cellar")
+        end
+        for _, v in ipairs(player.deployedVehicles) do
+            if v.faction == "axis" and v.tag == "panzer4" then
+                seen[v.id] = math.min(seen[v.id] or 1e9, v.x)
+                if v.x < 4200 then v.health, v.dead = 0, 1 end -- (burnt by somebody)
+            end
+        end
+    end, 330)
+    local tanks4 = 0
+    for _, x in pairs(seen) do tanks4 = tanks4 + (x < 4300 and 1 or 0) end
+    check(page == 4 and front == 52 and tanks4 >= 3, "tank hunt won, " .. tanks4 .. " Shermans drove in: the front at " .. tostring(front))
+    local lorries, dismounted = {}, 0
+    page, front = fight("jager", "ambush", function(m, s)
+        for _, v in ipairs(player.deployedVehicles) do if v.faction == "axis" then lorries[v.id] = math.min(lorries[v.id] or 1e9, v.x) end end
+        dismounted = math.max(dismounted, alive("axis"))
+        if m.told then
+            for i = #player.deployedTroops, 1, -1 do if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end end
+        end
+    end, 300)
+    local n = 0
+    for _ in pairs(lorries) do n = n + 1 end
+    check(page == 4 and front == 52 and n >= 5 and dismounted > 3, ("ambush won: %d lorries, %d men got out: the front at %s"):format(n, dismounted, tostring(front)))
+    page, front = fight("jager", "ambush", function() -- nobody there to stop them
+        for _, d in ipairs(player.deployedTroops) do if d.faction == "allied" then d.stealth, d.y, d.targety = 100, 5000, 5000 end end
+    end, 300)
+    check(page == 5 and front == 74, "ambush lost, two got through: the front at " .. tostring(front))
+    local most4, stayed = 0, 0
+    page, front = fight("feld", "road", function(m)
+        most4 = math.max(most4, m.saved)
+        stayed = math.max(stayed, alive("allied", false))
+        for _, d in ipairs(player.deployedTroops) do if d.faction == "allied" and d.dead ~= 1 then d.health = math.max(d.health, 60) end end
+    end, 400)
+    check(page == 4 and front == 55 and most4 >= 12, "roadblock won, " .. most4 .. " came through, " .. stayed .. " friends at once: the front at " .. tostring(front))
+    page, front = fight("luft", "pilot", function(m)
+        local pilot
+        for _, d in ipairs(player.deployedTroops) do if d.id == m.pilot then pilot = d end end
+        if pilot then pilot.health = math.max(pilot.health, 60) walk(m.found and 640 or pilot.x) end
+        if pilot and not m.found then for i = 1, 6 do player.deployedTroops[i].y, player.deployedTroops[i].targety = pilot.y, pilot.y end end
+        if m.found then seen.found = true end
+    end, 300)
+    check(page == 4 and front == 55 and seen.found, "the pilot brought home: the front at " .. tostring(front))
+    page, front = fight("luft", "pilot", function() end, 300)
+    check(page == 5 and front == 74, "nobody came for the pilot: the front at " .. tostring(front))
+    -- Uneasy Alliance (script_warAlliance.lua)
+    local first, marks = nil, { rogue = 0, other = 0, yank = 0 }
+    page, front = fight("luft", "alliance", function(m, s)
+        local left = 0
+        for _, d in ipairs(player.deployedTroops) do
+            if d.faction == "axis" and d.dead ~= 1 then
+                left = left + 1
+                if d.gsRogue == "ss" and G.gunFor(d) == nil then marks.rogue = marks.rogue + 1 else marks.other = marks.other + 1 end
+            elseif d.gsYank and d.dead ~= 1 then
+                marks.yank = math.max(marks.yank, 1)
+                if not m.trust and d.x > 2150 then marks.near = d.x end
+                if d.weapon.tag == "g43" then marks.gun = true end
+            end
+        end
+        if s == 3 then
+            local tank
+            for _, v in ipairs(player.deployedVehicles) do if v.id == m.sherman then tank = v.tag end end
+            check(tank == "sherman" and #m.yanks == 5 and G.germanEnemies, "five Americans, a real Sherman and enemies who speak German")
+        end
+        if m.trust and not first then first = s end
+        -- (every attack beaten after a while)
+        if m.last and m.clock > m.last + 15 then
+            for i = #player.deployedTroops, 1, -1 do if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end end
+        end
+    end, 400)
+    check(page == 4 and front == 50 and first and first > 25, "the alliance holds, trusted at " .. tostring(first) .. " s: the front at " .. tostring(front))
+    check(marks.rogue > 20 and marks.other == 0 and not marks.near and not marks.gun, ("only SS, with their own guns: %d, %d others, near %s"):format(marks.rogue, marks.other, tostring(marks.near)))
+    frames(3)
+    check(not G.germanEnemies, "and afterwards the enemy speaks English again")
+    -- the years (script_warYears.lua): the calendar, and what they do to the Americans
+    local function on(n) local d, m, y = W.date(n) return d .. "." .. m .. "." .. y end
+    check(on(1) == "7.6.1944" and on(2) == "8.6.1944" and on(25) == "1.7.1944" and on(209) == "1.1.1945" and on(574) == "1.1.1946"
+        and on(1363) == "29.2.1948" and on(20297) == "1.1.2000", "a mission is a day, through leap years to 2000: " .. on(209) .. ", " .. on(1363) .. ", " .. on(20297))
+    local lastHard, rising = 0, true
+    for n = 1, 600, 10 do rising = rising and W.hard(n) >= lastHard lastHard = W.hard(n) end
+    check(W.hard(1) == 0 and rising and lastHard == 1, "harder every year, up to an end")
+    local soon, later = W.offer("breakout", { front = 60, day = 1 }), W.offer("breakout", { front = 60, day = 500 })
+    check(later.level >= 3 and later.us >= soon.us + 10, ("a breakout of day 1: %d men, level %d; of day 500: %d, level %d"):format(soon.us, soon.level, later.us, later.level))
+    local tough
+    fight("wehr", "breakout", function(_, s)
+        if s == 1 then
+            player.gsWar.day = 500
+            spawnAxisTroops(3000, 300, "")
+            local d = player.deployedTroops[#player.deployedTroops]
+            W.harden(d, W.LEVELS[2])
+            tough = d.health >= 130 and d.skill >= 35
+            player.gsWar.day = 2
+        elseif s > 3 then walk(player.endLine + 50) end
+    end, 40)
+    check(tough, "and each of them tougher")
+    -- an alliance late in the war: the Americans turn on you
+    local real, turned, sawEnglish = W.ALLIANCE.betray, 0, false
+    W.ALLIANCE.betray = 100
+    page, front = fight("wehr", "alliance", function(m, s)
+        if s == 1 then player.gsWar.day = 110 end
+        if m.betrayed then
+            sawEnglish = sawEnglish or not G.germanEnemies
+            local n = 0
+            for _, d in ipairs(player.deployedTroops) do if d.faction == "axis" and d.dead ~= 1 and not d.gsRogue then n = n + 1 end end
+            turned = math.max(turned, n)
+        end
+        if m.last and m.clock > m.last + 15 and (not m.betrayed or turned > 0 and s % 10 == 0) then
+            for i = #player.deployedTroops, 1, -1 do if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end end
+        end
+        for _, d in ipairs(player.deployedTroops) do if d.gsYank then d.health = d.maxHealth end end
+        if player.gameState == 0 and m.waves == 4 then player.gsWar.day = 110 end
+    end, 400)
+    W.ALLIANCE.betray = real
+    check(turned >= 9 and sawEnglish and page == 4, "betrayed: " .. turned .. " Americans against you, and beaten")
+    local mixed = 0
+    page, front = fight("ss", "turncoat", function(m, s)
+        if s == 2 then for _, d in ipairs(player.deployedTroops) do if d.gsRogue == "wehr" then mixed = mixed + 1 end end end
+        if s > 10 then
+            for i = #player.deployedTroops, 1, -1 do if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end end
+            walk(m.house)
+        end
+    end, 80)
+    check(page == 4 and front == 50 and mixed >= 7, "the turncoats' manor taken, " .. mixed .. " Germans in it: the front at " .. tostring(front))
+    local war, offered, early = player.gsWar, 0, 0
+    for day = 1, 29 do
+        war.day = day
+        W.makeOffers()
+        for i = 1, 3 do if war.offers[i].type == "turncoat" then offered = offered + 1 if day < 12 then early = early + 1 end end end
+    end
+    check(offered <= 2 and early == 0, "the first 29 days: offered " .. offered .. " times, never in the first eleven missions")
+    local stories, lateOffers = {}, 0
+    war.alliance = nil
+    player.gsUnit = "wehr"
+    for day = 30, 150 do
+        war.day = day
+        W.makeOffers()
+        for i = 1, 3 do
+            local o = war.offers[i]
+            if o.type == "alliance" then lateOffers = lateOffers + 1 stories[W.words(o)] = true end
+        end
+    end
+    player.gsUnit = "ss"
+    local told = 0
+    for _ in pairs(stories) do told = told + 1 end
+    check(lateOffers >= 6 and told >= 3, "days 30 to 150: offered " .. lateOffers .. " times, " .. told .. " different stories")
+    -- the Blitz: the company goes ahead of a squad that stands still, but not far; then with it to the end
+    local ahead, most, tanks, count = 0, 0, 0, 0
+    page, front = fight("vg", "blitz", function(_, s)
+        local n, own = 0, 0
+        for i = 1, 6 do own = math.max(own, player.deployedTroops[i].x) end
+        for _, d in ipairs(player.deployedTroops) do
+            if d.faction == "allied" and d.playerControlled ~= 1 and d.dead ~= 1 then
+                n, ahead = n + 1, math.max(ahead, d.x - own)
+            end
+        end
+        count = math.max(count, n)
+        if s == 2 then
+            for _, v in ipairs(player.deployedVehicles) do if v.faction == "allied" then tanks = tanks + 1 end end
+        elseif s == 58 then
+            most = ahead
+        elseif s >= 62 then
+            walk(player.endLine + 50)
+        end
+    end, 100)
+    check(tanks == 2 and count >= 18, "two tanks and a company of " .. count)
+    check(most > 150 and most <= W.AHEAD + 150,"they go ahead of a squad that waits: " .. math.floor(most))
+    check(page == 4 and front == 48, "Blitz won: the front at " .. tostring(front))
+    page, front = fight("fj", "counter", function(_, s) if s > 100 then walk(player.endLine + 50) end end, 130)
+    check(page == 4 and front == 52, "counterattack won: the front at " .. tostring(front))
+    page, front = fight("ss", "bunker", function(_, s) if s > 20 then walk(player.endLine + 50) end end, 60)
+    check(page == 4 and front == 45, "bunker line won: the front at " .. tostring(front))
+    local landed, spread
+    page, front = fight("fj", "drop", function(m, s)
+        if s == 1 then
+            check(m.air and #m.air == 16, "sixteen in the air: " .. (m.air and #m.air or 0))
+            local nearest = 1e9
+            for _, d in ipairs(player.deployedTroops) do if d.faction == "axis" then nearest = math.min(nearest, math.abs(d.x - m.zone)) end end
+            check(nearest > 1400, "no American near the landing zone: " .. math.floor(nearest))
+            for i = 1, 6 do spread = math.max(spread or 0, math.abs(m.air[i].x - m.zone)) end
+            check(spread < 150, "your six land together: " .. math.floor(spread))
+            local before, trees = 0, select(2, W.openGround(m.zone))
+            for _, o in ipairs(player.forest) do if math.abs(o.x - 5000) < 190 and math.abs(o.y - 360) < 190 then before = before + 1 end end
+            check(trees <= before, "on open ground")
+            say("  trees and rocks on the landing zone: " .. trees .. ", in the middle of the field " .. before)
+            check(player.deployedTroops[1].y > 5000, "out of everyone's reach")
+        elseif s == 20 then
+            landed, spread = not m.air, 0
+            for i = 1, 6 do
+                local d = player.deployedTroops[i]
+                if d.dead ~= 1 then
+                    spread = math.max(spread, math.abs(d.x - m.zone))
+                else
+                    say(("  one died: x %d y %d"):format(d.x, d.y))
+                end
+            end
+        elseif s == 60 then
+            for i = #player.deployedTroops, 1, -1 do
+                if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end
+            end
+        end
+    end, 80)
+    check(landed and spread < 1200, "all down round the zone: " .. tostring(spread))
+    check(page == 4 and front == 48, "drop zone cleared: the front at " .. tostring(front))
+    page, front = fight("brand", "command", function(m, s)
+        if s > 10 then
+            for i = #player.deployedTroops, 1, -1 do
+                if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end
+            end
+            player.mineField = {}
+            walk(m.tent)
+            for i = 1, 6 do player.deployedTroops[i].y = 360 player.deployedTroops[i].targety = 360 end
+        end
+    end, 60)
+    check(page == 4 and front == 50, "command post taken: the front at " .. tostring(front))
+    local gone
+    page, front = fight("brand", "command", function(m, s) -- the same with the tent blown up
+        if s == 5 then W.clear(m.tent - 260, m.tent + 260) end
+        if s > 10 then
+            for i = #player.deployedTroops, 1, -1 do
+                if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end
+            end
+            player.mineField = {}
+            walk(m.tent)
+            gone = m.gone and not inHQTent(player.deployedTroops[1])
+        end
+    end, 60)
+    check(gone and page == 4 and front == 50, "a blown up command post counts once its place is held: " .. tostring(front))
+
+    -- ---------------------------------------------------------------- the co-op's Paradrop: who jumps, who walks
+    fight("wehr", "breakout", function(_, s)
+        if s ~= 1 then return end
+        local length = player.endLine
+        for i = 1, 6 do -- (three players, two men each; the first with the Fallschirmjäger)
+            local d = player.deployedTroops[i]
+            d.coopSeat, d.gsGroup = math.ceil(i / 2), i <= 2 and "fj" or nil
+        end
+        G.coopWar.setDrop({ type = "drop", map = 60, level = 2, us = 18, friend = "fj", players = 3 })
+        local d = player.gsSpecial
+        d.clock = 12
+        W.inTheAir(d)
+        local ok, back = true, 0
+        for _, t in ipairs(player.deployedTroops) do
+            if t.faction == "axis" and (t.x - d.zone) * (d.look[2] + 640 - d.zone) > 0 then back = math.max(back, math.abs(t.x - d.zone)) end
+        end
+        for i = 1, 6 do
+            local t = player.deployedTroops[i]
+            local away = math.abs(t.x - d.zone)
+            if i <= 2 then ok = ok and away < 200
+            else ok = ok and away > back and t.y == (i <= 4 and -40 or 760) end
+        end
+        check(ok, "the Fallschirmjäger on the zone, one squad from the top and one from the bottom behind the Americans")
+        check(not d.look[1] and d.look[2] == d.look[3], "both from the same side, and their windows start there")
+        for i = 1, 6 do
+            local t = player.deployedTroops[i]
+            t.coopSeat, t.gsGroup, t.y, t.targety = nil, nil, 360, 360
+        end
+        player.gsSpecial, player.endLine = nil, length
+        walk(length + 50)
+    end, 40)
+
+    -- ---------------------------------------------------------------- ranks, medals, letters, ribbons
+    check(rankTell(1) == "Fähnrich" and rankTell(12) == "Generalfeldmarschall" and rankTell(13) == "Mud and Blood Grand Master",
+        "German ranks")
+    check(missionLine == germanLine, "the German line at the start")
+    local man = { awards = { { name = "Medal of Valor", icon = 9 } } }
+    giveAward(man, "Combat Veteran", 4)
+    check(man.awards[2].name == "Infanterie-Sturmabzeichen" and hasAward(man, "Combat Veteran") and not hasAward(man, "Lone Wolf"),
+        "a German medal, known by the game's name")
+    check(hasAward(man, "Medal of Valor") and man.awards[1].name == "Deutsches Kreuz in Gold", "one given before is renamed")
+    local text = G.germanLetter("A German sniper fired from about 40 yards away. A German Panzer IV followed. America owes him a debt. "
+        .. "He walked 2.00 miles with us.")
+    check(text == "An American sniper fired from about 40 metres away. An American Sherman followed. We owe him a debt. "
+        .. "He walked 3.22 kilometres with us.", "a letter: " .. text)
+    local ribs, casualty = player.ribs, player.casualty
+    player.ribs, player.casualty = { 63, 34 }, 7
+    local function won(map, level, lost)
+        player.ribs[#player.ribs + 1] = 28 -- (the calendar's)
+        W.giveRibbon({ map = map, level = level, casualty = 7 - lost }, #player.ribs - 1)
+        return table.concat(player.ribs, " ")
+    end
+    check(won(50, 1, 2) == "63 34 40" and won(50, 3, 0) == "63 34 42" and won(50, 3, 1) == "63 34 42", "Vire: plain, gold, never back")
+    check(won(24, 2, 0) == "63 42 35", "Bocage in silver: nobody lost")
+    player.ribs, player.casualty = ribs, casualty
+
+    -- ---------------------------------------------------------------- the command abilities
+    local american = { "Sherman", "M10", "Greyhound", "GreyHound", "Churchill", "Priest", "Howitzer", "Garand", "29th", "Ranger",
+        "French", "Free ", "B%-17", "P%-?38", "P%-?47", "Brits", "GI", "Big Red", "Deuce", "Airborne", "airborne", "Allied", "Westpointer" }
+    for id = 1, 35 do
+        local words = _G["skillText_" .. id] .. " " .. _G["playerSkillText_" .. id]
+        for _, w in ipairs(american) do if words:find(w) then check(false, "ability " .. id .. " says " .. w .. ": " .. words) end end
+    end
+    -- each unit's own: never one that doesn't fit, never the same twice, enough for twelve slots
+    local unit, skill = player.gsUnit, player.skill
+    for _, u in ipairs(W.UNITS) do
+        player.gsUnit, player.skill = u.id, {}
+        for i = 1, 12 do player.skill[i] = { id = 0, name = "", rarity = 0, timer = 0, use = 0 } end
+        player.skillCredit = 12
+        local got, same = {}, false
+        for i = 1, 12 do
+            local p = player.skillPick
+            G.fitOffers()
+            if p[1].id == p[2].id or p[2].id == p[3].id or p[1].id == p[3].id then same = true end
+            local id = p[i % 3 + 1].id
+            same = same or got[id]
+            got[id] = true
+            abilityClick(i % 3 + 1)
+        end
+        local n = 0
+        for _ in pairs(got) do n = n + 1 end
+        check(n == 12 and not same, u.id .. ": twelve different abilities, " .. n)
+        if u.id == "volks" then check(not (got[4] or got[33] or got[24]), "no Tiger, Panther or Stuka for the Volkssturm") end
+    end
+    player.skillPick[1].id, player.gsUnit = 33, "volks" -- (offered before there were lists)
+    frames(1)
+    check(player.skillPick[1].id ~= 33, "a Tiger on offer to the Volkssturm is taken back")
+    player.gsUnit, player.skill, player.skillCredit = unit, skill, 0
+    check(W.UNIT.brand.roles.commando and W.UNIT.jager.roles.sapper and W.UNIT.feld.roles.sapper and W.UNIT.ss.roles.engy
+        and not W.UNIT.ss.roles.commando and not W.UNIT.fj.roles.engy, "the roles that make sense")
+    check(skillText_30 == "Nebelwerfer" and skillText_24 == "Stuka", "the abilities in German words")
+    -- Flanking: behind the nearest Americans, then toward the squad
+    local came, home = 0, 0
+    page = fight("jager", "breakout", function(_, s)
+        if s == 2 then
+            local before, near = #player.deployedTroops, 1e9
+            for _, d in ipairs(player.deployedTroops) do if d.faction == "axis" and d.x > 500 then near = math.min(near, d.x) end end
+            player.skill[1] = { id = 11, name = "x", rarity = 2, timer = 0, use = 0 }
+            playerSkillClick(1)
+            for i = before + 1, #player.deployedTroops do
+                local d = player.deployedTroops[i]
+                if d.faction == "allied" and d.gsGroup == "jager" and d.x > near + 200 and (d.y < 0 or d.y > 720) then d.flank, came = d.x, came + 1 end
+            end
+            check(came == 5 and player.skill[1].timer == 1740 and player.flanking == 0, "Flanking: five Jäger behind them, " .. came)
+        end
+        -- (nobody in their way, not the ones the game sends later either: they would stop and fight)
+        for i = #player.deployedTroops, 1, -1 do if s >= 2 and player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end end
+        if s == 50 then
+            for _, d in ipairs(player.deployedTroops) do
+                -- (there already, or well on his way)
+                if d.flank and d.dead ~= 1 and d.y > 0 and d.y < 720 and (d.x < 700 or d.x < d.flank - 2000 and d.targetx < 700) then home = home + 1 end
+            end
+            player.skill[1] = { id = 0, name = "", rarity = 0, timer = 0, use = 0 }
+            walk(player.endLine + 50)
+        end
+    end, 80)
+    check(page == 4 and home >= 4, "and they come to the squad: " .. home)
+    fight("wehr", "breakout", function(_, s)
+        if s == 2 then
+            local tags = {}
+            for id = 1, 35 do -- each of them used once, as a click on it would
+                player.skill[1] = { id = id, name = "x", rarity = 3, timer = 0, use = 0 }
+                local list, cars = #player.delayedAction, #player.deployedVehicles
+                local ok, err = pcall(playerSkillClick, 1)
+                if not ok then check(false, "ability " .. id .. ": " .. tostring(err)) end
+                if #player.deployedVehicles > cars then tags[id] = player.deployedVehicles[#player.deployedVehicles].tag end
+                if id == 3 or id == 15 then
+                    check(mousePrompt == (id == 3 and 19 or 21), "ability " .. id .. " asks for a spot")
+                    if id == 3 then precisionStrike(2000, 300, 9) else alliedWPPrefire(2000, 300, 3) end
+                    local n = 0
+                    for k = list + 1, #player.delayedAction do
+                        local a = player.delayedAction[k].action
+                        if a == "gsOwnV1Arrives" or a == "createExplosion" then n = n + 1 end
+                        if a == "b17Run" or a == "wpFire" then n = -99 end
+                    end
+                    check(n == (id == 3 and 7 or 16), "ability " .. id .. ": " .. n .. " on their way")
+                end
+                mousePrompt, mousePromptLock, playerSkillNbr = 0, 0, 0
+            end
+            check(tags[4] == "panther" and tags[22] == "stug" and tags[33] == "tiger" and tags[27] == "clownCar" and tags[32] == "deuce",
+                ("vehicles: %s %s %s %s %s"):format(tostring(tags[4]), tostring(tags[22]), tostring(tags[33]), tostring(tags[27]), tostring(tags[32])))
+            player.skill[1] = { id = 0, name = "", rarity = 0, timer = 0, use = 0 }
+        elseif s == 12 then
+            walk(player.endLine + 50)
+        end
+    end, 40)
+
+    -- ---------------------------------------------------------------- the battle conditions
+    check(#G.CONDITIONS == 74 and conditionTitle_56 == "THE RED BERETS", "74 conditions in German words")
+    for id, c in ipairs(G.CONDITIONS) do
+        if not (c[1] and c[2]) or (c[1] .. c[2]):find("Kraut") then check(false, "condition " .. id) end
+    end
+    local function commandos()
+        local k = 0
+        for _, d in ipairs(player.deployedTroops) do if d.gsUsCommando then k = k + 1 end end
+        return k
+    end
+    local seenC, closest = 0, 1e9
+    conditions = { 56, 57, 63 }
+    fight("wehr", "breakout", function(m, s)
+        if s == 1 then
+            seenC = commandos()
+            check(alive("allied", false) == 4 + 6 + 1, "six Volksgrenadiers and the Kreisleiter came along: " .. alive("allied", false))
+        elseif s == 30 then
+            local xp = player.experience
+            for _, d in ipairs(player.deployedTroops) do if d.id == m.boss then d.health, d.dead = 0, 1 end end
+            m.xpWas = xp
+        elseif s == 33 then
+            check(not m.boss and player.experience == m.xpWas + 50, "his end is worth 50 XP")
+        elseif s == 100 then
+            walk(player.endLine + 50)
+        end
+        if s > 60 then for _, d in ipairs(player.deployedTroops) do if d.gsUsCommando then closest = math.min(closest, d.x) end end end
+    end, 130)
+    check(seenC == 6 and closest < 7000, "six commandos hunt you: " .. seenC .. ", closest " .. math.floor(closest))
+    conditions = { 61, 66, 68 }
+    fight("ss", "bunker", function(_, s)
+        if s == 1 then
+            local fausts, tiger = 0, false
+            for i = 1, 6 do if player.deployedTroops[i].lootFaust == 1 then fausts = fausts + 1 end end
+            for _, v in ipairs(player.deployedVehicles) do if v.faction == "allied" and v.tag == "tiger" then tiger = true end end
+            check(fausts == 6 and tiger and alive("allied", false) == 4, "a Panzerfaust each, a Tiger, four stragglers: " .. fausts .. " " .. tostring(tiger))
+        elseif s == 10 then
+            walk(player.endLine + 50)
+        end
+    end, 40)
+    -- the Golden Pheasant with the SS: he has to live
+    conditions = { 63, 21, 22 }
+    local won = {}
+    for try = 1, 2 do
+        local before, foundBoss
+        fight("ss", "breakout", function(m, s)
+            local boss
+            for _, d in ipairs(player.deployedTroops) do if d.id == m.boss then boss = d end end
+            if s == 1 then
+                before, foundBoss = player.experience, boss ~= nil and m.duty
+            elseif s == 5 and try == 2 then
+                boss.health, boss.dead = 0, 1
+            elseif s > 10 then
+                walk(player.endLine + 50)
+            end
+            if try == 1 and boss then boss.health, boss.dead = 100, 0 end
+        end, 40)
+        check(foundBoss, "the SS guard him")
+        won[try] = player.experience - before
+    end
+    check(won[1] > 0 and won[2] == 0, "alive " .. won[1] .. " XP, dead " .. won[2])
+    seenC = 0
+    conditions = { 56, 26, 55 }
+    fight("fj", "rearguard", function() seenC = math.max(seenC, commandos()) end, 560)
+    check(seenC > 0, "commandos in the last waves: " .. seenC)
+    conditions = { 10, 21, 22 }
+
+    -- ---------------------------------------------------------------- half way, saved, loaded
+    menu_campaignButton()
+    press("gsWarTake_1")
+    press("menu_go")
+    frames(90)
+    check(ProfileStore.save(SLOT, player), "saved in a battle")
+    player = ProfileStore.load(SLOT)
+    menuPage, player.gameState = 1, 1
+    frames(2)
+    check(player.ui_gameStarted == 1 and player.gsWar.mission, "loaded with its mission")
+    menu_campaignButton()
+    check(P.view == "units", "a battle left half way: the units")
+    press("gsWarStart")
+    check(P.view == "brief", "CONTINUE leads to its briefing")
+    press("menu_go")
+    check(player.gameState == 0, "and into it")
+    player.gameState, menuPage = 1, 1
+    frames(2)
+
+    -- ---------------------------------------------------------------- the war lost
+    menu_campaignButton()
+    press("gsWarUnit_wehr")
+    press("gsWarStart")
+    player.gsWar.front = 330
+    W.makeOffers()
+    press("gsWarTake_1")
+    press("menu_go")
+    for _ = 1, 300 do keepAlive() walk(100) frames(1) if player.gameState ~= 0 then break end end
+    check(player.gsWar.over, "Berlin: the war is lost")
+    menu_backButton()
+    frames(2)
+    menu_campaignButton()
+    check(menuPage == 6 and P.view == "war", "told on the Campaign page")
+    press("gsWarAgain")
+    check(player.gsWar.day == 1 and player.gsWar.front == W.START and player.experience < 1000 and player.gsWars.ss, "a new war, the others kept")
+
+    -- ---------------------------------------------------------------- a campaign from before this
+    player.gsWar, player.gsUnit, player.gainz, player.dayz = nil, nil, 64, 60
+    menuPage = 1
+    frames(2)
+    menu_campaignButton()
+    check(P.view == "units" and W.started(player), "an older campaign counts as the Wehrmacht's war")
+    press("gsWarStart")
+    check(player.gsWar.front == 64 and player.gsWar.day == 59, "with its place and day: " .. player.gsWar.front .. ", " .. player.gsWar.day)
+
+    -- and out by the switch
+    local function tab(id) P.since = -10 MainMenu.activate("gsTab_" .. id) end
+    tab("squad")
+    check(menuPage == 3, "the SQUAD tab")
+    tab("career")
+    check(menuPage == 2, "the CAREER tab")
+    tab("options")
+    check(menuPage == 8, "the OPTIONS tab")
+    tab("campaign")
+    check(menuPage == 6 and P.view == "war", "and CAMPAIGN, back at the missions")
+    press("menu_back")
+    press("menu_back")
+    check(menuPage == 1, "out")
+    MainMenu.activate("gsWarSide_us")
+    check(G.campaignSide() == "us" and G.chosenSide() == "us" and not W.on(), "U.S. ARMY: both American again")
+    frames(2)
+    say(string.format("warGame: %d passed, %d failed", passes, fails))
+    love.event.quit(fails == 0 and 0 or 1)
+end

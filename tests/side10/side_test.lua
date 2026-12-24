@@ -77,22 +77,18 @@ QM = { Menu = { registerOption = function(mod, name, def) registered = { mod = m
 dofile(SIDE)
 local G = germanSide
 
--- the option
-check(registered and registered.mod == "german-side" and registered.def.id == "playClassicAs", "the option is registered under the mod id")
-check(registered.def.default == nil, "it has no default (an old save's side stays chosen)")
+check(registered == nil, "no option on QuarterMaster's page")
 local function campaign() player = copy(disk["saveMNB3.lua"]) or { gameType = 0, gameState = 1, ribs = {}, maxWave = 0 } end
-local function menuFrame() love.update(0.016) end
-local function pick(side) registered.def.set(side); menuFrame() end
+local function pick(side) G.choose(side, true) end
 local function toMenu() player = copy(disk["saveMNB3.lua"]) end
 
 campaign()
-check(registered.def.get() == "us", "a save never switched shows U.S. Army")
--- a pick made mid-battle waits for the main menu
+check(G.chosenSide() == "us", "a save never switched shows U.S. Army")
 player.gameType = 1
-registered.def.set("german"); menuFrame()
+pick("german")
 check(player.gsWantSide == nil, "not applied in a battle")
 player.gameType = 0
-menuFrame()
+pick("german")
 check(player.gsWantSide == "german" and G.chosenSide() == "german", "applied on the main menu")
 check(disk["saveMNB3.lua"] and disk["saveMNB3.lua"].gsWantSide == "german", "the menu profile saved through ProfileStore")
 
@@ -149,11 +145,6 @@ player = { gameType = 1, gsSide = "us", marker = "x" }
 G.pendingSide = "german"
 G.pickClassicSide()
 check(player.gsSide == "german" and player.gsOther and player.gsOther.marker == "x" and G.pendingSide == nil, "pickClassicSide() as before")
-
--- Mazocore's profile is never switched
-player = { gameType = 0, gameState = 1, mazocore = {}, ribs = {} }
-registered.def.set("us"); menuFrame()
-check(player.gsWantSide == nil, "no switch while Mazocore's profile is in")
 
 print(failed == 0 and "side_test: all checks pass" or ("side_test: " .. failed .. " FAILED"))
 if failed > 0 then error("side_test failed") end

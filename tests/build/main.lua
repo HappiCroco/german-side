@@ -115,24 +115,15 @@ function love.load()
     love.mousereleased(500, 300, 1)
     check(#player.forest == 0 and player.tp == 20 and said[#said]:find("men must be near"), "no man near: no bush, nothing taken")
     near = 1
-    rolls = { 1 } -- (the first outcome: one bush like the owner's example)
     gsBuild_bushButton(); mousePromptLock = 0
     love.mousereleased(500, 300, 1)
-    local bush = player.forest[1]
-    check(#player.forest == 1 and player.tp == 15 and bush.x == 600 and bush.y == 300 and (bush.type == 6 or bush.type == 7)
-        and bush.size >= 4 and bush.size <= 5 and bush.radius > 15 and bush.gsPlanted, "one of the game's bushes where you clicked, for 5 TP")
-    -- every outcome over many plantings: one, a clump of small ones, one big
-    local kinds = {}
-    for _ = 1, 300 do
-        rolls = { math.random(100) }
-        local made = G.plantBushes(1000, 300)
-        local big = made[1].type <= 5
-        kinds[#made > 1 and "clump" or big and "big" or "one"] = true
-        for _, b in ipairs(made) do
-            check(b.y >= 20 and b.y <= 700 and math.abs(b.x - 1000) < 90, "a bush near the spot")
-        end
-    end
-    check(kinds.one and kinds.clump and kinds.big, "one bush, a clump of small ones, one big bush all come up")
+    local f = player.forest
+    check(#f == 3 and player.tp == 15 and f[2].x == 600 and f[2].y == 300 and f[1].y == 250 and f[3].y == 350,
+        "a hedge of 3 of the game's bushes, its middle where you clicked, for 5 TP")
+    for k = 1, 2 do check(f[k + 1].y - f[k].y < 2 * f[k].radius, "no gap between two of its bushes") end
+    local top = G.plantBushes(1000, 0)
+    local low = G.plantBushes(1000, 720)
+    check(#top == 3 and top[1].y == 20 and #low == 3 and low[3].y == 700, "at the field's edge the whole hedge is still on it")
 
     -- Feldgendarmerie on a road: each wave, 10% for a Feldgendarm on a road whose own vehicle is
     -- gone. (The weight roll gives its top: the last in the pool, the Flakpanzer, made through

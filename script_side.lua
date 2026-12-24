@@ -1,10 +1,9 @@
 -- =========================================================
 -- germanSide: the side switch (step 13a)
 -- The side you play in Classic: U.S. Army (the game as it is) or Wehrmacht (this mod).
--- G.active() follows it. Game 1.0 rebuilt the main menu, so for now the switch is the
--- "Play Classic as" option on QuarterMaster's Settings page (German Side); where it goes in
--- the game's own menu is Croco's call. The main-menu buttons below (G.BOX, G.drawMenu) are
--- kept for that and for the co-op's Multiplayer page, but nothing draws them on 1.0.
+-- G.active() follows it. The switch is at the bottom right of the main menu (script_warPages.lua,
+-- Classic and Campaign together). The old main-menu buttons below (G.BOX, G.drawMenu) are
+-- kept for the co-op's Multiplayer page, but nothing draws them on 1.0.
 --
 -- Each side has its own Classic career. Both live in the game's own Classic save,
 -- saveMNB2.lua, the only kind of file QuarterMaster's save slots and backups carry:
@@ -359,38 +358,7 @@ function op_resetClassicButton(...)
     return unpack(results)
 end
 
--- ---------------------------------------------------------------- the switch on QuarterMaster's page
--- "Play Classic as" on QuarterMaster's Settings page (German Side). It has no default: until
--- the player picks a side there, it shows the side the save already has (an old save's
--- Wehrmacht career stays chosen). A pick is applied on the main menu (G.choose: the Career
--- page's numbers are traded and the menu profile saved), never mid-battle.
+-- The switch itself: the main menu's U.S. ARMY / GERMANS (script_warPages.lua), for Classic and Campaign
+-- both. Until 0.23.0 it was "Play Classic as" on QuarterMaster's Settings page, which puts a profile's
+-- settings back at every launch, over what the save says.
 G.MOD_ID = "german-side"
-G.wantedSide = nil -- the side picked on QuarterMaster's page, until the main menu applies it
-
-local function onMainMenu()
-    return type(player) == "table" and player.gameType == 0 and player.gameState ~= 0
-        and not player.mazocore and not coopProfileOpen()
-end
-
-local qm = rawget(_G, "QM")
-if type(qm) == "table" and type(qm.Menu) == "table" and type(qm.Menu.registerOption) == "function" then
-    qm.Menu.registerOption(G.MOD_ID, "German Side", {
-        id = "playClassicAs",
-        label = "Play Classic as",
-        type = "cycle",
-        options = { "us", "german" },
-        labels = { G.SIDES.us.name, G.SIDES.german.name },
-        description = "The side you play in Classic. Each side keeps its own Classic career.",
-        get = function() return G.chosenSide() end,
-        set = function(side) if G.SIDES[side] then G.wantedSide = side end end,
-    })
-end
-
-local vanillaLoveUpdate = love.update
-function love.update(...)
-    if G.wantedSide and onMainMenu() then
-        if G.wantedSide ~= G.chosenSide() then G.choose(G.wantedSide, true) end
-        G.wantedSide = nil
-    end
-    return vanillaLoveUpdate(...)
-end

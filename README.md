@@ -3,13 +3,22 @@
 A [QuarterMaster](https://github.com/Gamiseus/QuarterMaster) mod for Mud and Blood: play Classic as the Germans.
 It needs no other mod.
 
-**Play Classic as** (U.S. Army or Wehrmacht) on QuarterMaster's Settings page picks your side: the game's Mods
-button, Settings, German Side. It takes effect on the main menu. Each side keeps its own Classic
-career (stats and ribbons), so switching never touches your American one. On the U.S. side the game is unchanged.
+**U.S. ARMY / GERMANS** at the bottom right of the main menu picks your side, for Classic and Campaign both. Each side
+keeps its own careers (stats, squad and ribbons), so switching never touches your American ones. On the U.S. side the
+game is unchanged.
 
-**Play Campaign as**, on the same page, does the same for the Campaign (a first version, Wehrmacht only): a German
-squad with its own campaign, beginning the day after Omaha, by the game's own rules and numbers. Your American
-campaign is kept beside it. The briefings and the squad screen are still American.
+**The German Campaign:** pick one of nine
+units, each with its own men, roles and war; your American campaign is kept beside them. Before every battle you
+choose one of three missions: break out, hold a trench, counterattack, or one of your unit's own. The Wehrmacht and the
+Volksgrenadiers have a Blitz with a whole company and two tanks, the Volkssturm a tank hunt in a village, the Jäger an
+ambush on a convoy, the Feldgendarmerie a roadblock, the Luftwaffe a downed pilot to bring home, and the SS,
+Brandenburgers and Fallschirmjäger a line of bunkers, an American HQ or a paradrop into the middle of them. Winning holds the front or pushes it back, losing moves it
+toward Berlin. You can ask for three others, for a day and some ground.
+In a war that goes on long enough, the SS or the Brandenburgers may become everyone's problem, the Americans' too. In co-op
+(Mud and Blood Co-op 1.14 or newer) the lobby has the same switch and a UNIT tab: everyone picks his own unit and
+has his own front. The host takes one of his three missions, and its end moves the front of everyone who was there. In a
+paradrop the Fallschirmjäger jump into the middle of the Americans, and everyone else comes on foot from behind and breaks
+through to them.
 
 ## On the German side
 
@@ -48,7 +57,7 @@ campaign is kept beside it. The briefings and the squad screen are still America
 - **Radio:** German calls, sorted from cheap to strong: Storch recon, Fw 190, Stuka, Me 262, mortars, artillery,
   and new ones: Goliaths, a Nebelwerfer salvo, five V-1s on a spot you click, and a Ju 52 Panzerfaust drop. Supply
   drops come down under German parachutes as German crates.
-- **Building:** roads, a big trench, bushes to hide in (5 TP, the game's own: one bush, a clump or a big one;
+- **Building:** roads, a big trench, a hedge of three bushes to hide in (5 TP, weak cover;
   a man inside can't be seen and can't see out), and houses and ruins of the game's own (a shovel man and a toolbox man, or a
   pioneer), each with its own drawn icon. The manor is your staff HQ: officers inside count two ranks higher.
 - **Guns:** your men carry German guns and the gun menu sells them, at about half the game's prices (an MG 42 is 4).
@@ -81,6 +90,15 @@ the German bar with their own TP. Every player needs this mod, in the same versi
 Works with Gamiseus's **Wayfinder** (pathfinding) and **TrueSight** (line of sight). With Wayfinder the American
 engineers stand beside their barricade, since Wayfinder makes it solid. With TrueSight they pick their sites by
 TrueSight's line of sight.
+
+## Photos
+
+Two battle conditions have photos of their own, both from Wikimedia Commons, cropped and made black and white:
+
+- The Red Berets: [No. 4 Commando on 6 June 1944](https://commons.wikimedia.org/wiki/File:Operation_Overlord_(the_Normandy_Landings)-_D-day_6_June_1944_BU1178.jpg),
+  No 5 Army Film & Photographic Unit, public domain.
+- The Golden Pheasant: [photo by Bhullargraphic](https://commons.wikimedia.org/wiki/File:A_male_Golden_Pheasant_(Chrysolophus_pictus)_showing_its_colorful_plumage.jpg),
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); our version of it (`images/cond63.png`) has the same licence.
 
 ## Install
 

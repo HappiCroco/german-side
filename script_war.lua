@@ -1,0 +1,1009 @@
+-- =========================================================
+-- germanSide: the German war (plans/german-campaign.md, step 2 and "The war")
+-- Nine units, each with a war of its own, and three missions to choose from before every battle.
+-- The pages are script_warPages.lua; the save under it is script_campaign.lua's.
+--
+-- On a German campaign's profile (player):
+--   gsUnit   the unit it belongs to, nil = the Wehrmacht (every campaign from before this)
+--   gsWars   the other units' wars, packed as the save packs them: gsWars[unit] = profile
+--   gsWar    { day, front, offers = three missions, mission = the one taken, over }
+-- `front` is the game's own map number (player.gainz: 2 the beach's edge, 333 Berlin): how far the
+-- Americans have come. A mission is fought on the map of its place, then the front moves.
+-- =========================================================
+germanSide = germanSide or {}
+local G = germanSide
+local W = {}
+G.war = W
+
+local SLOT = "saveMNB3.lua"
+local store = rawget(_G, "ProfileStore")
+local Particles = require("includes/particlePersistence")
+
+-- ---------------------------------------------------------------- the units
+local BASIC = { "rifle", "light", "gunner", "medic", "officer" }
+W.ROLES = {
+    { "rifle", "Rifleman" }, { "light", "Light rifleman" }, { "gunner", "Gunner" }, { "medic", "Medic" },
+    { "officer", "Officer" }, { "comms", "Signaller" }, { "scout", "Scout" }, { "sniper", "Sniper" },
+    { "engy", "Engineer" }, { "sapper", "Sapper" }, { "intel", "Intelligence" }, { "commando", "Commando" },
+}
+local function roles(...)
+    local has = {}
+    for _, r in ipairs(BASIC) do has[r] = true end
+    for _, r in ipairs({ ... }) do has[r] = true end
+    return has
+end
+
+-- `change`: what a new man of the unit gets on top of the game's recruit (100 health, 30 skill);
+-- the fields are script_reinforcements.lua's (G.applyGroup), about half of Classic's health since a
+-- campaign's man lives for many missions. `spec`: the unit's special missions. `hq`: "own" a
+-- command post at the start line, "us" an American one to take on the way.
+W.UNITS = {
+    { id = "wehr", name = "WEHRMACHT", line = "The normal game. No weakness, no strength.",
+        men = "Normal", support = "Radio", spec = { "blitz" }, roles = roles("comms", "scout", "sniper", "engy", "sapper", "intel", "commando") },
+    { id = "volks", name = "VOLKSSTURM", line = "Old men and boys. Four of your dead are replaced in every battle.",
+        coopLine = "Old men and boys. Every one of them brings a Panzerfaust.",
+        men = "Half health, poor shots", support = "Your own HQ tent", hq = "own", replace = 4, roles = roles("sapper"),
+        skill = -10, change = { healthX = 0.5, moraleX = 0.5,
+            guns = { chance = 40, "vg15", "vg15", "mp40", "m38", "g43", "stg44" } }, faust = true },
+    { id = "vg", name = "VOLKSGRENADIER", line = "Green men, but many of them carry a better gun.",
+        men = "Poorer shots, eager", support = "Radio", spec = { "blitz" }, roles = roles("comms", "scout", "sniper", "engy", "sapper"),
+        skill = -5, change = { morale = 10, guns = { chance = 40, "mp40", "m38", "g43", "stg44", "stg44" } } },
+    { id = "jager", name = "JÄGER", line = "Quick, and they see twice as far.",
+        men = "Fast, sharp eyes", support = "Any HQ tent you find", roles = roles("scout", "sniper", "sapper"), -- (mines for an ambush)
+        skill = 5, change = { speed = 10, detectX = 2, guns = { chance = 100, "g33", "g33", "g33", "mp40", "fg42" } } },
+    { id = "feld", name = "FELDGENDARMERIE", line = "Military police. They can take a lot of hits.",
+        men = "Very tough, poorer shots", support = "Your own HQ tent", hq = "own", roles = roles("sapper", "intel"), -- (sandbags for a roadblock)
+        skill = -5, change = { health = 50, morale = 15, guns = { chance = 100, "mp41", "mp41", "mp40", "m38" } } },
+    { id = "fj", name = "FALLSCHIRMJÄGER", line = "Paratroopers. Sent where the line is breaking.",
+        men = "Good shots, good guns", support = "Any HQ tent you find", spec = { "drop", "bunker" }, roles = roles("intel", "commando"),
+        skill = 7, change = { health = 15, morale = 25, guns = { chance = 100, "mp40", "g43", "stg44", "fg42", "fg42" } } },
+    { id = "luft", name = "LUFTWAFFE", line = "Airmen on foot. They hold fast.",
+        men = "Tougher, poorer shots", support = "Radio", roles = roles("comms", "scout"), -- (his flares guide the bombs)
+        skill = -3, change = { health = 15, holdFast = true, guns = { chance = 100, "mp40", "m38", "g43", "stg44" } } },
+    { id = "brand", name = "BRANDENBURGER", line = "Commandos. Grenades never run out.",
+        men = "The best shots", support = "Only from a US HQ", hq = "us", spec = { "command", "bunker" }, roles = roles("engy", "intel", "commando"),
+        skill = 15, change = { health = 15, morale = 25, pinResist = 50, endlessFrags = true,
+            guns = { chance = 100, "mp40", "mp40", "m38", "stg44" } } },
+    { id = "ss", name = "SS", line = "Strong men, sent where it is worst.",
+        men = "Very tough, good shots", support = "Only from a US HQ", hq = "us", spec = { "bunker", "command" }, roles = roles("engy"), -- (for the bunkers)
+        skill = 10, change = { health = 45, morale = 25, pinResist = 25,
+            guns = { chance = 100, "mp40", "g43", "stg44", "stg44" } } },
+}
+W.UNIT = {}
+for _, u in ipairs(W.UNITS) do
+    W.UNIT[u.id] = u
+    if u.change then u.change.id = u.id end
+end
+
+function W.unitOf(p) return W.UNIT[(p or player).gsUnit or "wehr"] or W.UNIT.wehr end
+
+local function on(p)
+    return G.inGermanCampaign(p) and not (G.coopProfileOpen and G.coopProfileOpen())
+end
+W.on = on
+
+-- A new man of yours becomes the unit's. The game makes every recruit with createAlliedSoldier,
+-- sometimes in a dead man's table: the mark goes there and the sweep below puts the unit on.
+local vanillaCreate = createAlliedSoldier
+function createAlliedSoldier(d, ...)
+    local results = { vanillaCreate(d, ...) }
+    if type(d) == "table" and G.inGermanCampaign() then d.gsGroup, d.gsWarMan = nil, nil end
+    return unpack(results)
+end
+
+local function enlist(d, unit)
+    if not unit.change or d.gsGroup or d.gsWarMan then return end
+    G.applyGroup(d, unit.change)
+    d.skill = math.max(5, (d.skill or 30) + (unit.skill or 0))
+end
+
+function W.enlistSquad()
+    local unit = W.unitOf()
+    for i = 1, 6 do
+        local d = player.deployedTroops[i]
+        if d and d.playerControlled == 1 and d.dead ~= 1 then enlist(d, unit) end
+    end
+end
+
+-- A ring under each of your six (owner, 2026-12-24: with other Germans of the same unit on the field "it
+-- gets confusing very quickly"), as the co-op's; called from the game's troop loop (qm.toml).
+function G.squadRing(d)
+    if d.playerControlled ~= 1 or d.faction ~= "allied" or not on() then return end
+    love.graphics.push("all")
+    love.graphics.setLineStyle("smooth")
+    love.graphics.setLineWidth(0.8)
+    love.graphics.setColor(0.42, 0.66, 0.95, 0.95) -- (thin and blue, the owner's pick after gold and field grey)
+    love.graphics.circle("line", d.x, d.y, 17, 32)
+    love.graphics.pop()
+end
+
+-- ---------------------------------------------------------------- the roles a unit can learn
+-- (in co-op every man has the roles of his own unit: the one the menu is open for)
+local function roleUnit()
+    if on() then return W.unitOf() end
+    if not G.inGermanCampaign() then return nil end
+    local k = type(specID) == "number" and convertedId(specID) or -1
+    local d = k ~= -1 and player.deployedTroops[k]
+    return d and W.UNIT[d.gsGroup or "wehr"] or nil
+end
+function W.roleAllowed(spec)
+    local unit = roleUnit()
+    return not unit or unit.roles[spec] == true
+end
+
+local vanillaSpecClick = specClick
+function specClick(spec, ...)
+    if not W.roleAllowed(spec) then return end
+    return vanillaSpecClick(spec, ...)
+end
+
+local blank
+local vanillaSpecMenu = displaySpecMenu
+function displaySpecMenu(...)
+    local unit = roleUnit()
+    if not unit or unit.id == "wehr" then return vanillaSpecMenu(...) end
+    blank = blank or love.graphics.newCanvas(1, 1)
+    local real = {}
+    for _, r in ipairs(W.ROLES) do
+        if not W.roleAllowed(r[1]) then real[r[1]], _G["spec_" .. r[1]] = _G["spec_" .. r[1]], blank end
+    end
+    local ok, err = pcall(vanillaSpecMenu, ...)
+    for spec, picture in pairs(real) do _G["spec_" .. spec] = picture end
+    if not ok then error(err, 0) end
+end
+
+local function hideRoles()
+    if not roleUnit() then return end
+    for i = #buttons, 1, -1 do
+        local spec = tostring(buttons[i].label):match("^specking_(%a+)$")
+        if spec and not W.roleAllowed(spec) then table.remove(buttons, i) end
+    end
+end
+
+W.hideRoles, W.enlist = hideRoles, enlist -- (script_coopWar.lua)
+
+-- ---------------------------------------------------------------- the missions
+-- us: Americans, friends: Germans of the computer's beside you, len: the field, win / the front's
+-- move: + is toward Berlin.
+W.LOST = 14 -- the front after a mission lost
+W.START, W.END = 10, 333
+W.TYPES = {
+    breakout = { name = "BREAKOUT", levels = { 1, 2 }, us = 10, friends = 4, len = 9000, front = 5, win = "They gain less ground",
+        what = "You are cut off. Reach the far side with every man you can." },
+    rearguard = { name = "REARGUARD", levels = { 1, 2, 3 }, us = 12, friends = 6, len = 7000, front = 0, win = "The front holds",
+        minutes = 8, at = 1500, what = "Hold the trench for 8 minutes, until you are relieved." },
+    counter = { name = "COUNTERATTACK", levels = { 2, 3 }, us = 14, friends = 6, len = 10000, front = -8, win = "Push them back",
+        tanks = true, what = "Go forward beside your own tank and break through." },
+    bunker = { name = "BUNKER LINE", spec = true, levels = { 3, 4 }, us = 14, friends = 0, len = 8000, front = -15,
+        win = "Push them far back", what = "Break through wire, mines, a trench and two bunkers. There is one gap in the mines." },
+    -- (no end line: the owner's run, 2026-12-23, "I just went to the end of the mission because the ending line stayed")
+    command = { name = "COMMAND POST", spec = true, noLine = true, levels = { 3 }, us = 11, friends = 0, len = 8000, front = -10,
+        win = "Push them back", what = "Clear the American HQ, then keep a man in the tent for 10 seconds." },
+    -- (owner, 2026-12-23: "you join a big group of soldiers and you push forward just like a normal game, but you
+    -- have like a lot of allies") own: they are of your own unit; more: as many again walk up behind, by the second
+    blitz = { name = "BLITZ", levels = { 2, 3 }, us = 24, friends = 18, own = true, len = 10000, front = -12, win = "Push them back",
+        tanks = true, guns = true, more = { [60] = 5, [150] = 5 }, what = "The whole company attacks, behind two tanks. Go forward with them to the far side." },
+    -- (owner, 2026-12-23: "paradrop in a hot zone", clear the place, no other side to reach)
+    drop = { name = "PARADROP", spec = true, noLine = true, levels = { 2, 3, 4 }, us = 14, friends = 10, friend = "fj", len = 10000, front = -12,
+        win = "Push them back", what = "Jump into the middle of them. There is no way out: clear the drop zone." },
+}
+W.LEVELS = {
+    { name = "EASY", skill = 16, health = 80 }, { name = "NORMAL", skill = 21, health = 90 },
+    { name = "HARD", skill = 26, health = 100 }, { name = "VERY HARD", skill = 30, health = 100 },
+}
+W.FRIENDS = { "wehr", "wehr", "vg", "luft" }
+W.FRIEND_NAMES = { fj = "Fallschirmjäger", wehr = "Wehrmacht", vg = "Volksgrenadiers", luft = "Luftwaffe", volks = "Volkssturm",
+    ss = "SS", brand = "Brandenburgers" }
+
+-- the game's name and sector of a map number
+function W.at(map, fn)
+    local gainz = player.gainz
+    player.gainz = map
+    local ok, value = pcall(fn)
+    player.gainz = gainz
+    return ok and value or nil
+end
+function W.place(map) return W.at(map, sectorTell2) or "" end
+
+-- (the Roer, 216-231, is a river across the field: no trench, no HQ there)
+local function pickMap(front)
+    local map
+    for _ = 1, 40 do
+        map = math.max(2, math.min(W.END - 1, front + randNbr(17) - 9))
+        if map < 214 or map > 232 then return map end
+    end
+    return front < 223 and 212 or 234
+end
+
+function W.offer(kind, war)
+    local t = W.TYPES[kind]
+    local level = t.levels[randNbr(#t.levels)]
+    return { type = kind, map = pickMap(war.front), level = level, friend = t.friend or t.own and W.unitOf().id or W.FRIENDS[randNbr(#W.FRIENDS)],
+        us = t.us + (level - 1) * 2 + math.floor(war.front / 80) }
+end
+
+-- the three battle conditions, without the ones a German war has no use for (W.BANNED, script_conditions.lua)
+local function rollConditions()
+    for _ = 1, 80 do
+        local bad = false
+        for i = 1, 3 do if type(player.bc[i]) ~= "table" or W.BANNED[player.bc[i].id] then bad = true end end
+        if not bad then return end
+        bcReset()
+        setNewBc()
+    end
+end
+
+local vanillaReroll = reRollBcButton
+if type(vanillaReroll) == "function" then
+    function reRollBcButton(...)
+        local results = { vanillaReroll(...) }
+        if results[1] ~= false and on() then rollConditions() end
+        return unpack(results)
+    end
+end
+
+-- three missions for the player's unit (the co-op's wars too: script_coopWar.lua)
+function W.three(war)
+    local kinds = { "breakout", "rearguard", "counter" }
+    for i, spec in ipairs(W.unitOf().spec or {}) do kinds[1 + i] = spec end -- (one ordinary mission always stays)
+    if #(W.unitOf().spec or {}) > 0 then kinds[1] = ({ "breakout", "rearguard", "counter" })[randNbr(3)] end
+    if #(W.unitOf().spec or {}) == 1 then
+        repeat kinds[3] = ({ "breakout", "rearguard", "counter" })[randNbr(3)] until kinds[3] ~= kinds[1]
+    end
+    for i = 3, 2, -1 do
+        local j = randNbr(i)
+        kinds[i], kinds[j] = kinds[j], kinds[i]
+    end
+    local offers = {}
+    for i = 1, 3 do offers[i] = W.offer(kinds[i], war) end
+    return offers
+end
+
+function W.makeOffers()
+    player.gsWar.offers = W.three(player.gsWar)
+    rollConditions()
+end
+
+-- a war begun: by the button, or a campaign from before there were wars
+function W.started(p) return type(p.gsWar) == "table" or p.ui_gameStarted == 1 or (tonumber(p.gainz) or 1) > 2 end
+function W.day(p) return p.gsWar and p.gsWar.day or math.max(1, (tonumber(p.dayz) or 2) - 1) end
+
+function W.begin()
+    if type(player.gsWar) ~= "table" then
+        local old = (tonumber(player.gainz) or 1) > 2
+        player.gsWar = { day = W.day(player), front = old and math.min(player.gainz, W.END - 1) or W.START }
+    end
+    W.enlistSquad()
+    if not player.gsWar.offers and not player.gsWar.over then W.makeOffers() end
+end
+
+function W.mission() return on() and type(player.gsWar) == "table" and player.gsWar.mission or nil end
+
+function W.take(i)
+    local war = player.gsWar
+    if player.ui_gameStarted == 1 or not (war and war.offers and war.offers[i]) then return false end
+    war.mission = war.offers[i]
+    war.mission.casualty = tonumber(player.casualty) or 0
+    player.gainz, player.dayz = war.mission.map, war.mission.map -- (never "ahead" or "behind")
+    player.ui_mapReset, player.ui_tries = 1, 0
+    return true
+end
+
+-- three others: a day without you at the front
+W.WAIT = 5
+function W.wait()
+    local war = player.gsWar
+    if player.ui_gameStarted == 1 or not (war and war.offers) or war.mission or war.over then return false end
+    war.day, war.front = war.day + 1, math.min(W.END - 1, war.front + W.WAIT)
+    player.gainz, player.dayz = war.front, war.front
+    W.makeOffers()
+    store.save(SLOT, player)
+    return true
+end
+
+function W.leave() -- back to the three, before the battle
+    if player.ui_gameStarted == 1 or not player.gsWar then return end
+    player.gsWar.mission = nil
+    player.gainz, player.dayz = player.gsWar.front, player.gsWar.front
+end
+
+-- a day of a war over: a mission of that kind won or lost, and the front moves (co-op: everyone's)
+function W.endDay(war, kind, won)
+    war.last = { won = won, front = war.front }
+    war.front = math.max(5, war.front + (won and W.TYPES[kind].front or W.LOST))
+    war.day = war.day + 1
+    war.mission, war.offers = nil, nil
+    if war.front >= W.END then
+        war.front, war.over = W.END - 1, true
+    end
+end
+
+local function resolve(won)
+    local war = player.gsWar
+    W.endDay(war, war.mission.type, won)
+    player.gainz, player.dayz = war.front, war.front
+    player.ui_mapReset, player.ui_gameStarted, player.ui_tries, player.flanking = 1, 0, 0, 0
+    clearNPCs()
+    if not war.over then W.makeOffers() end
+end
+
+local vanillaPost = postMissionAdmin
+function postMissionAdmin(...)
+    local mission = W.mission()
+    local won = player.ui_mapReset == 1 -- (the game's own word for it, set just before)
+    if mission then W.reportBoss(mission) end
+    local ribbons = #player.ribs
+    local results = { vanillaPost(...) }
+    if mission then
+        player.bcModEscort = 0
+        if won then W.giveRibbon(mission, ribbons) end -- (script_warHonours.lua)
+        resolve(won)
+        store.save(SLOT, player)
+    end
+    return unpack(results)
+end
+
+-- ---------------------------------------------------------------- one war a unit
+local FIELD = { "particles", "topParticles", "forest", "deco", "bgPatch", "buildings", "groundType", "placeables", "lootables",
+    "leaves", "rocks", "losBlockers", "mineField", "deployedVehicles", "delayedAction", "road", "explosions" }
+
+function W.choose(id)
+    if not W.UNIT[id] or not on() or player.gameState == 0 then return false end
+    local from, mine = player, player.gsUnit or "wehr"
+    if mine == id then return true end
+    local wars, us = from.gsWars or {}, from.gsOtherCampaign
+    local to, err
+    if wars[id] then to, err = G.unpackedCampaign(wars[id]) else to, err = G.newGerman(id) end
+    if not to then
+        print("[germanSide] the war of " .. id .. " could not be opened: " .. tostring(err))
+        return false
+    end
+    G.shareProfile(from, to)
+    from.gsWars, from.gsOtherCampaign = nil, nil
+    local ok, packed = pcall(Particles.snapshot, from)
+    if ok then
+        if from.ui_gameStarted ~= 1 then -- (between battles the field is made anew: not kept nine times over)
+            for _, k in ipairs(FIELD) do if type(packed[k]) == "table" then packed[k] = {} end end
+            packed.particleSaveCodec = { version = 1, masks = { particles = {}, topParticles = {} } }
+        end
+        packed.saveSlot, packed.saveSchemaVersion = SLOT, store.schema
+        local kept = wars[id]
+        wars[id] = nil
+        if W.started(from) then wars[mine] = packed end
+        to.gsUnit, to.gsWars, to.gsOtherCampaign, to.gsCampaign = id, wars, us, "german"
+        to.gameType, to.gameState = 0, 1
+        player = to
+        if store.save(SLOT, player) then
+            buttons = {}
+            return true
+        end
+        wars[mine], wars[id] = nil, kept
+    end
+    player = from
+    from.gsWars, from.gsOtherCampaign = wars, us
+    return false
+end
+
+-- the war is lost: this unit begins another, with new men
+function W.again()
+    local from, id = player, player.gsUnit
+    local to = G.newGerman(id)
+    if not to then return false end
+    G.shareProfile(from, to)
+    to.gsUnit, to.gsWars, to.gsOtherCampaign, to.gsCampaign = id, from.gsWars, from.gsOtherCampaign, "german"
+    player = to
+    W.begin()
+    if store.save(SLOT, player) then return true end
+    player = from
+    return false
+end
+
+-- ---------------------------------------------------------------- the field
+local function living(d) return d.dead ~= 1 and (d.health or 0) > 0 end
+local function mine(d) return d.faction == "allied" and d.playerControlled == 1 end
+-- standing, with nowhere to go: the game often stops a man some px short of where he was sent
+local function idle(d) return math.abs((d.targetx or d.x) - d.x) < 15 end
+W.idle = idle
+
+-- the men of the player, in co-op of all the players: a player's together
+function W.squad()
+    local list = {}
+    for i, d in ipairs(player.deployedTroops) do
+        if mine(d) then list[#list + 1] = { d, (d.coopSeat or 1) * 1000 + i } end
+    end
+    table.sort(list, function(a, b) return a[2] < b[2] end)
+    for i, e in ipairs(list) do list[i] = e[1] end
+    return list
+end
+
+local function harden(d, level)
+    if d.gsWarMan then return end
+    d.gsWarMan = true
+    local skill, health = W.years() -- (script_warYears.lua: the longer the war, the better they are)
+    d.maxHealth = math.min(140, math.max(d.maxHealth or 0, level.health)) + health
+    d.health = d.maxHealth
+    d.skill = math.min(level.skill + 10, math.max(d.skill or 0, level.skill)) + (checkBc(19) and 5 or 0) + skill
+end
+
+-- Room for what we build: the houses, pits and wire the game's map put there, with their ground and
+-- walls (they share a cheeseID). Trees and rocks stay.
+function W.clear(from, to)
+    local gone = {}
+    for _, list in ipairs({ "buildings", "deco", "placeables" }) do
+        local kept = {}
+        for _, o in ipairs(player[list]) do
+            if o.cheeseID and o.x > from and o.x < to then gone[o.cheeseID] = true else kept[#kept + 1] = o end
+        end
+        player[list] = kept
+    end
+    for _, list in ipairs({ "groundType", "losBlockers" }) do
+        local kept = {}
+        for _, o in ipairs(player[list]) do
+            if not (o.cheeseID and gone[o.cheeseID]) then kept[#kept + 1] = o end
+        end
+        player[list] = kept
+    end
+end
+
+-- the game's tent, where we want it (it asks for its place by dice)
+function W.tent(x, y)
+    W.clear(x - 260, x + 260)
+    local real, place = randNbr, { x, y - 200 }
+    _G.randNbr = function(...)
+        if #place > 0 then return table.remove(place, 1) end
+        return real(...)
+    end
+    local ok, err = pcall(createTent)
+    _G.randNbr = real
+    if not ok then print("[germanSide] no tent: " .. tostring(err)) return nil end
+    return player.buildings[#player.buildings]
+end
+
+local function stand(d, x, y)
+    d.x, d.y = x, math.max(30, math.min(690, y))
+    d.targetx, d.targety = d.x, d.y
+end
+
+local function friend(unit, x, y)
+    createGrunt(x, y, "")
+    local d = player.deployedTroops[#player.deployedTroops]
+    d.tag, d.npc, d.gsWarMan = "allied", 1, true
+    weaponCreator(d.weapon, "g98")
+    if W.UNIT[unit].change then G.applyGroup(d, W.UNIT[unit].change) end
+    d.maxHealth, d.health, d.skill = 100, 100, 22
+    stand(d, x, y)
+end
+
+W.friend = friend
+
+-- groups of three to five along the field, never strewn one by one
+local function groups(list, from, to)
+    local sizes, left = {}, #list
+    while left > 0 do
+        local n = left <= 5 and left or 2 + randNbr(3)
+        if left - n == 1 or left - n == 2 then n = left - 3 end
+        sizes[#sizes + 1] = n
+        left = left - n
+    end
+    local k = 1
+    for i, n in ipairs(sizes) do
+        local x = from + (to - from) * (i - 0.5) / #sizes + randNbr(200) - 100
+        local y = 140 + randNbr(440)
+        for j = 1, n do
+            stand(list[k], x + randNbr(160) - 80, y + (j - (n + 1) / 2) * 60)
+            k = k + 1
+        end
+    end
+end
+
+-- ---------------------------------------------------------------- the paradrop
+-- Your six come down together on the landing zone, a circle on the ground (the game's dropZone picture);
+-- the other paratroopers are strewn over the field on both sides of it, and the Americans are further
+-- out still (owner, 2026-12-24: "more paratroopers, more spread out", "the US soldiers are way too close").
+-- A man in the air waits far below the field, where nobody sees or hits him; his parachute is the
+-- game's own picture and falls for 5 seconds (particlesSystem.lua).
+W.DROP = { far = 10000, fall = 5, zone = 105, near = 380, wide = 1000, foes = 1650, step = 520 }
+
+local function clearSpot(place)
+    local x, y
+    for _ = 1, 30 do -- (not onto a house or into a rock)
+        x, y = place()
+        if mapSanity({ x = x, y = y, radius = 40, cheeseID = 0 }) ~= false then break end
+    end
+    return x, y
+end
+
+-- the landing zone's place: the one with the fewest trees and rocks in it, up to 700 px either way
+function W.openGround(middle)
+    local best, least = middle, nil
+    for k = 0, 28 do
+        local x = middle + (k % 2 == 0 and 1 or -1) * math.ceil(k / 2) * 50
+        local n = 0
+        for _, list in ipairs({ player.forest, player.rocks }) do
+            for _, o in ipairs(list) do
+                if math.abs(o.x - x) < 190 and math.abs(o.y - 360) < 190 then n = n + 1 end
+            end
+        end
+        if not least or n < least then best, least = x, n end
+        if n == 0 then break end
+    end
+    return best, least
+end
+
+-- the zone in the middle of a field `length` long, and the Americans round it
+function W.dropZone(m, foes, length)
+    m.zone, m.zoneY = W.openGround(math.floor(length / 2)), 360
+    W.clear(m.zone - 200, m.zone + 200)
+    player.deco[#player.deco + 1] = { name = "dropZone", x = m.zone, y = m.zoneY, size = 10, imunity = 1, rotation = 0 }
+    -- groups of four on both sides, left and right in turn
+    for i, d in ipairs(foes) do
+        local g = math.floor((i - 1) / 4)
+        local side = g % 2 == 0 and 1 or -1
+        local away = W.DROP.foes + math.floor(g / 2) * W.DROP.step
+        stand(d, m.zone + side * away + randNbr(160) - 80, 130 + (g * 210) % 440 + ((i - 1) % 4) * 45)
+        d.gsDropGroup = g + 1
+    end
+end
+
+-- once a second, everyone down: true when no American is left
+function W.dropSecond(m)
+    if m.air then return false end
+    local left = W.closeIn(m)
+    if left ~= m.left and (left == 10 or left == 5 or left <= 3 and left > 0) then
+        anounceStuff(left .. (left == 1 and " American left" or " Americans left"))
+    end
+    m.left = left
+    if m.clock % 10 == 0 then W.sticks() end
+    if left == 0 then anounceStuff("The drop zone is clear!") end
+    return left == 0
+end
+
+-- walkers (co-op, script_coopWar.lua): by id, the men who come on foot instead: { walk = the edge's y, x, y, out }
+function W.jump(m, walkers)
+    local center, D = m.zone, W.DROP
+    m.air = {}
+    local jumpers, n = {}, 0
+    for _, d in ipairs(player.deployedTroops) do
+        local on = walkers and walkers[d.id]
+        if on then
+            on.id = d.id
+            m.air[#m.air + 1] = on
+        elseif d.faction == "allied" and living(d) then
+            jumpers[#jumpers + 1] = d
+        end
+    end
+    for i, d in ipairs(jumpers) do
+        local x, y
+        if mine(d) then
+            -- (a place each round the circle; in co-op, with more than six, round a second and a third)
+            local ring = math.floor((i - 1) / 6)
+            local a, r = (i - 1) * math.pi / 3 + ring * math.pi / 6, D.zone + ring * 65
+            x, y = center + math.cos(a) * r, m.zoneY + math.sin(a) * r
+        else
+            n = n + 1
+            local side = n % 2 == 0 and 1 or -1
+            x, y = clearSpot(function() return center + side * (D.near + randNbr(D.wide - D.near)), 60 + randNbr(600) end)
+        end
+        -- (yours first; two leave the plane a second)
+        m.air[#m.air + 1] = { id = d.id, x = x, y = y, out = 2 + math.floor((i - 1) / 2) }
+    end
+    W.inTheAir(m)
+    playAlliedCargoSound()
+    spawnAlliedCargo(center - 1500) -- (the Ju 52, script_planes.lua)
+    player.masterScreenx, player.screenx = center - 640, center - 640
+end
+
+local function openChute(a)
+    local chute = {}
+    addParticle(chute, "parachuteAllied", a.x, a.y, 0)
+    chute.typez, chute.velocity, chute.lifeSpan = "gsJump", 0, W.DROP.fall -- (the game's own kind lands a new man)
+    table.insert(player.topParticles, chute)
+    local s = paraDrop:clone()
+    s:setVolume(ambiantScale(a.x, 360))
+    s:play()
+end
+
+local function land(d, a)
+    stand(d, a.x, a.y)
+    local deco = { name = "groundParachute", x = a.x + randNbr(50) - 25, y = a.y + randNbr(50) - 25, size = 10, rotation = math.rad(randNbr(360)) }
+    player.deco[#player.deco + 1] = deco
+    local s = _G["paraLand" .. randNbr(6)]:clone()
+    s:setVolume(ambiantScale(a.x, 360))
+    s:play()
+end
+
+-- every frame while someone is up there (an order given to him would walk him off)
+function W.inTheAir(m)
+    local byId = {}
+    for _, d in ipairs(player.deployedTroops) do byId[d.id] = d end
+    for i = #m.air, 1, -1 do
+        local a = m.air[i]
+        local d = byId[a.id]
+        if not d then
+            table.remove(m.air, i)
+        elseif a.walk and m.clock >= a.out then
+            d.x, d.y, d.targetx, d.targety = a.x, a.walk, a.x, a.y
+            table.remove(m.air, i)
+        elseif not a.walk and m.clock >= a.out + W.DROP.fall then
+            land(d, a)
+            table.remove(m.air, i)
+        else
+            d.x, d.y, d.targetx, d.targety = a.x, W.DROP.far, a.x, W.DROP.far
+            if not a.walk and m.clock >= a.out and not a.open then
+                a.open = true
+                openChute(a)
+            end
+        end
+    end
+    if #m.air == 0 then m.air = nil end
+end
+
+-- the Americans close in, a group at a time; the last of them don't hide at the far end
+function W.closeIn(m)
+    local left, near, other = {}, nil, nil
+    for _, d in ipairs(player.deployedTroops) do
+        if mine(d) and living(d) then -- (in co-op it is the paratroopers they want, while there are any)
+            if d.gsGroup == "fj" then near = d else other = d end
+        end
+        if d.faction == "axis" and d.dead ~= 1 and d.health > 10 then left[#left + 1] = d end
+    end
+    near = near or other
+    if near and (m.clock % 25 == 0 or #left <= 4 and m.clock % 8 == 0) then
+        local group = #left > 4 and left[randNbr(#left)].gsDropGroup or nil
+        for _, d in ipairs(left) do
+            if (not group or d.gsDropGroup == group) and idle(d) and d.pinned == 0 and math.abs(d.x - near.x) > 250 then
+                d.targetx = near.x + randNbr(300) - 150
+                d.targety = math.max(40, math.min(680, near.y + randNbr(300) - 150))
+            end
+        end
+    end
+    return #left
+end
+
+-- The other paratroopers fight where they came down: they don't gather round your squad, but one with
+-- nobody in reach works his way toward the nearest American.
+function W.sticks()
+    local foes = {}
+    for _, d in ipairs(player.deployedTroops) do
+        if d.faction == "axis" and d.dead ~= 1 and d.health > 10 then foes[#foes + 1] = d end
+    end
+    for _, d in ipairs(player.deployedTroops) do
+        if d.faction == "allied" and not mine(d) and living(d) and d.pinned == 0 and idle(d) and randNbr(100) <= 40 then
+            local best, away
+            for _, f in ipairs(foes) do
+                local dist = math.abs(f.x - d.x)
+                if not away or dist < away then best, away = f, dist end
+            end
+            if best and away > 800 then
+                d.targetx = d.x + (best.x > d.x and 1 or -1) * (120 + randNbr(160))
+                d.targety = math.max(40, math.min(680, d.y + randNbr(120) - 60))
+            end
+        end
+    end
+end
+
+function W.setField(m)
+    local t, unit, level = W.TYPES[m.type], W.unitOf(), W.LEVELS[m.level]
+    local L = player.endLine
+    m.clock, m.waves, m.inside, m.done = 0, 0, 0, false
+
+    -- the Americans: as many as the card says
+    local own = W.OWN[m.type] -- (script_warMissions.lua)
+    local foes, want = {}, (t.minutes or t.waves) and 0 or W.count(m)
+    for pass = 1, 2 do -- (the master sniper first: he mustn't be one of those left out)
+        for i = #player.deployedTroops, 1, -1 do
+            local d = player.deployedTroops[i]
+            if d.faction == "axis" and not d.gsWarPicked and (pass == 2 or (d.ace or 0) > 0) then
+                if #foes < want then
+                    foes[#foes + 1], d.gsWarPicked = d, true
+                else
+                    table.remove(player.deployedTroops, i)
+                end
+            end
+        end
+    end
+    while #foes < want do
+        spawnAxisTroops(L * 0.6, 100 + randNbr(500), "")
+        foes[#foes + 1] = player.deployedTroops[#player.deployedTroops]
+    end
+    for _, d in ipairs(foes) do harden(d, level) end
+    W.commandos(foes)
+
+    -- the start: the squad a little forward when it has a line to hold
+    local at = t.at or 0
+    if at > 0 then
+        W.clear(at - 300, at + 300)
+        if t.minutes then createSuperTrench2(at) end
+        local squad = W.squad() -- (six in a line; co-op's others in lines behind, or closer together in a trench)
+        local row = t.minutes and math.max(6, #squad) or 6
+        for i, d in ipairs(squad) do
+            if living(d) then stand(d, at + 10 - math.floor((i - 1) / row) * 70, 170 + (i - 1) % row * (row > 6 and 480 / (row - 1) or 90)) end
+        end
+        player.masterScreenx, player.screenx = at - 600, at - 600
+    end
+    for i = 1, t.friends do
+        if m.type == "blitz" then -- (three lines, the first a little ahead of your squad)
+            friend(m.friend, 120 + ((i - 1) % 3) * 150 + randNbr(60), 50 + math.floor((i - 1) / 3) * 115 + randNbr(50))
+        else
+            friend(m.friend, at > 0 and at - 20 + randNbr(40) or 60 + randNbr(80), 60 + i * 90)
+        end
+    end
+
+    if m.type == "bunker" then
+        local line = 5000
+        W.clear(line - 1000, line + 520)
+        createSuperTrench2(line)
+        createNewBunker2(line + 260, 180, "a")
+        createNewBunker2(line + 260, 540, "a")
+        local gap = 120 + randNbr(480) -- the weak point
+        for y = 60, 660, 100 do
+            if math.abs(y - gap) > 90 then
+                createEntanglement(1, line - 500, y)
+                for k = 0, 2 do placeMine2(line - 900 + k * 90 + randNbr(50), y + randNbr(60) - 30, k == 1 and "betty" or "APMine") end
+            end
+        end
+        for i, d in ipairs(foes) do
+            if i <= 3 then stand(d, 3000 + randNbr(150), 200 + i * 80)
+            elseif i <= 5 then stand(d, line + 260, 180 + i * 5)
+            elseif i <= 7 then stand(d, line + 260, 520 + i * 5)
+            elseif i <= #foes - 3 then stand(d, line, 60 + ((i - 7) * 97) % 620)
+            else stand(d, 6700 + randNbr(150), 200 + (i % 4) * 90) end
+        end
+    elseif m.type == "command" then
+        m.tent = 6000
+        W.tent(m.tent, 360)
+        for i, d in ipairs(foes) do
+            if i <= 3 then stand(d, 3200 + randNbr(150), 200 + i * 80)
+            else stand(d, m.tent - 260 + randNbr(420), 150 + ((i * 83) % 420)) end
+        end
+        createEntanglement(1, m.tent - 520, 180)
+        createEntanglement(1, m.tent - 520, 540)
+    elseif m.type == "drop" then
+        W.dropZone(m, foes, L)
+    elseif #foes > 0 then
+        groups(foes, 2600, L - 500)
+    end
+    -- (m.hq: co-op, what the units in it bring; where you wait for them there is no American tent to go to)
+    local tents = m.hq or { [unit.hq or "none"] = true }
+    if tents.own or tents.us and m.coop and at > 0 then
+        W.tent(at > 0 and at - 400 or 500, 520)
+    end
+    if tents.us and m.type ~= "command" and not (m.coop and at > 0) then
+        local x = t.minutes and at + 1500 or m.type == "bunker" and 6700 or L * 0.45
+        W.tent(x, 330)
+        for i = 1, math.min(4, #foes) do
+            if m.type ~= "bunker" then stand(foes[i], x + randNbr(300) - 150, 200 + i * 70) end
+        end
+    end
+    if t.tanks then spawnStuart() end -- (the Panzer IV, script_vehicles.lua)
+    if t.guns then -- (and a StuG; both stay for the whole push)
+        player.deployedVehicles[#player.deployedVehicles].operationalTimer = 1200
+        spawnM10()
+        player.deployedVehicles[#player.deployedVehicles].operationalTimer = 1200
+        anounceStuff("Vorwärts! The whole company attacks!")
+    end
+
+    W.gifts(m, friend, at)
+    if not m.coop then player.bcModReplacement = (player.bcModReplacement or 0) + (unit.replace or 0) end
+    if unit.faust and not m.coop then
+        for i = 1, 6 do player.deployedTroops[i].lootFaust = 1 end
+    end
+    if own then own.field(m, foes) end
+    -- (nobody wins these by walking past them)
+    if t.noLine then player.endLine = 99999 end
+    if m.type == "drop" then
+        W.jump(m)
+        anounceStuff("Clear the drop zone!")
+    end
+    if t.minutes then anounceStuff("Hold the trench for " .. t.minutes .. " minutes!")
+    elseif m.type == "command" then anounceStuff("Take the American HQ!") end
+end
+
+local vanillaGo = menu_goButton
+function menu_goButton(...)
+    local m = W.mission()
+    local fresh = m and player.ui_gameStarted ~= 1
+    if fresh then
+        player.ui_mapReset, player.flanking = 1, 0
+        player.endLine = W.TYPES[m.type].len
+    end
+    local results = { vanillaGo(...) }
+    if on() then W.enlistSquad() end
+    if fresh and player.gameState == 0 then W.setField(m) end
+    return unpack(results)
+end
+
+-- ---------------------------------------------------------------- while it is fought
+-- Won by the game's own rule (every man past the end line), with the line brought to them.
+local function win(m)
+    m.done = true
+    if m.coop then m.won = true return end -- (mnb_coop ends the battle)
+    local first
+    for i = 1, 6 do
+        local d = player.deployedTroops[i]
+        if d and mine(d) and d.dead ~= 1 then
+            d.x = math.max(d.x, 600) -- (short of 300 the game sees a retreat)
+            d.targetx, d.targety = d.x, d.y
+            first = math.min(first or d.x, d.x)
+        end
+    end
+    if first then player.endLine = first - 150 end
+end
+W.win, W.harden, W.stand = win, harden, stand
+
+-- Lost although men are standing: said first, then the game's own end of a lost mission (its retreat, urb_engine.lua ~6740).
+function W.fail(m, why)
+    if m.failed then return end
+    m.failed = m.clock + 4
+    anounceStuff(why)
+end
+local function lose(m)
+    if m.coop then m.lost = true return end -- (the same)
+    player.ui_mapReset, player.ui_sack = 0, 1
+    postMissionAdmin()
+    pcall(love.audio.stop)
+    if player.option_music == 1 then pcall(function() squadLost:clone():play() end) end
+    menuPage = 5
+end
+
+function W.friendsFollow()
+    local front = 0
+    for _, d in ipairs(player.deployedTroops) do
+        if mine(d) and living(d) then front = math.max(front, d.x) end
+    end
+    if front == 0 then return end
+    for _, d in ipairs(player.deployedTroops) do
+        if d.gsBehind and living(d) then -- (the man the SS guard: a good way back)
+            if idle(d) and (d.x < front - 700 or d.x > front - 250) then d.targetx = math.max(60, front - 450) end
+        elseif d.faction == "allied" and d.gsWarMan and not mine(d) and living(d) and d.pinned == 0
+            and (idle(d) and d.x < front - 260 or (d.targetx or 0) > front + 200) then -- (the game sends them ahead by itself)
+            d.targetx = math.max(60, front - 160 + randNbr(260))
+            d.targety = math.max(40, math.min(680, d.y + randNbr(120) - 60))
+        end
+    end
+end
+
+-- The company in a Blitz goes forward by itself, in short rushes, up to AHEAD px in front of your squad: it doesn't
+-- win or die at the far end without you. Whoever has an American in reach mostly stays and fires.
+W.AHEAD = 450
+function W.pushOn(clock)
+    local front, foes = 0, {}
+    for _, d in ipairs(player.deployedTroops) do
+        if mine(d) and living(d) then front = math.max(front, d.x)
+        elseif d.faction == "axis" and living(d) and d.health > 10 then foes[#foes + 1] = d end
+    end
+    if front == 0 then return end
+    local limit = front + W.AHEAD
+    for _, d in ipairs(player.deployedTroops) do
+        local friendly = d.faction == "allied" and d.gsWarMan and not mine(d) and living(d)
+        -- (the game sends its own soldiers forward too, without looking back)
+        if friendly and (d.targetx or 0) > limit then d.targetx = limit - randNbr(120) end
+        if d.gsBehind and living(d) then
+            if idle(d) and (d.x < front - 700 or d.x > front - 250) then d.targetx = math.max(60, front - 450) end
+        elseif friendly and clock % 2 == 0 and d.pinned == 0 and idle(d) then
+            local near = false
+            for _, f in ipairs(foes) do
+                if math.abs(f.x - d.x) < 420 and math.abs(f.y - d.y) < 420 then near = true break end
+            end
+            if randNbr(100) <= (near and 12 or 55) then
+                local to = d.x < front - 400 and front - 200 + randNbr(300) or math.min(d.x + 90 + randNbr(170), limit)
+                if to > d.x + 40 then
+                    d.targetx = to
+                    d.targety = math.max(40, math.min(680, d.y + randNbr(120) - 60))
+                end
+            end
+        end
+    end
+end
+
+function W.second(m)
+    local t, level = W.TYPES[m.type], W.LEVELS[m.level]
+    m.clock = m.clock + 1
+    for _, d in ipairs(player.deployedTroops) do
+        if d.faction == "axis" and not d.gsWarMan then harden(d, level) end -- (the game's own counterattacks)
+    end
+    if m.done then return win(m) end -- (again: a replacement may have walked in behind the line since)
+    if m.failed then
+        if m.clock >= m.failed then lose(m) end
+        return
+    end
+    W.conditionSecond(m)
+    if W.OWN[m.type] then
+        W.OWN[m.type].second(m)
+        if not m.done and m.clock % 3 == 0 then W.friendsFollow() end
+        return
+    end
+    if t.minutes then
+        player.immobility = -240 -- (standing still is the order: no counterattack for it on top)
+        local total = t.minutes * 60
+        local all = W.count(m)
+        local waves = math.ceil(all / 4)
+        local due = 30 + m.waves * (total - 110) / math.max(1, waves - 1)
+        if m.waves < waves and m.clock >= due then
+            m.waves = m.waves + 1
+            local before = (m.waves - 1) * 4
+            local n = math.min(4, all - before)
+            local y = 120 + randNbr(300)
+            for k = 1, n do
+                spawnAxisTroops(3200 + randNbr(150), y + k * 45, "frontal")
+                local d = player.deployedTroops[#player.deployedTroops]
+                harden(d, level)
+                -- (the last to come are the commandos)
+                if checkBc(56) and before + k > all - W.SQUAD then
+                    d.tag = "axis"
+                    G.makeCommando(d, before + k == all)
+                end
+            end
+        end
+        local left = total - m.clock
+        if left > 0 and left % 60 == 0 then anounceStuff(left / 60 .. (left == 60 and " minute left" or " minutes left")) end
+        if left <= 0 then
+            anounceStuff("You are relieved!")
+            win(m)
+        end
+    elseif m.type == "command" then
+        local guards, inside, stands = 0, false, false
+        for _, f in ipairs(player.groundType) do -- (the tent's floor, what inHQTent looks for)
+            if f.name == "wood" and f.cover == 15 and math.abs(f.x + (f.width or 0) / 2 - m.tent) < 100 then stands = true end
+        end
+        -- Blown up (a stray shell, the owner's run 2026-12-23): it counts as taken by whoever holds its place
+        if not stands and not m.gone then
+            m.gone = true
+            anounceStuff("Their HQ is blown up! Clear the place and hold it")
+        end
+        for _, d in ipairs(player.deployedTroops) do
+            if living(d) and d.health > 10 then
+                if d.faction == "axis" and math.abs(d.x - m.tent) < 500 then guards = guards + 1
+                elseif mine(d) and math.abs(d.x - m.tent) < 200 and (m.gone or inHQTent(d)) then inside = true end
+            end
+        end
+        m.inside = inside and guards == 0 and m.inside + 1 or 0
+        if m.inside == 1 then anounceStuff(m.gone and "Hold this place!" or "Hold the tent!") end
+        if m.inside >= 10 then
+            anounceStuff(m.gone and "The HQ is no more!" or "The HQ is ours!")
+            win(m)
+        end
+    elseif m.type == "drop" then
+        player.immobility = -240 -- (the fight is here: no counterattack from the game's far end)
+        if W.dropSecond(m) then win(m) end
+    elseif t.tanks and (m.clock == 90 or t.guns and m.clock == 210) then
+        spawnPanzer() -- (theirs: a Sherman)
+    end
+    if t.more and t.more[m.clock] then
+        for i = 1, t.more[m.clock] do friend(m.friend, 40 + randNbr(80), 60 + i * 110) end
+        anounceStuff("More of our men are coming up!")
+    end
+    if m.type == "blitz" then
+        W.pushOn(m.clock)
+    elseif m.type ~= "drop" and m.clock % 3 == 0 then
+        W.friendsFollow()
+    end
+end
+
+local lastTime
+local vanillaUpdate = love.update
+function love.update(...)
+    local results = { vanillaUpdate(...) }
+    if type(player) == "table" and not on() and player.gameState == 0 and G.inGermanCampaign() then hideRoles() end -- (co-op)
+    if type(player) == "table" and on() then
+        if player.gameState == 0 then
+            hideRoles()
+            local m = W.mission()
+            if m and m.clock and m.air then W.inTheAir(m) end
+            -- a replacement walks in from x 50, and short of 300 the game takes a man for a runaway: with
+            -- nobody else standing that was a mission lost
+            for i = 1, m and 6 or 0 do
+                local d = player.deployedTroops[i]
+                if d and d.dead ~= 1 and d.x < 310 and (d.targetx or 0) > 310 then d.x = 310 end
+            end
+            if m and m.clock and player.missionTime ~= lastTime then
+                lastTime = player.missionTime
+                W.second(m)
+                W.enlistSquad() -- (a replacement who walked in)
+            end
+        end
+    end
+    return unpack(results)
+end
+
+return W

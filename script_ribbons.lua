@@ -6,7 +6,7 @@
 -- (urb_engine ~8170, ~44288; drawFiles ~2940). The Classic ribbons are 61-87, 106 and
 -- 107 (isMNB2Rib). While the Wehrmacht side is chosen (main menu: player.gsWantSide;
 -- in Classic: player.gsSide, script_side.lua) those globals hold German decorations;
--- on the U.S. Army side the game's own come back. Campaign ribbons are left alone.
+-- on the U.S. Army side the game's own come back. The campaign's are in script_warRibbons.lua.
 --
 -- What each ribbon is for and what it does stays the game's; only the words that name
 -- a side's units change in the texts. The pictures are drawn here, in the game's
@@ -637,6 +637,11 @@ G.RIBBONS = {
         desc = "\n Hold the Eichenlaub, then reach wave 300 in one game\n with at most 1 deploy per 4 waves (a squad is one).\n Free Fallschirmjäger drop!!",
         draw = function() knightsCross(true) end },
 }
+-- for the campaign's ribbons (script_warRibbons.lua)
+G.RIBBON_KIT = { S = S, W = W, H = H, CX = CX, CY = CY, color = color, darker = darker, cloth = cloth, disc = disc,
+    wreath = wreath, crossedSwords = crossedSwords, lightning = lightning, diamond = diamond,
+    BRONZE = BRONZE, SILVER = SILVER, GOLD = GOLD, FIELD = FIELD, FLYERS = FLYERS, IRON_CROSS = IRON_CROSS,
+    SERVICE = SERVICE, SIGNALS = SIGNALS, LEMON = LEMON }
 G.RIBBONS[68].desc = "\n Face 100 deployments of special troops\n  (Rangers or Airborne). +1 tp to maximum"
 
 -- ---------------------------------------------------------------- pictures

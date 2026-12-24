@@ -33,6 +33,13 @@ function love.load()
     end
     love.load()
     local G = germanSide
+    -- (the main menu has one switch: it turns the campaign and Classic, script_warPages.lua P.side)
+    local campaignOnly = G.chooseCampaign
+    local function choose(side)
+        if not campaignOnly(side) then return false end
+        G.choose(side, true)
+        return true
+    end
     G.makeGunPictures = function() return true end -- (no pictures here; without them no gun is swapped)
     local function frames(n, dt) for _ = 1, n do love.update(dt or 1 / 30) end end
     -- to the main menu, past the logo
@@ -53,14 +60,14 @@ function love.load()
     player.ribs = { 28 }
     player.option_volume, player.maxWave = 3, 42
     local recruitText = specTxt_
-    check(G.chooseCampaign("german"), "the German campaign is chosen")
+    check(choose("german"), "the German campaign is chosen")
     frames(2)
     check(G.campaignSide() == "german" and G.active(), "and it is the one played")
     check(player.gainz == 2 and player.dayz == 2 and player.landed == 1, "it starts after Omaha: " .. player.gainz)
     -- (a battle condition can give a new profile 100 XP: bcModXpGift)
     check(player.experience <= 100 and #player.ribs == 0, "a career of its own: " .. tostring(player.experience)
         .. " xp, ribbons " .. table.concat(player.ribs, ","))
-    check(player.option_volume == 3 and player.maxWave == 42, "the options and the Classic numbers are shared")
+    check(player.option_volume == 3 and player.maxWave == 0 and player.gsMirror.maxWave == 42, "the options are shared, the American Classic numbers kept aside")
     check(squadNames() ~= usNames, "other men: " .. squadNames())
     check(specTxt_ ~= recruitText and officer_skillText_3:match("Panzer IV"), "German texts")
     local disk = onDisk()
@@ -153,7 +160,7 @@ function love.load()
     check(menuPage == 1, "back on the main menu")
 
     -- ---------------------------------------------------------------- the other side and back
-    check(G.chooseCampaign("us"), "back to the American campaign")
+    check(choose("us") and player.maxWave == 42, "back to the American campaign")
     frames(2)
     check(not G.active() and player.gainz == 1 and player.experience == 1234 and player.kills == 77, "it is as it was left")
     check(squadNames() == usNames and player.deployedTroops[1].weapon.tag == usGarand, "the same men, the same guns")
@@ -161,13 +168,13 @@ function love.load()
     check(#player.ribs == 1 and player.ribs[1] == 28, "its own ribbons")
     check(onDisk().gsCampaignSide == nil and onDisk().gsCampaign == nil and onDisk().gsOtherCampaign.gainz == 4, "and on disk")
     check(ProfileStore.load(SLOT).gsCampaign == nil, "it loads as the American one")
-    G.wantedCampaign = "german" -- (QuarterMaster's page)
+    check(choose("german"), "and to the German one again")
     frames(2)
-    check(G.campaignSide() == "german" and player.gainz == 4 and G.wantedCampaign == nil, "the option brings the German one back")
+    check(G.campaignSide() == "german" and player.gainz == 4, "as it was left")
 
     -- ---------------------------------------------------------------- Classic and Mazocore from it
     menu_classicButton()
-    check(player.gameType == 1 and player.gsCampaign == nil and not G.active(), "Classic opens as itself, the U.S. side")
+    check(player.gameType == 1 and player.gsCampaign == nil and G.active(), "Classic opens as itself, on the same side")
     player.maxWave = 60
     menuPage = 13
     menu_backButton()

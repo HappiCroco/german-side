@@ -713,6 +713,13 @@ engine.
       counter battery and HQ, taunt and yield, the Brandenburgers, the end letter; the misses are the
       Avenger star; Kampfgeist's icon the Iron Cross.
     - Wounded Americans (1-10 health) can be taken prisoner ("Gefangen!", G.SPOILS.captureWounded).
+32. **0.22.5, not released: the Gebüsch is a hedge, and no more rockets at bushes** (2026-12-22; owner: random and 5 TP while
+    the Americans "mag dump their Panzerfausts on the bushes").
+    - Always 3 bushes in a row up the field, no gap to see through, about 150 px; weak cover (35%), each bush takes 2 blasts
+      (script_build.lua G.HEDGE). Still 5 TP. Bushes planted before keep the old rules.
+    - The game's attackers fire a launcher or throw a grenade at a man in a bush nearly every time (forestFighting,
+      certain from tension 50; Molotovs always). On your men they get the odds of the open now: Panzerfaust 100% -> about 10%
+      a decision (tests/buildGame). Holds for the map's own bushes too.
 31. **0.22.4: an American through your line has trench mode's icon** (2026-12-22; owner): the gold star (rarity3) in place of the
     Avenger perk's (script_names.lua G.MISS_ICON). In trench mode the two sides' icons trade places.
 30. **0.22.3: the Americans blew up their own bunkers** (2026-12-22): the game's palisadeDemolish has any attacker with a shovel

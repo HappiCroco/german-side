@@ -48,7 +48,7 @@ local OWN = {
     incendiaryTalk = GENERIC, mortarTalk = GENERIC, apTalk = GENERIC, flamerTalk = GENERIC, hawkEyeTalk = GENERIC,
     medicHeal = GENERIC, placingBangalore = GENERIC, sapperBuild = GENERIC, trenchBuild = GENERIC,
     trenchBuildTension = GENERIC, barrBuild = GENERIC, barrBuildTension = GENERIC, mineDisarmed = GENERIC,
-    rangerUp = GENERIC, grab = GENERIC, loot = GENERIC,
+    rangerUp = GENERIC, grab = GENERIC, loot = GENERIC, frenchDismount = GENERIC,
     -- talk with no German counterpart: silent
     sargeFun = false, sargeBabysit = false, sargeSmoking = false, sargeSmoke = false, promotion = false,
     vetSaveVoice = false, badKarma = false, crateJoke = false, crateSpawn = false, supply = false, supplyGuy = false,
@@ -245,6 +245,7 @@ local function readModFile(rel)
     end
     if modLibrary and modLibrary.readModFile then return modLibrary.readModFile("german-side", rel, true) end
 end
+G.readModFile = readModFile -- (script_conditions.lua: the pictures)
 
 G.OWN_LINE_PITCHES = { 1.0, 0.94, 1.05, 0.97, 1.08, 0.91, 1.02, 0.96, 1.06, 0.99, 1.03, 0.95, 1.07, 0.93, 1.01 }
 local recorded = {} -- bank -> list of SoundData (false: none)
@@ -293,7 +294,8 @@ end
 
 local saved = nil -- global name -> the game's own sound, while swapped
 
-local function swapIn()
+-- germanEnemies: the ones shooting at you are Germans too (script_warAlliance.lua), and keep the game's voices
+local function swapIn(germanEnemies)
     saved = {}
     local function keep(name)
         if saved[name] == nil then saved[name] = rawget(_G, name) or false end
@@ -327,7 +329,9 @@ local function swapIn()
         local mine = banks[us] and #banks[us] > 0 and G.ownLines(us, #banks[us])
         if mine then fill(us, mine) end
     end
-    for de, us in pairs(ENEMY) do fill(de, banks[us]) end
+    if not germanEnemies then
+        for de, us in pairs(ENEMY) do fill(de, banks[us]) end
+    end
     for us, spec in pairs(OWN_SINGLE) do
         if rawget(_G, us) ~= nil then
             local list = spec and banks[spec[1]]
@@ -382,10 +386,13 @@ local function swapOut()
 end
 
 -- swapped while a Classic match is on, put back when it isn't
+local swappedFor = nil
 function G.updateVoices()
     local want = G.active and G.active()
+    if want and saved and swappedFor ~= (G.germanEnemies or false) then swapOut() end
     if want and not saved then
-        swapIn()
+        swappedFor = G.germanEnemies or false
+        swapIn(swappedFor)
     elseif not want and saved then
         swapOut()
     end
