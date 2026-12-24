@@ -125,11 +125,11 @@ function love.load()
     local low = G.plantBushes(1000, 720)
     check(#top == 3 and top[1].y == 20 and #low == 3 and low[3].y == 700, "at the field's edge the whole hedge is still on it")
 
-    -- Feldgendarmerie on a road: each wave, 10% for a Feldgendarm on a road whose own vehicle is
-    -- gone. (The weight roll gives its top: the last in the pool, the Flakpanzer, made through
-    -- script_vehicles.lua's G.spawnOwnMachine.)
+    -- Feldgendarmerie on a road: each wave, one roll (5% for one man) for those on a road whose own
+    -- vehicle is gone. (`rolls` are the percent rolls; the others give their top: the last man waiting, and
+    -- the last vehicle in the pool, the Flakpanzer, made through script_vehicles.lua's G.spawnOwnMachine.)
     G.spawnOwnMachine = function(tag)
-        table.insert(player.deployedVehicles, { tag = tag, faction = "allied", x = 300, y = 300, driver = 1, gunner = 1 })
+        table.insert(player.deployedVehicles, { tag = tag, faction = "allied", x = 300, y = 300, driver = 1, gunner = 1, health = 400 })
         return player.deployedVehicles[#player.deployedVehicles]
     end
     local tanks = 0
@@ -149,10 +149,10 @@ function love.load()
     -- the game's 251 at your line and a gun: no longer in his way
     player.deployedVehicles = { { tag = "halfTrack", faction = "allied", x = 1000, y = 300, driver = 1, gunner = 1, health = 300 },
         { tag = "fifty", faction = "allied", x = 1100, y = 300, driver = 0, gunner = 1, health = 100 } }
-    rolls = { 11 }
-    check(G.feldRoads() == 0, "a roll of 11: nothing this wave (10%)")
-    rolls = { 10 }
-    check(G.feldRoads() == 1, "a roll of 10: a vehicle, the 251 and a gun near him or not")
+    rolls = { 6 }
+    check(G.feldRoads() == 0, "a roll of 6: nothing this wave (5%)")
+    rolls = { 5 }
+    check(G.feldRoads() == 1, "a roll of 5: a vehicle, the 251 and a gun near him or not")
     local veh = player.deployedVehicles[#player.deployedVehicles]
     check(#player.deployedVehicles == 3 and veh.tag == "flakPanzer" and veh.x == 1000 and veh.targetx == 1000
         and (veh.y == -150 or veh.y == 870) and veh.targety >= 200 and veh.operationalTimer == 999 and veh.gsFeldOf == 7,
@@ -188,6 +188,17 @@ function love.load()
     check(G.feldRoads() == 1 and player.deployedVehicles[#player.deployedVehicles].tag == "churchill",
         "the Churchill call: your Tiger")
     G.spawnOwnMachine = own
+    -- one roll a wave for all who wait, a little better for each man, never above 15%, for one vehicle
+    check(G.feldChance(0) == 0 and G.feldChance(1) == 5 and G.feldChance(2) == 7 and G.feldChance(6) == 15 and G.feldChance(20) == 15,
+        "5% for one, 2 more for each other, 15 at most")
+    player.deployedVehicles, player.deployedTroops = {}, {}
+    for i = 1, 10 do
+        player.deployedTroops[i] = { faction = "allied", playerControlled = 1, gsGroup = "feld", dead = 0, health = 150, x = 1000, y = 300, id = 20 + i }
+    end
+    rolls = { 16 }
+    check(G.feldRoads() == 0, "ten on the road, a roll of 16: nothing")
+    rolls = { 15 }
+    check(G.feldRoads() == 1 and #player.deployedVehicles == 1 and player.deployedVehicles[1].gsFeldOf == 30, "a roll of 15: one vehicle, one man's")
 
     -- the game's buildings: its own builders, run apart from the map, moved to the click
     player.buildings, player.lootables, player.forest, player.placeables = {}, {}, {}, {}

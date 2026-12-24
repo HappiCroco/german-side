@@ -36,7 +36,7 @@ through to them.
   | Volkssturm | 2 | 3 | old men and boys with Panzerfausts: half health and morale; a dead one may bring 4 more, they follow better troops |
   | Volksgrenadier | 3 | 4 | late-war infantry, many with assault rifles |
   | Luftwaffe | 3 | 3 | airmen on foot: tougher, poorer shots, they hold fast and steady the men round them |
-  | Feldgendarmerie | 4 | 2 | military police: very tough; each may wave in one vehicle of his own (tanks too) from a road |
+  | Feldgendarmerie | 4 | 2 | military police: very tough; on a road they may wave in a vehicle (tanks too), one a wave at most and one per man |
   | Jäger | 4 | 3 | light infantry: quick, sharp-eyed |
   | Fallschirmjäger | 5 | 3 | paratroopers: tougher, better shots and guns |
   | Brandenburger | 6 | 2 | commandos: endless grenades, hard to pin down |

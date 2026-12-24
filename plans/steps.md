@@ -812,6 +812,11 @@ engine.
       what was paid, G.atRecordedPrice).
     - Left for Croco: Trench mode (as it is), ribbons 9-13 (1.0's new Classic ribbons, US names), the
       side switch's place in the game's menu, the scoped G43's 1.0 sniper bonus (accepted for now).
+- 2026-12-24, the Feldgendarmerie's road (owner: "too many free vehicles", price kept at 4 TP): one roll a wave for all who
+  wait on a road, 5% + 2% per further man, 15% at most (G.feldChance; 10 / 3 / 25 was offered first, the owner took the lower
+  one), for one vehicle; it was 10% for each man. A vehicle is worth 9-10 TP on average. In 50 waves, each vehicle lasting 10:
+  2 men 5.5 -> 2.9, 4 men 11 -> 4.7, 10 men 28 -> 7.5. Next levers: these three numbers, fewer tanks, or tanks only later in
+  the game. The campaign's Feld have no road rolls.
 - 2026-12-24 (owner: tree see-through belongs with this side's tree tactics, and should notice if it is already there):
   script_trees.lua, Happi Fixes' treeGhosts for the German side only. With Happi Fixes loaded it does nothing, also when
   that option is off (the player's choice). Its two patches sit inside the forest loop, Happi's around it: QuarterMaster's

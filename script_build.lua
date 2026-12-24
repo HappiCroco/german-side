@@ -27,10 +27,12 @@
 -- A building or ruin can't go on top of another one; trees and rocks under it are cleared.
 -- Feldgendarmerie on a road (owner, 2026-12-17: he should be able to pull in a Panther): each
 -- Feldgendarm has one vehicle at a time (owner, 2026-12-18: "one vehicle per feld is really
--- interesting"; push it to the front as you like). Each wave, a Feldgendarm of yours standing on
--- a road (the map's or yours), not pinned or burning, whose own vehicle is gone (knocked out or
--- off the field) has FELD_ROAD.chance % to wave in another. It drives in along the road from the
--- top or the bottom and stops on the field, yours for free. (Until 2026-12-18 the game's own
+-- interesting"; push it to the front as you like). Those who wait for one: standing on a road (the
+-- map's or yours), not pinned or burning, their own vehicle gone (knocked out or off the field).
+-- Each wave there is one roll for all of them together, a little better the more they are
+-- (G.feldChance), for one vehicle. (Until 2026-12-24 every man rolled his own 10%: ten men on a road
+-- were a vehicle a wave, a third of them tanks; owner: "too many free vehicles".) It drives in along
+-- the road from the top or the bottom and stops on the field, yours for free. (Until 2026-12-18 the game's own
 -- rule, feldAI ai.lua ~8844: any crewed vehicle of yours within 1000 px stopped him. On the
 -- attackers' side that is rare; on yours the 251 at your line and every gun you call is one, so
 -- he almost never called.)
@@ -125,7 +127,8 @@ end
 -- the motorbike, Benz and horse cart (owner: no use for the first two, the cart "pretty crazy"),
 -- weighted so a tank (StuG, Panzer IV, Panther, Tiger, Flakpanzer: the US calls come as your
 -- German tanks, script_vehicles.lua) is about 1 call in 3, as in the game. The Puma comes empty.
-G.FELD_ROAD = { range = 100, chance = 10,
+-- chance: a wave's % with one man waiting; each: more for every other one; most: never above.
+G.FELD_ROAD = { range = 100, chance = 5, each = 2, most = 15,
     vehicles = { { "spawnJeep", 3 }, { "spawnM20", 2 }, { "spawnAmbulance", 2, one = "numberOfAmbulance" },
         { "spawnHalfTrack", 2, one = "numberOfHalfTrack" }, { "spawnGreyHound", 2 },
         { "spawnM10", 1 }, { "spawnStuart", 1 }, { "spawnSherman", 1 }, { "spawnChurchill", 1 },
@@ -730,24 +733,29 @@ local function roadUnder(d)
     return nil
 end
 
--- each wave, each Feldgendarm on a road whose own vehicle is gone rolls FELD_ROAD.chance %
+-- the chance (%) of a vehicle this wave with `men` Feldgendarmen waiting for one
+function G.feldChance(men)
+    local F = G.FELD_ROAD
+    return men > 0 and math.min(F.most, F.chance + F.each * (men - 1)) or 0
+end
+
+-- each wave, one roll for all the Feldgendarmen on a road whose own vehicle is gone; one of them gets it
 function G.feldRoads()
     if not on() or type(player.road) ~= "table" or type(player.deployedVehicles) ~= "table" then return 0 end
-    local F, made = G.FELD_ROAD, 0
+    local waiting = {}
     for _, d in ipairs(player.deployedTroops) do
         if ours(d) and d.gsGroup == "feld" and (d.dead or 0) == 0 and type(d.x) == "number" then
             local road = (tonumber(d.health) or 0) > 10 and (tonumber(d.onFire) or 0) <= 0
                 and (tonumber(d.pinned) or 0) <= 0 and roadUnder(d)
-            if road and not hasOwnVehicle(d) and randNbr(100) <= F.chance then
-                local veh = G.feldVehicle(road)
-                if veh then
-                    veh.gsFeldOf = feldKey(d)
-                    made = made + 1
-                end
-            end
+            if road and not hasOwnVehicle(d) then waiting[#waiting + 1] = { man = d, road = road } end
         end
     end
-    return made
+    if #waiting == 0 or randNbr(100) > G.feldChance(#waiting) then return 0 end
+    local w = waiting[randNbr(#waiting)]
+    local veh = G.feldVehicle(w.road)
+    if not veh then return 0 end
+    veh.gsFeldOf = feldKey(w.man)
+    return 1
 end
 
 local vanillaSpawnWave = spawnMNB2Wave
