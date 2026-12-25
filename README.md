@@ -13,7 +13,8 @@ choose one of three missions: break out, hold a trench, counterattack, or one of
 Volksgrenadiers have a Blitz with a whole company and two tanks, the Volkssturm a tank hunt in a village, the Jäger an
 ambush on a convoy, the Feldgendarmerie a roadblock, the Luftwaffe a downed pilot to bring home, and the SS,
 Brandenburgers and Fallschirmjäger a line of bunkers, an American HQ or a paradrop into the middle of them. Winning holds the front or pushes it back, losing moves it
-toward Berlin. You can ask for three others, for a day and some ground.
+toward Berlin. A hard mission won counts as two patrols for your men's medals, a very hard one as three. You can ask for
+three others, for a day and some ground.
 In a war that goes on long enough, the SS or the Brandenburgers may become everyone's problem, the Americans' too. In co-op
 (Mud and Blood Co-op 1.14 or newer) the lobby has the same switch and a UNIT tab: everyone picks his own unit and
 has his own front. The host takes one of his three missions, and its end moves the front of everyone who was there. In a
@@ -36,7 +37,7 @@ through to them.
   | Volkssturm | 2 | 3 | old men and boys with Panzerfausts: half health and morale; a dead one may bring 4 more, they follow better troops |
   | Volksgrenadier | 3 | 4 | late-war infantry, many with assault rifles |
   | Luftwaffe | 3 | 3 | airmen on foot: tougher, poorer shots, they hold fast and steady the men round them |
-  | Feldgendarmerie | 4 | 2 | military police: very tough; on a road they may wave in a vehicle (tanks too), one a wave at most and one per man |
+  | Feldgendarmerie | 4 | 2 | military police: very tough; standing in the open on a road they may wave in a vehicle (tanks too), one a wave at most and one per man |
   | Jäger | 4 | 3 | light infantry: quick, sharp-eyed |
   | Fallschirmjäger | 5 | 3 | paratroopers: tougher, better shots and guns |
   | Brandenburger | 6 | 2 | commandos: endless grenades, hard to pin down |
@@ -60,6 +61,7 @@ through to them.
 - **Building:** roads, a big trench, a hedge of three bushes to hide in (5 TP, weak cover;
   a man inside can't be seen and can't see out; trees and bushes fade over your own men), and houses and ruins of the game's own (a shovel man and a toolbox man, or a
   pioneer), each with its own drawn icon. The manor is your staff HQ: officers inside count two ranks higher.
+  Nothing can be built right beside a road.
 - **Guns:** your men carry German guns and the gun menu sells them, at about half the game's prices (an MG 42 is 4).
   *Sturmausbildung* (the game's Ranger training) gives a man +5 combat and health, and a Kar98k in place of the plain
   rifle; a man with a better gun keeps it.

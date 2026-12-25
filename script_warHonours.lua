@@ -8,6 +8,7 @@
 -- 3. The letter home (includes/condolence) is written by the game, then put on the German side.
 -- 4. A sector's ribbon: the game gives it for being ahead of its calendar, which a German war has not. Here:
 --    a mission won there; the silver one for a HARD one or no man lost, the gold one for both.
+-- 5. Patrols: a HARD mission won counts as two of them, a VERY HARD one as three.
 -- The ribbons themselves are in script_warRibbons.lua.
 -- =========================================================
 germanSide = germanSide or {}
@@ -185,6 +186,30 @@ function W.giveRibbon(m, had)
     end
     ribs[#ribs + 1] = first + grade
     return first + grade
+end
+
+-- ---------------------------------------------------------------- 5. patrols
+-- (owner, 2026-12-25: a hard mission "worth more patrols", a very hard one 3, so the medals for them come sooner)
+-- What a mission won counts for, by its difficulty. The game counts one for each man at the start of every mission
+-- (bcChecks.lua ~593), won or lost: the rest is added here to those still alive.
+W.PATROLS = { 1, 1, 2, 3 }
+-- the game's medals for them, given at its finish line just before this (urb_engine.lua ~6636): patrols, name, picture
+local PATROL_MEDALS = { { 10, "Combat Veteran", 4 }, { 25, "Combat Expert", 5 }, { 50, "Combat Mastery", 6 } }
+
+function W.countPatrols(m)
+    local extra = (W.PATROLS[m.level] or 1) - 1
+    if extra <= 0 then return end
+    for _, d in ipairs(player.deployedTroops) do
+        if d.faction == "allied" and d.playerControlled == 1 and d.dead ~= 1 and (tonumber(d.health) or 0) > 0 then
+            d.patrols = (tonumber(d.patrols) or 0) + extra
+            for _, medal in ipairs(PATROL_MEDALS) do
+                if d.patrols >= medal[1] and type(d.awards) == "table" and not hasAward(d, medal[2]) then
+                    giveAward(d, medal[2], medal[3])
+                    d.maxSave = (tonumber(d.maxSave) or 0) + 1
+                end
+            end
+        end
+    end
 end
 
 return G

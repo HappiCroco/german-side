@@ -87,6 +87,8 @@ function love.load()
         "its ground the height of the field, no cover")
     check(player.tp == 17 and player.mnb2Build == 1 and player.mnb2BuildTotal == 1 and mousePrompt == 0, "3 TP, counted as a build")
 
+    player.road = {} -- (nothing else goes up beside it: checked further down)
+
     -- a drag doesn't build; no pioneer near: no build
     gsBuild_trenchButton(); mousePromptLock = 0
     selectionX, selectionY = 100, 100
@@ -188,6 +190,49 @@ function love.load()
     check(G.feldRoads() == 1 and player.deployedVehicles[#player.deployedVehicles].tag == "churchill",
         "the Churchill call: your Tiger")
     G.spawnOwnMachine = own
+    -- in the open only: not in cover, in a tree or under a cam net
+    for _, name in ipairs({ "underCover", "stepInTree", "underCamNet" }) do
+        for _, v in ipairs(player.deployedVehicles) do v.health = 0 end
+        _G[name] = function() return true end
+        rolls = { 1 }
+        check(G.feldRoads() == 0, name .. ": nothing")
+        _G[name] = nil
+    end
+    rolls = { 1 }
+    check(G.feldRoads() == 1, "in the open again: a vehicle")
+    -- nothing built beside a road: ours, then the game's own (its cam net, 42); a road or a mine may
+    local tp, planted = 20, #player.forest
+    player.tp, player.screenx = tp, 0
+    local function clickAt(prompt, x)
+        gameLog, mousePrompt, mousePromptLock, selectionX, selectionY = {}, prompt, 0, x, 300
+        love.mousereleased(x, 300, 1)
+        return gameLog[1]
+    end
+    clickAt(9103, 1140)
+    check(#player.forest == planted and player.tp == tp and said[#said]:find("close to a road"), "a hedge 140 px from the road: refused")
+    clickAt(9102, 1200)
+    check(#trenches == 1 and player.tp == tp, "the big trench, wide as it is, 200 px from it: refused")
+    said[#said + 1] = ""
+    check(clickAt(42, 900) == nil and mousePrompt == 0 and said[#said]:find("close to a road"), "the game's cam net 100 px from it: refused, no move")
+    check(clickAt(42, 1160) == "prompt 42" and clickAt(39, 1000) == "prompt 39", "160 px from it, and a mine on it: the game's own")
+    clickAt(9103, 1160)
+    check(#player.forest == planted + 3 and player.tp == tp - 5, "a hedge 160 px from it: planted")
+    -- a road laid through trees: they and a hedge's cover end up out of a Feldgendarm's reach
+    player.road, player.forest, player.groundType = {}, {}, {}
+    function roadClear(road) for _, t in ipairs(player.forest) do if math.abs(t.x - road.x) < 150 then t.x = road.x + 100 end end end
+    local tree, far = { x = 3010, y = 100, radius = 80 }, { x = 3400, y = 100, radius = 80 }
+    player.forest = { tree, far }
+    local hedge = G.plantBushes(2990, 400)
+    local bush = hedge[1]
+    for k = 1, 3 do hedge[k].cheeseID, player.groundType[k].cheeseID = k, k end -- (this test's dice give every one the same)
+    G.buildRoad(3000)
+    check(tree.x == 3180 and far.x == 3400 and bush.x == 3100 + bush.radius, "trees out of reach: " .. tree.x .. ", " .. bush.x)
+    local zone
+    for _, g in ipairs(player.groundType) do if g.cheeseID == bush.cheeseID and g.gsBush then zone = zone or g end end
+    check(zone and zone.x == bush.x - bush.radius, "the hedge's cover went with it")
+    player.road, player.screenx, trenches = { { name = "dirtRoad", x = 1000, y = 360 } }, 100, {}
+    function roadClear() end
+
     -- one roll a wave for all who wait, a little better for each man, never above 15%, for one vehicle
     check(G.feldChance(0) == 0 and G.feldChance(1) == 5 and G.feldChance(2) == 7 and G.feldChance(6) == 15 and G.feldChance(20) == 15,
         "5% for one, 2 more for each other, 15 at most")
@@ -202,7 +247,7 @@ function love.load()
 
     -- the game's buildings: its own builders, run apart from the map, moved to the click
     player.buildings, player.lootables, player.forest, player.placeables = {}, {}, {}, {}
-    player.deco, player.groundType, player.deployedTroops = {}, {}, {}
+    player.deco, player.groundType, player.deployedTroops, player.road = {}, {}, {}, {}
     local mapTree = { x = 5050, y = 300 } -- near where the game's builder puts its house
     local nearTree = { x = 1510, y = 300 } -- under the spot we click
     player.forest = { mapTree, nearTree }

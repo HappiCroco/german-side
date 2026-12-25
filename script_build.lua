@@ -28,7 +28,7 @@
 -- Feldgendarmerie on a road (owner, 2026-12-17: he should be able to pull in a Panther): each
 -- Feldgendarm has one vehicle at a time (owner, 2026-12-18: "one vehicle per feld is really
 -- interesting"; push it to the front as you like). Those who wait for one: standing on a road (the
--- map's or yours), not pinned or burning, their own vehicle gone (knocked out or off the field).
+-- map's or yours) in the open (G.inTheOpen), not pinned or burning, their own vehicle gone (knocked out or off the field).
 -- Each wave there is one roll for all of them together, a little better the more they are
 -- (G.feldChance), for one vehicle. (Until 2026-12-24 every man rolled his own 10%: ten men on a road
 -- were a vehicle a wave, a third of them tanks; owner: "too many free vehicles".) It drives in along
@@ -61,7 +61,7 @@ end
 
 G.BUILD = {
     { id = "road", label = "gsBuild_road", cost = 3, prompt = 9101, icon = "build_road", kind = "road",
-      tip = "Straße: a road across the field; Feldgendarmen on it may wave in a vehicle [3tp]" },
+      tip = "Straße: a road; Feldgendarmen in the open on it may wave in a vehicle [3tp]" },
     -- 16 (owner, 2026-12-17: it and the Alte Mauer "more pricier", good cover over a lot of
     -- ground): the game's trench is 4 TP for 200 px (mnb2Trench), this one spans the field
     { id = "trench", label = "gsBuild_trench", cost = 16, prompt = 9102, icon = "build_trench", kind = "trench",
@@ -260,14 +260,56 @@ local function addGround(x, y, width, length, name)
     return player.groundType[#player.groundType]
 end
 
+-- Nothing is built beside a road (owner, 2026-12-25: "a little bit of a no-no zone ... Feld should be fully exposed while
+-- trying to pull a vehicle in"): px to each side, more for what is wide. The game's own builds by their map-click
+-- numbers (main.lua ~5206-6815): wire, barricade, trench, bunkers, cam net, tent, dragon's teeth, obstacle, antenna,
+-- palisade, mortar pit, pillbox, radar, depot, entanglement, tobruk, defensive position. Mines and guns may go there.
+G.ROAD_CLEAR = 150
+local GAME_BUILDS = {}
+for _, n in ipairs({ 33, 34, 35, 36, 37, 42, 69, 71, 72, 73, 74, 75, 79, 95, 96, 98, 101, 104 }) do GAME_BUILDS[n] = true end
+local TRENCH_WIDTH = 220
+
+function G.nearRoad(x, clear)
+    for _, road in ipairs(player.road or {}) do
+        if type(road) == "table" and type(road.x) == "number" and math.abs(x - road.x) < (clear or G.ROAD_CLEAR) then return true end
+    end
+    return false
+end
+
+-- how far from a road one of our own builds stays: half of it past the Feldgendarmen's reach
+local function roadClearFor(b)
+    local width = b.kind == "trench" and TRENCH_WIDTH or tonumber(b.room) or 0
+    return math.max(G.ROAD_CLEAR, G.FELD_ROAD.range + width / 2)
+end
+
+-- The game's roadClear puts the trees in the way 100 px beside the road, where a Feldgendarm still counts as on it:
+-- they go on out of his reach, a hedge's cover with them.
+local function treesOffRoad(road, was)
+    for _, t in ipairs(player.forest or {}) do
+        local before = was[t]
+        if before then
+            local reach = G.FELD_ROAD.range + (tonumber(t.radius) or 60)
+            if math.abs(t.x - road.x) < reach then t.x = road.x + (t.x < road.x and -reach or reach) end
+            if t.cheeseID and t.cheeseID ~= 0 and t.x ~= before then
+                for _, g in ipairs(player.groundType) do
+                    if g.cheeseID == t.cheeseID then g.x = g.x + t.x - before end
+                end
+            end
+        end
+    end
+end
+
 -- a dirt road the height of the field at x, as the game lays its map roads
 function G.buildRoad(x)
+    local was = {}
+    for _, t in ipairs(player.forest or {}) do was[t] = t.x end
     player.road = player.road or {}
     player.groundType = player.groundType or {}
     local road = { name = "dirtRoad", x = x, y = 360, size = 10, rotation = 0, cheeseID = randNbr(9999999999), gsBuilt = true }
     player.road[#player.road + 1] = road
     addGround(x - 80, 0, 90, 720).cheeseID = road.cheeseID
     if type(roadClear) == "function" then pcall(roadClear, road) end
+    treesOffRoad(road, was)
     if type(player.deco) == "table" then
         for _ = 1, 30 do
             player.deco[#player.deco + 1] = { name = "roadPebble" .. randNbr(3), x = x + randNbr(160) - 80, y = randNbr(720),
@@ -510,10 +552,16 @@ function G.houseBuilders(x, y)
     return nil
 end
 
+local TOO_NEAR_ROAD = "Too close to a road"
+
 -- the armed build fired at world (wx, wy); true if it was built
 function G.placeBuild(b, wx, wy)
     if (tonumber(player.tp) or 0) < b.cost then
         if noTp then noTp() end
+        return false
+    end
+    if b.kind ~= "road" and G.nearRoad(wx, roadClearFor(b)) then
+        say(TOO_NEAR_ROAD)
         return false
     end
     local toolMan
@@ -566,14 +614,19 @@ end
 -- none of its buttons took the click either, we build.
 local function wrapRelease(nextHandler)
     return function(x, y, button, ...)
-        local b = BY_PROMPT[tonumber(mousePrompt) or 0]
-        if not b then return nextHandler(x, y, button, ...) end
+        local prompt = tonumber(mousePrompt) or 0
+        local b = BY_PROMPT[prompt]
+        -- (one of the game's own builds beside a road: the click is taken the same way, and refused)
+        local refused = not b and GAME_BUILDS[prompt] and on() and G.nearRoad(x + (player.screenx or 0))
+        if not b and not refused then return nextHandler(x, y, button, ...) end
         local fire = button == 1 and mousePromptLock == 0 and type(selectionX) == "number"
             and math.sqrt((x - selectionX) ^ 2 + (y - (selectionY or y)) ^ 2) < 25
         mousePromptLock = 1
         local results = { nextHandler(x, y, button, ...) }
-        if fire and buttoned == 0 and mousePrompt == b.prompt then
-            G.placeBuild(b, x + (player.screenx or 0), y + (player.screeny or 0))
+        -- (the game's own builds go through a man under the mouse, so their refusal does too)
+        if fire and (refused or buttoned == 0) and mousePrompt == prompt then
+            if refused then say(TOO_NEAR_ROAD)
+            else G.placeBuild(b, x + (player.screenx or 0), y + (player.screeny or 0)) end
             mousePrompt = 0
             buttoned = 1
         end
@@ -733,6 +786,11 @@ local function roadUnder(d)
     return nil
 end
 
+-- in the open: no cover, no tree or bush, no cam net over him (the game's own tests)
+function G.inTheOpen(d)
+    return d.inTree ~= 1 and not call("underCover", d) and not call("stepInTree", d) and not call("underCamNet", d)
+end
+
 -- the chance (%) of a vehicle this wave with `men` Feldgendarmen waiting for one
 function G.feldChance(men)
     local F = G.FELD_ROAD
@@ -746,7 +804,7 @@ function G.feldRoads()
     for _, d in ipairs(player.deployedTroops) do
         if ours(d) and d.gsGroup == "feld" and (d.dead or 0) == 0 and type(d.x) == "number" then
             local road = (tonumber(d.health) or 0) > 10 and (tonumber(d.onFire) or 0) <= 0
-                and (tonumber(d.pinned) or 0) <= 0 and roadUnder(d)
+                and (tonumber(d.pinned) or 0) <= 0 and G.inTheOpen(d) and roadUnder(d)
             if road and not hasOwnVehicle(d) then waiting[#waiting + 1] = { man = d, road = road } end
         end
     end

@@ -8,6 +8,7 @@ return function(T)
     if (os.getenv("STEPS") or ""):find("crews") then T.ORDER[#T.ORDER + 1] = "crews" end
     if (os.getenv("STEPS") or ""):find("trees") then T.ORDER[#T.ORDER + 1] = "trees" end
     if (os.getenv("STEPS") or ""):find("priest") then T.ORDER[#T.ORDER + 1] = "priest" end
+    if (os.getenv("STEPS") or ""):find("road") then T.ORDER[#T.ORDER + 1] = "road" end
     if T.coop then T.ORDER[#T.ORDER + 1] = "together" end
 
     local function toMenu()
@@ -224,6 +225,56 @@ return function(T)
         end
         G.treesBegin, G.treesEnd = begin, finish
         T.log[#T.log + 1] = "trees done"
+    end
+
+    -- a road laid through trees, and builds clicked beside it and clear of it (script_build.lua). STEPS=road
+    function STEPS.road()
+        toMenu()
+        if germanSide.chosenSide() ~= "german" then pick("german") end
+        clickOn("menu_classic")
+        rested()
+        clickOn("mnb2SubDeploy1")
+        T.untilTrue("the battle", 20, function() return player.gameState == 0 end)
+        T.seconds(1)
+        for i = #player.deployedTroops, 1, -1 do
+            if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end
+        end
+        local G, ox = germanSide, player.screenx
+        local x = ox + 640
+        player.forest, player.road, player.tp = {}, {}, 60
+        for i = 1, 6 do
+            player.forest[i] = { type = i % 2 == 0 and 6 or 1, x = x - 150 + i * 45, y = 60 + i * 80, size = 5, rotation = i, radius = i % 2 == 0 and 29 or 60 }
+        end
+        T.frames(3)
+        T.shot("road-before")
+        G.buildRoad(x)
+        for _, t in ipairs(player.forest) do check(math.abs(t.x - x) >= G.FELD_ROAD.range + t.radius, "a tree out of reach: " .. math.floor(t.x - x)) end
+        local mine = {}
+        for _, d in ipairs(player.deployedTroops) do if d.faction == "allied" and d.playerControlled == 1 then mine[#mine + 1] = d end end
+        local function click(prompt, dx)
+            for i, d in ipairs(mine) do d.x, d.y, d.targetx, d.targety, d.selected = x + dx, 330 + i * 12, x + dx, 330 + i * 12, false end
+            mousePrompt, mousePromptLock = prompt, 0
+            local nets = #player.buildings
+            T.click(640 + dx, 350)
+            T.frames(2)
+            return #player.buildings - nets, mousePrompt
+        end
+        local built, armed = click(42, 110)
+        check(built == 0 and armed == 0, "a cam net 110 px from the road: refused")
+        T.shot("road-refused")
+        check(click(42, -300) == 1, "300 px from it: built")
+        -- a man of yours on the road, in the open; then the net over him
+        local d = mine[1]
+        d.x, d.y, d.targetx, d.targety = x, 600, x, 600
+        T.frames(2)
+        check(G.inTheOpen(d), "a man on the road is in the open")
+        createMNB2CamNet(x, 600)
+        check(not G.inTheOpen(d), "not under a net")
+        mnb2MenuDisplay = 4
+        T.frames(3)
+        for _, b in ipairs(buttons) do if b.label == "gsBuild_road" then T.move(b.X - player.screenx + 20, b.Y - (player.screeny or 0) + 20) end end
+        T.frames(5)
+        T.shot("road-after")
     end
 
     -- the Campaign page: the switch, the units, the three missions, the briefing (script_warPages.lua).

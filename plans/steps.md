@@ -827,6 +827,12 @@ engine.
   script_trees.lua, Happi Fixes' treeGhosts for the German side only. With Happi Fixes loaded it does nothing, also when
   that option is off (the player's choice). Its two patches sit inside the forest loop, Happi's around it: QuarterMaster's
   own check shows no conflict. Test: tests/screens.lua STEPS=trees, with and without happi-fixes in MODS.
+- 2026-12-25 (owner: harder campaign missions worth more patrols, "like maybe 3"): W.PATROLS, a HARD one won counts 2, a
+  VERY HARD one 3, for the men still alive; lost ones count 1 as before (script_warHonours.lua, co-op too).
+- 2026-12-25 (owner: a no-build zone by the roads, "Feld should be fully exposed while trying to pull a vehicle in"):
+  G.ROAD_CLEAR, 150 px each side for the game's builds and ours, more for wide ones; mines and guns still go there. A
+  Feldgendarm in cover, in a tree or under a cam net doesn't count (G.inTheOpen: ruins of the map, other mods' sandbags). A
+  road you build pushes its trees out of his reach (the game's 100 px left them just inside it).
 
 ## Later
 - US-style enemy waves and support (the "brains" where the feel needs them).

@@ -331,11 +331,13 @@ function menu_goButton(...)
     return unpack(results)
 end
 
--- won: the sector's ribbon by the card's difficulty, as in a war alone (script_warHonours.lua), not the calendar's
+-- won: the patrols and the sector's ribbon by the card's difficulty, as in a war alone (script_warHonours.lua), not
+-- the calendar's
 local vanillaPost = postMissionAdmin
 function postMissionAdmin(...)
     local m = coopBattle() and type(player.gsSpecial) == "table" and player.gsSpecial
     local won, ribbons = player.ui_mapReset == 1, #player.ribs
+    if m and won then W.countPatrols(m) end
     local results = { vanillaPost(...) }
     if m and won and m.map then W.giveRibbon(m, ribbons) end
     return unpack(results)

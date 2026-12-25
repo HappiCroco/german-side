@@ -390,6 +390,7 @@ function postMissionAdmin(...)
     local mission = W.mission()
     local won = player.ui_mapReset == 1 -- (the game's own word for it, set just before)
     if mission then W.reportBoss(mission) end
+    if mission and won then W.countPatrols(mission) end -- (script_warHonours.lua)
     local ribbons = #player.ribs
     local results = { vanillaPost(...) }
     if mission then

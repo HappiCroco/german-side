@@ -161,6 +161,31 @@ function love.load()
 
     local page, front = fight("wehr", "breakout", function(_, s) if s > 20 then walk(player.endLine + 50) end end, 60)
     check(page == 4 and front == 65, "breakout won: the front at " .. tostring(front))
+    -- patrols by the difficulty: 1, 1, 2, 3 for a mission won, 1 for one lost; the medal the moment they reach 10
+    for level = 1, 5 do
+        local levels, lost = W.TYPES.breakout.levels, level == 5
+        W.TYPES.breakout.levels = { math.min(level, 4) }
+        local men, medals = {}, 0
+        fight("wehr", "breakout", function(_, s)
+            if s == 1 then
+                for i = 1, 6 do
+                    local d = player.deployedTroops[i]
+                    d.patrols, d.awards, d.maxSave = 8, {}, 0
+                    men[i] = d
+                end
+            elseif s > 3 then walk(lost and 100 or player.endLine + 50) end
+        end, 30)
+        W.TYPES.breakout.levels = levels
+        local want, ok = lost and 8 or 7 + W.PATROLS[level], true
+        for i = 1, 6 do
+            if men[i].dead ~= 1 then
+                ok = ok and men[i].patrols == want
+                if hasAward(men[i], "Combat Veteran") then medals = medals + 1 end
+                ok = ok and (hasAward(men[i], "Combat Veteran") == (want >= 10))
+            end
+        end
+        check(ok, "patrols at level " .. level .. ": " .. men[1].patrols .. " of " .. want .. ", " .. medals .. " medals")
+    end
     page, front = fight("wehr", "breakout", function(_, s) if s > 5 then walk(100) end end, 60)
     check(page == 5 and front == 60 + W.LOST, "turned back: lost, the front at " .. tostring(front))
     local most = 0
