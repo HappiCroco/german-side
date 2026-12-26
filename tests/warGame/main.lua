@@ -73,6 +73,24 @@ function love.load()
         local d = player.deployedTroops[1]
         if u.id == "ss" then check(d.maxHealth >= 140 and d.gsGroup == "ss", "an SS man: " .. d.maxHealth) end
         if u.id == "volks" then check(d.maxHealth <= 60, "a Volkssturm man: " .. d.maxHealth) end
+        -- the Brandenburgers alone throw their own grenades, also after the game has emptied them (dropLoot)
+        local yank = { x = d.x + 500, y = d.y, faction = "axis" }
+        for i = 2, 6 do player.deployedTroops[i].x, player.deployedTroops[i].y = d.x, d.y end
+        d.fragTimer = 0
+        dropLoot(d)
+        check(d.frags == 0 and G.campaignGrenade(d, yank) == (u.id == "brand"), u.id .. ": throws his own grenades?")
+        if u.id == "brand" then
+            check(d.frags > 0, "they never run out: " .. d.frags)
+            d.fragTimer = 5
+            check(not G.campaignGrenade(d, yank), "not right after a throw")
+            d.fragTimer, yank.x = 0, d.x + 200
+            check(not G.campaignGrenade(d, yank), "not at a man too near him")
+            yank.x, player.deployedTroops[2].x = d.x + 500, d.x + 400
+            check(not G.campaignGrenade(d, yank), "not beside one of your own")
+            player.deployedTroops[2].dead = 1
+            check(G.campaignGrenade(d, yank), "a dead one doesn't matter")
+            player.deployedTroops[2].dead, player.deployedTroops[2].x = 0, d.x
+        end
         d.promo, d.spec, specID = 1, "", d.id
         specClick("sniper")
         check((d.spec == "sniper") == (u.roles.sniper == true), u.id .. ": sniper " .. tostring(d.spec))
@@ -236,7 +254,7 @@ function love.load()
     page, front = fight("luft", "pilot", function(m)
         local pilot
         for _, d in ipairs(player.deployedTroops) do if d.id == m.pilot then pilot = d end end
-        if pilot then pilot.health = math.max(pilot.health, 60) walk(m.found and 640 or pilot.x) end
+        if pilot then pilot.health = m.found and 5000 or pilot.health walk(m.found and 640 or pilot.x) end -- (some seeds shot him on the way)
         if pilot and not m.found then for i = 1, 6 do player.deployedTroops[i].y, player.deployedTroops[i].targety = pilot.y, pilot.y end end
         if m.found then seen.found = true end
     end, 300)
@@ -471,6 +489,57 @@ function love.load()
         .. "He walked 2.00 miles with us.")
     check(text == "An American sniper fired from about 40 metres away. An American Sherman followed. We owe him a debt. "
         .. "He walked 3.22 kilometres with us.", "a letter: " .. text)
+    -- his death card: the day he fell is the war's, he is as old as he was, and the dates are always the same
+    local function dates(s) return table.concat({ G.deathCardDates(s) }, " ") end
+    for _, age in ipairs({ 17, 24, 61 }) do
+        for id = 1, 400 do
+            local bd, bm, by, d, m, y = G.deathCardDates({ name = "Graf", id = id, age = age, gsFell = 205 })
+            local old = y - by - ((bm > m or bm == m and bd > d) and 1 or 0)
+            if old ~= age or bd > 28 or bm > 12 then check(false, ("man %d, %d: born %d.%d.%d, %d at his death"):format(id, age, bd, bm, by, old)) break end
+        end
+    end
+    local _, _, _, d, m, y = G.deathCardDates({ name = "Graf", id = 7, age = 20, gsFell = 11 })
+    check(d == 17 and m == 6 and y == 1944, "the war's day 11 is 17 June 1944: " .. table.concat({ d, m, y }, "."))
+    check(dates({ name = "Graf", id = 7, age = 20, gsFell = 11 }) == dates({ name = "Graf", id = 7, age = 20, gsFell = 11 }), "the same card twice")
+    check(select(6, G.deathCardDates({ name = "Graf", age = 20, yearOfDeath = 1945 })) == 1945 and select(3, G.deathCardDates({ name = "Graf", age = 20, yearOfDeath = 1945 })) == 1925,
+        "one lost before the days were kept: the years only")
+    local letterOf = { name = "Graf", id = 7, awards = {}, patrols = 1, dateOfDeath = 3 }
+    require("includes/condolence").write(letterOf, nil, { witnesses = {}, comrades = {}, firing = {}, nearby = 0 }, "bleed", 10, 1, nil, player)
+    check(letterOf.gsFell == W.day(player), "the letter notes the war's day: " .. tostring(letterOf.gsFell))
+    -- the SS man's notice and the Brandenburger's censored letter, over every kind of death the game writes about
+    local Letter, warm, shown, read = require("includes/condolence"), {}, {}, 0
+    local KINDS = { { "shot", weapon = "m1" }, { "shot", weapon = "bar" }, { "vehicle", vehicle = "sherman" }, { "blast", explosive = "arty" }, { "fragment", explosive = "mortar" },
+        { "blast", explosive = "mine", attacker = "your son", friendly = true }, { "melee" }, { "flamer" }, { "molotov" }, { "wire" }, { "gas" }, { "crew", vehicle = "halfTrack" }, {} }
+    for _, unit in ipairs({ "ss", "brand" }) do
+        for n = 1, 260 do
+            local k = KINDS[n % #KINDS + 1]
+            local scene = { place = ({ "in a trench", "in the open", "in a room of a farmhouse" })[n % 3 + 1], comrades = n % 2 == 0 and { "C. Meier", "Schubert" } or {},
+                witnesses = {}, firing = {}, nearby = n % 2 * -2 + 2, underFire = n % 5 == 0 }
+            local wound = k[1] and { kind = k[1], weapon = k.weapon, vehicle = k.vehicle, explosive = k.explosive, attacker = k.attacker or (not k.vehicle and "a Wehrmacht soldier" or nil),
+                friendly = k.friendly, range = 40 + n, burst = 3, scene = scene, time = 1 } or nil
+            local s = { name = "Graf", id = n, gsGroup = unit, awards = {}, patrols = n % 20, kills = n % 7, hthKills = n % 3, shots = 40, hits = 12, longShot = 400, totalGround = 9000,
+                level = n % 11 + 1, spec = n % 9 == 0 and "officer" or "rifle", dateOfDeath = 3, serviceRecord = { timesDowned = n % 4, panics = n % 2 } }
+            local text = Letter.write(s, wound, scene, ({ "instant", "bleed", "burn", "?" })[n % 4 + 1], 30, n, nil, player)
+            text = Letter.finish(text, 3, { id = 5, name = "Lorenz", ago = 0 })
+            local body = text:gsub("^[^\n]*\n\n", "")
+            read = read + 1
+            if unit == "ss" then
+                for _, w in ipairs({ "sorry", "sympathy", "grieve", " I ", "proud", "affection", "family", "C. Meier", "Schubert", "Lorenz", "Graf", "your son threw", "nil" }) do
+                    if body:find(w, 1, true) then warm[#warm + 1] = w .. ": " .. body end
+                end
+                if not (body:find("three men we lost", 1, true) and body:find("proof of ancestry", 1, true) and body:find("went out on", 1, true)) then warm[#warm + 1] = "not whole: " .. body end
+                if G.ssNotice(s, text) ~= text then warm[#warm + 1] = "made twice" end
+            else
+                local open = G.censoredLetter(text):gsub("\1.-\2", "#")
+                for _, w in ipairs({ "He was in a trench", "He was in the open", "metres away", "C. Meier", "Schubert were", "fired his", "\1", "\2" }) do
+                    if open:find(w, 1, true) then shown[#shown + 1] = w .. ": " .. open end
+                end
+                if not open:find("#", 1, true) or not open:find("commanding officer", 1, true) then shown[#shown + 1] = "nothing censored: " .. open end
+            end
+        end
+    end
+    check(#warm == 0, read / 2 .. " SS notices, nothing warm in them: " .. #warm .. " " .. tostring(warm[1]))
+    check(#shown == 0, "Brandenburgers: where and how is under the bars: " .. #shown .. " " .. tostring(shown[1]))
     local ribs, casualty = player.ribs, player.casualty
     player.ribs, player.casualty = { 63, 34 }, 7
     local function won(map, level, lost)

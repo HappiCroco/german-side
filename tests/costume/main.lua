@@ -151,6 +151,50 @@ function love.load()
     end
     check(player.deco[1].name == "allied_dead" and player.deco[5].name == "axis_dead" and rawget(_G, "gsBodyvolks_dead") == nil,
         "the bodies keep the game's names outside the draw")
+    -- a Brandenburger's own grenades don't show, one he picked up does
+    grenadier.gsGroup = "brand"
+    drawState0()
+    check(seen.belts[1] == 0, "no stick grenade on a Brandenburger's belt")
+    grenadier.lootFrag = 1
+    drawState0()
+    check(seen.belts[1] == 1 and grenadier.lootFrag == 1, "but one he picked up, to throw with a right click")
+    grenadier.gsGroup, grenadier.lootFrag = nil, 0
+    -- your pioneers: a kit of their own in their unit's uniform, for the draw only, and no US pack
+    local wehr = { tag = "allied", faction = "allied", spec = "engy", state = "idle" }
+    local ssMan = { tag = "allied", faction = "allied", spec = "engy", state = "idle", gsGroup = "ss" }
+    local commander = { tag = "allied", faction = "allied", spec = "officer", state = "idle", gsGroup = "ss" }
+    local yank = { tag = "allied", faction = "allied", spec = "engy", state = "idle", gsYank = true }
+    local other = { tag = "allied", faction = "allied", spec = "engy", state = "idle", modularVariant = "someMod" }
+    local men, before, troopsThen = { wehr, ssMan, commander, yank, other, sapper }, drawState0, player.deployedTroops
+    local kits, packs = {}, {}
+    local vanilla = G.dressVehicles -- (called inside the draw: a look at the men while they are dressed)
+    G.dressVehicles = function()
+        for i, d in ipairs(men) do kits[i], packs[i] = d.modularVariant or "none", G.ownPack(d) end
+    end
+    player.deployedTroops = men
+    drawState0()
+    check(kits[1] == "none", "no engine: his unit's pictures, as before")
+    soldierKits = { gsPioneer_axis = {}, gsPioneer_ss = {} }
+    drawState0()
+    check(table.concat(kits, " ") == "gsPioneer_axis gsPioneer_ss none none someMod none", "the pioneers' kits: " .. table.concat(kits, " "))
+    check(packs[1] and packs[2] and not packs[4] and not packs[5] and not packs[6], "the game's pack stays off yours, and on the others")
+    wehr.spec = "sapper"
+    drawState0()
+    check(kits[1] == "gsPioneer_axis", "a sapper wears it too: " .. kits[1])
+    check(wehr.modularVariant == nil and ssMan.modularVariant == nil and other.modularVariant == "someMod" and ssMan.tag == "allied"
+        and not G.ownPack(wehr), "put back after the draw")
+    player.deco = {}
+    die(ssMan); die(commander); die(other)
+    pic("ssPioneerBody")
+    modularSoldiers = { decoFrame = function(deco) return deco.modularVariant == "gsPioneer_ss" and ssPioneerBody or nil end }
+    drawState0()
+    check(seen.bodies[1] == "ssPioneerBody" and player.deco[1].name == "allied_dead", "a dead SS pioneer lies there as one: " .. tostring(seen.bodies[1]))
+    check(seen.bodies[2] == "officer_dead" and player.deco[3].gsBody == nil, "the others as they were")
+    soldierKits, modularSoldiers = nil, nil -- (a save opened where the kits can't be drawn)
+    drawState0()
+    check(seen.bodies[1] == "axis_dead", "no engine: the German rifleman's body: " .. tostring(seen.bodies[1]))
+    G.dressVehicles, player.deployedTroops = vanilla, troopsThen
+    check(before == drawState0, "the same draw")
     player.deco = { { name = "allied_dead", gsBody = "volks" } } -- a loaded map: found by its mark
     drawState0()
     check(seen.bodies[1] == "volks_dead", "a loaded map's marked body: " .. tostring(seen.bodies[1]))

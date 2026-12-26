@@ -51,6 +51,13 @@ function love.load()
     check(enemyKubel.tag == "jeep", "and it is back in the Jeep's place after that hit")
     G.fireBack(enemyKubel)
     check(enemyKubel.tag == "kubel", "a Kubelwagen again")
+    local m16 = { tag = "flakPanzer", faction = "axis", secondTurret = 0 }
+    G.fireAs(m16)
+    check(m16.tag == "halfTrack" and m16.secondTurret == 1, "the enemy Flakpanzer sounds like the M16's quad .50")
+    G.fireBack(m16)
+    check(m16.tag == "flakPanzer" and m16.secondTurret == 0 and m16.gsRealMount == nil, "a Flakpanzer again")
+    local own = { tag = "flakPanzer", faction = "allied", secondTurret = 0 }
+    check(G.fireAs(own) == nil and own.tag == "flakPanzer", "yours keeps its own sound")
     check(G.fireAs(enemyTiger) == nil and enemyTiger.tag == "tiger", "vehicles with no mapping untouched")
 
     -- where the shots land

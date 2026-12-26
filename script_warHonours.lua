@@ -5,7 +5,7 @@
 --    the white stars was. Both go in with the campaign's texts (script_campaign.lua G.CAMPAIGN_TEXTS).
 -- 2. A soldier's medals: the game keeps their names in the save and asks for them by name (hasAward), so
 --    a German name is stored and both names are answered to.
--- 3. The letter home (includes/condolence) is written by the game, then put on the German side.
+-- 3. The letter home (includes/condolence) is written by the game, then put on the German side; its paper too.
 -- 4. A sector's ribbon: the game gives it for being ahead of its calendar, which a German war has not. Here:
 --    a mission won there; the silver one for a HARD one or no man lost, the gold one for both.
 -- 5. Patrols: a HARD mission won counts as two of them, a VERY HARD one as three.
@@ -30,6 +30,7 @@ function G.campaignPictures()
     texts.missionLine = rawget(_G, "germanLine")
     texts.playerRank1 = straps and straps.rank_3 -- (braid and a pip)
     for level = 2, #G.COMMANDER_RANKS do texts["playerRank" .. level] = rawget(_G, "germRank" .. (level - 1)) end
+    texts.letterBg = G.letterPaper()
 end
 
 -- ---------------------------------------------------------------- 2. medals
@@ -149,10 +150,83 @@ if found and type(Letter) == "table" and type(Letter.write) == "function" then
     local vanillaWrite = Letter.write
     function Letter.write(s, ...)
         if not G.inGermanCampaign() then return vanillaWrite(s, ...) end
+        s.gsFell = W.day(player) -- (the war's own day, for his death card: script_deathCard.lua)
         local args, n = { ... }, select("#", ...)
         local text, key = withStars(s, function() return vanillaWrite(s, unpack(args, 1, n)) end)
-        return type(text) == "string" and G.germanLetter(text) or text, key
+        if type(text) ~= "string" then return text, key end
+        text = G.germanLetter(text)
+        if s.gsGroup == "ss" and G.ssNotice then return G.ssNotice(s, text) end -- (a notice, no letter: script_deathCard.lua)
+        return text, key
     end
+end
+
+-- The paper it is written on (letterBg, also the campaign's last letter): the game's own sheet with the American
+-- eagle, seal and stamp painted out, and the Iron Cross printed in the eagle's place. Made here, once, from the
+-- picture the game has loaded.
+local PRINTED = { { 220, 1, 292, 40 }, { 150, 32, 340, 194 }, { 370, 14, 449, 102 } } -- left, top, right, bottom; the red stamp first
+local CLEAN = { 80, 505, 150, 80 } -- a corner without writing, for the grain: x, y, width, height
+local paper
+
+-- one print gone: each point takes the colours of the paper round it, the nearer the more, and some grain
+local function paintOut(data, box)
+    local x0, y0, x1, y1 = unpack(box)
+    local w, h = data:getDimensions()
+    local function round(x, y) -- the paper's colour about here
+        local r, g, b, n = 0, 0, 0, 0
+        for dy = -4, 4, 2 do
+            for dx = -4, 4, 2 do
+                local cr, cg, cb = data:getPixel(math.max(0, math.min(w - 1, x + dx)), math.max(0, math.min(h - 1, y + dy)))
+                r, g, b, n = r + cr, g + cg, b + cb, n + 1
+            end
+        end
+        return { r / n, g / n, b / n }
+    end
+    local left, right, top, bottom = {}, {}, {}, {}
+    for y = y0, y1 do left[y], right[y] = round(x0 - 5, y), round(x1 + 5, y) end
+    for x = x0, x1 do bottom[x] = round(x, y1 + 5) top[x] = y0 > 8 and round(x, y0 - 5) or bottom[x] end
+    for y = y0, y1 do
+        for x = x0, x1 do
+            local a, b, c, d = 1 / (x - x0 + 1), 1 / (x1 - x + 1), 1 / (y - y0 + 1), 1 / (y1 - y + 1)
+            local all = a + b + c + d
+            local gx, gy = CLEAN[1] + (x - x0) % CLEAN[3], CLEAN[2] + (y - y0) % CLEAN[4]
+            local grain = data:getPixel(gx, gy) - data:getPixel(gx + 3, gy + 3)
+            local out = {}
+            for i = 1, 3 do
+                out[i] = math.max(0, math.min(1, (left[y][i] * a + right[y][i] * b + top[x][i] * c + bottom[x][i] * d) / all + grain * 0.5))
+            end
+            local _, _, _, alpha = data:getPixel(x, y)
+            data:setPixel(x, y, out[1], out[2], out[3], alpha)
+        end
+    end
+end
+
+function G.letterPaper()
+    if paper ~= nil then return paper or nil end
+    paper = false
+    local g, sheet = love.graphics, rawget(_G, "letterBg")
+    if not (g and g.newCanvas and sheet and G.ICON_KIT and G.ICON_KIT.plainCross) then return nil end
+    local w, h = sheet:getDimensions()
+    if w < 450 or h < 590 then return nil end -- (another picture than the one measured)
+    local ok, made = pcall(function()
+        local canvas, cross = g.newCanvas(w, h, { dpiscale = 1 }), g.newCanvas(138, 138)
+        g.push("all")
+        g.origin() g.setScissor() g.setShader() g.setColor(1, 1, 1, 1)
+        g.setCanvas(canvas) g.clear(0, 0, 0, 0) g.setBlendMode("replace", "premultiplied") g.draw(sheet)
+        g.setCanvas(cross) g.clear(1, 1, 1, 1) g.setBlendMode("alpha") g.scale(3, 3)
+        G.ICON_KIT.plainCross()
+        g.pop()
+        local data = canvas:newImageData()
+        if type((data:getPixel(0, 0))) ~= "number" then return nil end -- (no real pictures: the headless tests)
+        for _, box in ipairs(PRINTED) do paintOut(data, box) end
+        g.push("all")
+        g.origin() g.setScissor() g.setShader() g.setColor(1, 1, 1, 1)
+        g.setCanvas(canvas) g.clear(0, 0, 0, 0) g.setBlendMode("replace", "premultiplied") g.draw(g.newImage(data))
+        g.setBlendMode("multiply", "premultiplied") g.draw(cross, 176, 43) -- (as ink: the paper shows through)
+        g.pop()
+        return g.newImage(canvas:newImageData())
+    end)
+    if ok then paper = made or false else print("[germanSide] letter paper: " .. tostring(made)) end
+    return paper or nil
 end
 
 -- ---------------------------------------------------------------- 4. the sectors' ribbons

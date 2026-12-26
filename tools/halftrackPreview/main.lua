@@ -33,13 +33,14 @@ function love.errorhandler(msg)
 end
 
 -- the game's vehicle draw (drawFiles.lua ~878) for one vehicle at (x, y), rotation 0
-local function drawVehicle(get, row, x, y, isGameHalftrack)
+local function drawVehicle(get, row, x, y, isGameHalftrack, traverse)
     local lg = love.graphics
     local function put(part, foo)
         local p = get(part)
         if not p then return end
         local w, h = p:getDimensions()
-        lg.draw(p, x, y, 0, 1, 1, w / 2, h / 2 - (foo or 0))
+        local angle = part == "Body" and 0 or (traverse or 0)
+        lg.draw(p, x, y, angle, 1, 1, w / 2, h / 2 - (foo or 0))
     end
     local second = row.second or 0
     put("Body", (isGameHalftrack and second > 0) and 50 or 0)
@@ -83,6 +84,19 @@ function love.load(args)
     end
     lg.setCanvas()
     local data = canvas:newImageData()
+    -- Keep the German column together for checking the shading across variants.
+    local variants = lg.newCanvas(960, 1120)
+    lg.push("all")
+    lg.setCanvas(variants)
+    lg.scale(2, 2)
+    for i = 0, #ROWS - 1 do
+        local crop = lg.newQuad(CELL_W + 20, i * CELL_H + 64, 160, 280, canvas:getDimensions())
+        lg.draw(canvas, crop, (i % 3) * 160, math.floor(i / 3) * 280)
+    end
+    lg.pop()
+    local sheetFile = assert(io.open(out .. "/halftrack_variants.png", "wb"))
+    sheetFile:write(variants:newImageData():encode("png"):getString())
+    sheetFile:close()
     local f = assert(io.open(out .. "/halftrack_compare.png", "wb"))
     f:write(data:encode("png"):getString())
     f:close()
@@ -95,6 +109,22 @@ function love.load(args)
         z:write(zoomed:encode("png"):getString())
         z:close()
     end
+    -- Check gunner clearance and overhang on a stationary hull at 2x.
+    local sheet = lg.newCanvas(1080, 1120)
+    lg.push("all")
+    lg.setCanvas(sheet)
+    lg.clear(0.55, 0.6, 0.45, 1)
+    lg.scale(2, 2)
+    local function mountPart(part) return made.sdkfzMount[part] end
+    for i, arc in ipairs({ math.pi / 2, germanSide.PAK_ARC }) do
+        for side = -1, 1 do
+            drawVehicle(mountPart, { second = i }, 270 + side * 180, 85 + (i - 1) * 280, false, side * arc)
+        end
+    end
+    lg.pop()
+    local preview = assert(io.open(out .. "/halftrack_traverse.png", "wb"))
+    preview:write(sheet:newImageData():encode("png"):getString())
+    preview:close()
     print("written " .. out .. "/halftrack_compare.png")
     love.event.quit(0)
 end

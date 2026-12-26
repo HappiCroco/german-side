@@ -6,7 +6,8 @@
 --   your men's US guns become German ones (OWN_GUNS: matched by the game's numbers
 --   with the owner, tools/weaponPreview);
 --   the attackers' German guns become real American ones (ENEMY_GUNS; owner: "armas
---   americanas de verdade", so no British Sten, Bren or Vickers for them).
+--   americanas de verdade", so no British Sten, Bren or Vickers for them; since 2026-12-25 some of the
+--   Big Red One carry a Sten, at the owner's wish: script_crowd.lua G.BRO_GUNS).
 -- When: every frame, after the game's own update, any soldier holding a gun on his
 -- side's list gets the other one (a fresh gun, full magazine, as when bought). By then
 -- the spawn functions are done with the fresh gun (they hand the specials their gear

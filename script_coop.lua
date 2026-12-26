@@ -43,6 +43,10 @@ labels[#labels + 1] = { pattern = "^gsBuild_[%w_]+$", isLocal = false }
 labels[#labels + 1] = { pattern = "^gsRadio_[%w_]+$", isLocal = false }
 -- the vehicle menu's Flakpanzer (script_flakPanzer.lua): called on the host with that player's TP
 labels[#labels + 1] = { pattern = "^gsVehicle_[%w_]+$", isLocal = false }
+-- the command menu's two orders (script_orders.lua): given on the host, to that player's men, with that player's TP
+labels[#labels + 1] = { pattern = "^gsOrder_[%w_]+$", isLocal = false }
+-- a teammate's group sent into cover: the places its men take there (script_positions.lua), so his window and the host send them to the same
+ext.groupPlaces = function(men, x, y) return G.groupPlaces and G.groupPlaces(men, x, y) end
 
 -- the bar's menu pages (the groups, then each group's jobs): the host only replays a teammate's
 -- click on a page it knows (co-op 1.3.1; 1.3.0 knew the game's 0-8 only)

@@ -9,6 +9,17 @@ return function(T)
     if (os.getenv("STEPS") or ""):find("trees") then T.ORDER[#T.ORDER + 1] = "trees" end
     if (os.getenv("STEPS") or ""):find("priest") then T.ORDER[#T.ORDER + 1] = "priest" end
     if (os.getenv("STEPS") or ""):find("road") then T.ORDER[#T.ORDER + 1] = "road" end
+    if (os.getenv("STEPS") or ""):find("orders") then T.ORDER[#T.ORDER + 1] = "orders" end
+    if (os.getenv("STEPS") or ""):find("trench") then T.ORDER[#T.ORDER + 1] = "trench" end
+    if (os.getenv("STEPS") or ""):find("place") then T.ORDER[#T.ORDER + 1] = "place" end
+    if (os.getenv("STEPS") or ""):find("flak") then T.ORDER[#T.ORDER + 1] = "flak" end
+    if (os.getenv("STEPS") or ""):find("officers") then T.ORDER[#T.ORDER + 1] = "officers" end
+    if (os.getenv("STEPS") or ""):find("bros") then T.ORDER[#T.ORDER + 1] = "bros" end
+    if (os.getenv("STEPS") or ""):find("strips") then T.ORDER[#T.ORDER + 1] = "strips" end
+    if (os.getenv("STEPS") or ""):find("maverick") then T.ORDER[#T.ORDER + 1] = "maverick" end
+    if (os.getenv("STEPS") or ""):find("pioneers") then T.ORDER[#T.ORDER + 1] = "pioneers" end
+    if (os.getenv("STEPS") or ""):find("usside") then T.ORDER[#T.ORDER + 1] = "usside" end
+    if (os.getenv("STEPS") or ""):find("grenades") then T.ORDER[#T.ORDER + 1] = "grenades" end
     if T.coop then T.ORDER[#T.ORDER + 1] = "together" end
 
     local function toMenu()
@@ -275,6 +286,616 @@ return function(T)
         for _, b in ipairs(buttons) do if b.label == "gsBuild_road" then T.move(b.X - player.screenx + 20, b.Y - (player.screeny or 0) + 20) end end
         T.frames(5)
         T.shot("road-after")
+    end
+
+    -- a Flak 38 and a ZB 60 clicked down beside your men while one man of yours is far out in front (script_flak.lua G.gunNearMan;
+    -- the game's rule alone, 1000 px from the foremost man, refuses both). STEPS=place
+    function STEPS.place()
+        toMenu()
+        if germanSide.chosenSide() ~= "german" then pick("german") end
+        clickOn("menu_classic")
+        rested()
+        clickOn("mnb2SubDeploy1")
+        T.untilTrue("the battle", 20, function() return player.gameState == 0 end)
+        T.seconds(1)
+        for i = #player.deployedTroops, 1, -1 do if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end end
+        local ox = player.screenx
+        player.forest, player.tp = {}, 20
+        local mine = {}
+        for _, d in ipairs(player.deployedTroops) do if d.faction == "allied" and d.playerControlled == 1 then mine[#mine + 1] = d end end
+        local function click(prompt, dx, y)
+            for i, d in ipairs(mine) do
+                d.x, d.y = i == 1 and ox + 3000 or ox + 200, i == 1 and 360 or 200 + i * 60
+                d.targetx, d.targety, d.selected, d.flagged = d.x, d.y, false, i == 1 and 60 or 0
+            end
+            check(alliedFrontLine() == ox + 3000, "the front line is the man out in front: " .. math.floor(alliedFrontLine() - ox))
+            mousePrompt, mousePromptLock = prompt, 0
+            local guns, tp = #player.deployedVehicles, player.tp
+            T.click(dx, y)
+            T.frames(2)
+            return #player.deployedVehicles - guns, tp - player.tp
+        end
+        local n, paid = click(81, 900, 360)
+        check(n == 0 and paid == 0, "a Flak 38 700 px from your men: refused, nothing paid")
+        T.shot("place-refused")
+        n, paid = click(81, 380, 360)
+        check(n == 1 and paid == 8 and player.deployedVehicles[#player.deployedVehicles].tag == "bofor", "180 px from them: there it is, 8 TP: " .. n .. ", " .. paid)
+        n, paid = click(77, 420, 620)
+        check(n == 1 and paid == 3, "a ZB 60 too, 3 TP: " .. n .. ", " .. paid)
+        T.seconds(1)
+        T.shot("place-done")
+    end
+
+    -- the command menu's two orders, clicked: Stellung beziehen! and Waffenausgabe (script_orders.lua). STEPS=orders
+    function STEPS.orders()
+        toMenu()
+        if germanSide.chosenSide() ~= "german" then pick("german") end
+        clickOn("menu_classic")
+        rested()
+        clickOn("mnb2SubDeploy1")
+        T.untilTrue("the battle", 20, function() return player.gameState == 0 end)
+        T.seconds(6)
+        local G, ox = germanSide, player.screenx
+        for i = #player.deployedTroops, 1, -1 do if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end end
+        for _ = 1, 7 do G.enlistFree("wehr", "rifle") end
+        local o = G.enlistFree("wehr", "officer")
+        o.germRank, o.xp = 4, 75
+        player.forest, player.rocks, player.lootables, player.deployTimer, player.tp = {}, {}, {}, 0, 20
+        createSuperTrench2(ox + 700)
+        local mine = {}
+        for _, d in ipairs(player.deployedTroops) do if d.faction == "allied" and d.playerControlled == 1 then mine[#mine + 1] = d end end
+        for i, d in ipairs(mine) do
+            d.x, d.y, d.selected, d.speed = ox + 330 + i % 3 * 45, 90 + i * 45, false, 200
+            d.targetx, d.targety = ox + 700 - 100 + (i * 71) % 200, 260 + (i * 47) % 200 -- (on their way there, as the game drops a group)
+        end
+        T.frames(3)
+        local function there() local n = 0 for _, d in ipairs(mine) do if underCover({ x = d.targetx, y = d.targety }) then n = n + 1 end end return n end
+        local before = there()
+        clickOn("mnb2Command")
+        T.seconds(0.4)
+        for _, b in ipairs(buttons) do if b.label == "gsOrder_armory" then T.move(b.X - player.screenx + 20, b.Y - (player.screeny or 0) + 20) end end
+        T.frames(6)
+        T.shot("orders-menu")
+        clickOn("gsOrder_positions")
+        T.frames(3)
+        T.say(("%d men on their way: %d get a place in the trench, %d before; %d TP left"):format(#mine, there(), before, player.tp))
+        check(there() == #mine and player.tp == 19, "everybody into the trench, for 1 TP")
+        T.seconds(4)
+        T.shot("orders-in-the-trench")
+        local plain = #G.plainRifles()
+        clickOn("mnb2Command")
+        T.seconds(0.4)
+        clickOn("gsOrder_armory")
+        T.frames(8)
+        T.say(("%d plain rifles before, %d after; %d TP left"):format(plain, #G.plainRifles(), player.tp))
+        check(plain > 5 and #G.plainRifles() < plain and player.tp == 9, "better guns, for 10 TP")
+        T.shot("orders-armory")
+    end
+
+    -- a group clicked into the big trench lines up along it, and into a hedge (script_positions.lua). STEPS=trench
+    function STEPS.trench()
+        toMenu()
+        if germanSide.chosenSide() ~= "german" then pick("german") end
+        clickOn("menu_classic")
+        rested()
+        clickOn("mnb2SubDeploy1")
+        T.untilTrue("the battle", 20, function() return player.gameState == 0 end)
+        T.seconds(1)
+        local G, ox = germanSide, player.screenx
+        for i = #player.deployedTroops, 1, -1 do if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end end
+        for _ = 1, 4 do G.enlistFree("wehr", "rifle") end
+        player.forest, player.rocks, player.lootables, player.deployTimer = {}, {}, {}, 0
+        createSuperTrench2(ox + 700)
+        local mine = {}
+        for _, d in ipairs(player.deployedTroops) do if d.faction == "allied" and d.playerControlled == 1 then mine[#mine + 1] = d end end
+        local function send(x, y)
+            for i, d in ipairs(mine) do
+                d.x, d.y = ox + 250 + i % 2 * 50, 150 + i * 50
+                d.targetx, d.targety, d.selected, d.speed = d.x, d.y, true, 200
+            end
+            T.frames(2)
+            T.click(x, y)
+            T.frames(2)
+            local n = 0
+            for _, d in ipairs(mine) do if underCover({ x = d.targetx, y = d.targety }) then n = n + 1 end end
+            return n
+        end
+        local places = G.groupPlaces
+        G.groupPlaces = function() end
+        local before = send(640, 440)
+        T.shot("trench-as-the-game")
+        G.groupPlaces = places
+        local now = send(640, 440)
+        T.say(("%d men sent into the trench: %d end up in it, %d before"):format(#mine, now, before))
+        check(now == #mine, "all of them get a place in the trench: " .. now .. " of " .. #mine)
+        T.shot("trench-sent")
+        T.seconds(5)
+        T.shot("trench-there")
+        G.plantBushes(ox + 420, 200) G.plantBushes(ox + 420, 350)
+        check(send(420, 280) == #mine or #mine > 7, "and in the hedge")
+        T.seconds(3)
+        T.shot("trench-hedge")
+    end
+
+    -- an American officer's charge, his fire order, and the intelligence officer behind them (script_usOfficers.lua). STEPS=officers
+    -- (FILM=1: every second frame of the charge as shots/film-001.png and so on, for a GIF)
+    function STEPS.officers()
+        toMenu()
+        if germanSide.chosenSide() ~= "german" then pick("german") end
+        clickOn("menu_classic")
+        rested()
+        clickOn("mnb2SubDeploy1")
+        T.untilTrue("the battle", 20, function() return player.gameState == 0 end)
+        T.seconds(1)
+        local G, ox = germanSide, player.screenx
+        player.forest, player.currentWave, player.deployTimer = {}, 40, 0
+        local mine = {}
+        for _, d in ipairs(player.deployedTroops) do if d.faction == "allied" and d.playerControlled == 1 then mine[#mine + 1] = d end end
+        for i, d in ipairs(mine) do
+            d.x, d.y, d.health, d.maxHealth = ox + 170 + i % 2 * 50, 160 + i * 75, 1000, 1000
+            d.targetx, d.targety, d.selected = d.x, d.y, false
+        end
+        local men = {}
+        for i = 1, 8 do
+            spawnAxisTroops(ox + 1000 + i % 3 * 45, 110 + i * 58, "")
+            local d = player.deployedTroops[#player.deployedTroops]
+            if d.tag == "axis" then (i % 4 == 0 and G.makeCrowdMan or G.makeCrowd29)(d) end
+            d.gsEliteRolled, d.health, d.maxHealth = true, 400, 400
+            men[i] = d
+        end
+        local boss = G.spawnOfficer(ox + 1090, 360)
+        boss.gsOrderWait, boss.health, boss.maxHealth = 999, 1000, 1000
+        spawnAxisTroops(ox + 1190, 470, "")
+        local spy = player.deployedTroops[#player.deployedTroops]
+        G.makeIntelMan(spy)
+        spy.health = 400
+        for _, d in ipairs(player.deployedTroops) do if d.faction == "axis" then d.flagged = 60 end end
+        T.seconds(0.5)
+        check(spy.modularVariant == "usIntel" and boss.modularVariant == "usOfficer", "both officers wear their own uniforms")
+        T.shot("officers-before")
+        G.ORDERS.focusMen = 99
+        check(G.giveOrder(boss) == "charge", "Follow me!")
+        for i = 1, os.getenv("FILM") and 130 or 6 do
+            for _, d in ipairs(player.deployedTroops) do if d.faction == "axis" then d.flagged = 60 end end
+            if os.getenv("FILM") then
+                love.graphics.captureScreenshot(("shots/film-%03d.png"):format(i))
+                T.frames(3)
+            else
+                T.seconds(1)
+                T.shot("officers-charge-" .. i)
+            end
+        end
+        G.ORDERS.focusMen, G.ORDERS.chargeMen = 2, 99
+        check(G.giveOrder(boss) == "focus", "Concentrate your fire!")
+        T.seconds(1)
+        T.shot("officers-fire")
+        T.move(spy.x - player.screenx, spy.y - (player.screeny or 0))
+        T.seconds(0.5)
+        T.shot("officers-intel-card")
+        check(axisCounterIntel ~= nil and G.intelMan() == spy, "he is on the field")
+    end
+
+    -- the Big Red One with each of their guns, a man of the 29th above them, and your men under their bursts (script_crowd.lua). STEPS=bros
+    function STEPS.bros()
+        toMenu()
+        if germanSide.chosenSide() ~= "german" then pick("german") end
+        clickOn("menu_classic")
+        rested()
+        clickOn("mnb2SubDeploy1")
+        T.untilTrue("the battle", 20, function() return player.gameState == 0 end)
+        T.seconds(1)
+        local G, ox = germanSide, player.screenx
+        player.forest, player.currentWave, player.deployTimer = {}, 40, 0
+        for i = #player.deployedTroops, 1, -1 do if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end end
+        for i, d in ipairs(player.deployedTroops) do
+            d.x, d.y, d.health, d.maxHealth = ox + 170 + i % 2 * 50, 100 + i * 90, 1000, 1000
+            d.targetx, d.targety, d.selected = d.x, d.y, false
+        end
+        local first
+        for i, gun in ipairs({ "springfield", "m1", "m1Carbine", "m3", "sten", "tommy" }) do
+            spawnAxisTroops(ox + 760, 60 + i * 95, "")
+            local d = player.deployedTroops[#player.deployedTroops]
+            d.tag, d.spec = "axis", ""
+            if i == 1 then G.makeCrowd29(d) else G.makeCrowdMan(d) end
+            weaponCreator(d.weapon, gun)
+            d.gsEliteRolled, d.health, d.maxHealth, d.flagged = true, 1000, 1000, 60
+            if gun == "sten" then first = d end
+        end
+        T.seconds(0.4)
+        T.shot("bros")
+        T.move(first.x - player.screenx, first.y - (player.screeny or 0))
+        T.seconds(0.4)
+        T.shot("bros-card")
+        T.move(640, 20)
+        for i = 1, 3 do
+            for _ = 1, 20 do
+                T.frames(6)
+                for _, d in ipairs(player.deployedTroops) do if d.faction == "axis" then d.flagged = 60 end end
+            end
+            T.shot("bros-fire-" .. i)
+        end
+    end
+
+    -- each unit's rifleman above and its pioneer below him (script_look.lua pioneerKit), then lying down, with a toolbox, shovel
+    -- and Panzerfaust picked up, and dead; an American engineer beside them with the game's own pack. STEPS=pioneers
+    function STEPS.pioneers()
+        toMenu()
+        if germanSide.chosenSide() ~= "german" then pick("german") end
+        clickOn("menu_classic")
+        rested()
+        clickOn("mnb2SubDeploy1")
+        T.untilTrue("the battle", 20, function() return player.gameState == 0 end)
+        T.seconds(1)
+        local G, ox = germanSide, player.screenx
+        player.forest, player.currentWave, player.deployTimer = {}, 40, 0
+        player.deployedTroops, player.deco = {}, {}
+        local men = {}
+        for i, unit in ipairs({ "wehr", "vg", "luft", "feld", "jager", "fj", "brand", "ss" }) do
+            for row, job in ipairs({ "rifle", "engy" }) do
+                local d = G.enlistFree(unit, job)
+                if check(d ~= nil, unit .. " " .. job) then men[#men + 1] = { d = d, x = ox + 90 + i * 115, y = 210 + row * 110, row = row } end
+            end
+        end
+        for row, job in ipairs({ "", "sapper" }) do -- (the campaign's: the Volkssturm have no pioneers in Classic)
+            local d = G.enlistFree("volks", "rifle")
+            d.spec = job
+            men[#men + 1] = { d = d, x = ox + 90, y = 210 + row * 110, row = row }
+        end
+        G.sendEngineers(1, ox + 1150)
+        men[#men + 1] = { d = player.deployedTroops[#player.deployedTroops], x = ox + 1140, y = 430, row = 3 }
+        local function hold(state, frames)
+            for _ = 1, frames or 8 do
+                for _, m in ipairs(men) do
+                    local d = m.d
+                    d.x, d.y, d.targetx, d.targety, d.speed, d.selected, d.flagged = m.x, m.y, m.x, m.y, 0, false, 60
+                    d.state, d.health = state, d.maxHealth
+                end
+                player.deployTimer, player.mnb2Miss = 0, 0
+                T.frames(1)
+            end
+        end
+        T.move(640, 60)
+        for _, state in ipairs({ "idle", "aim", "proneAim" }) do
+            hold(state)
+            T.shot("pioneers-" .. state)
+        end
+        for _, m in ipairs(men) do check(m.d.modularVariant == nil or m.row == 3, "nothing left on him after the draw") end
+        for _, m in ipairs(men) do if m.row == 2 then m.d.toolBox, m.d.shovel, m.d.lootFaust = 1, 1, 1 end end
+        hold("idle")
+        T.shot("pioneers-loaded")
+        for _, m in ipairs(men) do if m.row < 3 then m.d.health = 0 death(m.d) end end
+        T.seconds(2)
+        T.shot("pioneers-dead")
+        local n = 0
+        for _, deco in ipairs(player.deco) do if tostring(deco.gsBody):match("^gsPioneer_") then n = n + 1 end end
+        check(n == 9, "eight pioneers' bodies on the ground and a sapper's: " .. n)
+    end
+
+    -- the Americans' men with a job, a team on its way, their headquarters before and after you find it, and the sky while it is
+    -- theirs (script_usMen.lua, script_usTeams.lua, script_usHq.lua; plans/us-side.md steps 2 to 5). STEPS=usside
+    function STEPS.usside()
+        toMenu()
+        if germanSide.chosenSide() ~= "german" then pick("german") end
+        clickOn("menu_classic")
+        rested()
+        clickOn("mnb2SubDeploy1")
+        T.untilTrue("the battle", 20, function() return player.gameState == 0 end)
+        T.seconds(1)
+        local G, ox = germanSide, player.screenx
+        player.forest, player.rocks, player.currentWave, player.deployTimer = {}, {}, 40, 0
+        for i = #player.deployedTroops, 1, -1 do if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end end
+        local mine = {}
+        for _, d in ipairs(player.deployedTroops) do if d.faction == "allied" and d.playerControlled == 1 then mine[#mine + 1] = d end end
+        local function hold()
+            for i, d in ipairs(mine) do
+                d.x, d.y, d.health, d.maxHealth, d.actionTimer, d.selected = ox + 90, 60 + i * 90, 1000, 1000, 5, false
+                d.targetx, d.targety = d.x, d.y
+            end
+            for _, d in ipairs(player.deployedTroops) do if d.faction == "axis" then d.flagged = 60 end end
+            player.deployTimer, player.mnb2Miss = 0, 0
+            T.frames(1)
+        end
+        local function gi(x, y)
+            repeat
+                spawnAxisTroops(ox + x, y, "")
+                local d = player.deployedTroops[#player.deployedTroops]
+                if G.plainAmerican(d) then
+                    d.health, d.maxHealth, d.gsEliteRolled = 500, 500, true
+                    return d
+                end
+                table.remove(player.deployedTroops)
+            until false
+        end
+        local function waitFor(what, seconds, ok)
+            local t = love.timer.getTime()
+            while not ok() and love.timer.getTime() - t < seconds do hold() end
+            return check(ok(), what)
+        end
+        local medic, hurt, gun, radio = gi(900, 200), gi(780, 260), gi(900, 380), gi(1000, 520)
+        G.makeMedic(medic) G.makeMortarman(gun) G.makeRadioman(radio, 1)
+        hurt.maxHealth, hurt.health, hurt.noBleed = 100, 6, 1
+        for _ = 1, 20 do hold() end
+        T.shot("usside-jobs")
+        check(medic.modularVariant == "usMedic" and gun.modularVariant == "usMortarman" and not radio.modularVariant,
+            "the medic and the mortarman in GPT's kits (script_jobLooks.lua), the radio operator a plain GI")
+        T.move(radio.x - player.screenx, radio.y)
+        for _ = 1, 20 do hold() end
+        T.shot("usside-radio-card")
+        T.move(medic.x - player.screenx, medic.y)
+        for _ = 1, 20 do hold() end
+        T.shot("usside-medic-card")
+        T.move(640, 20)
+        waitFor("the medic is with the wounded man", 20, function() return math.abs(medic.x - hurt.x) < 32 and math.abs(medic.y - hurt.y) < 32 end)
+        T.shot("usside-medic-at-work")
+        waitFor("and has him on his feet", 15, function() return hurt.health > 10 end)
+        T.shot("usside-raised")
+        radio.gsCalls, radio.gsCallWait, radio.gsCalling, gun.mortar = 1, 0, nil, 3 -- (they were busy while the medic was)
+        waitFor("the radio operator calls", 25, function() return radio.gsCalling ~= nil end)
+        for _ = 1, 10 do hold() end
+        T.shot("usside-radio-call")
+        waitFor("the mortar fires", 40, function() return tostring(gun.state):match("^mortar%d") ~= nil end)
+        T.shot("usside-mortar")
+        -- a team
+        for i = #player.deployedTroops, 1, -1 do if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end end
+        local men = {}
+        for i = 1, 5 do men[i] = gi(1100 + i * 15, 60 + i * 110) end
+        waitFor("a team", 5, function() return G.teamOf(men[1]) ~= nil end)
+        T.shot("usside-team-forms")
+        waitFor("it bounds", 40, function() local t = G.teamOf(men[1]) return t and t.phase == "bound" and t.t > 1 end)
+        T.shot("usside-team-bound-1")
+        for _ = 1, 150 do hold() end
+        T.shot("usside-team-bound-2")
+        -- the headquarters: there, but not drawn; then found
+        for i = #player.deployedTroops, 1, -1 do if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end end
+        G.HQ.see = 0
+        player.gsHq = { x = ox + 850, y = 360, stage = "site", wave = 40 }
+        G.raiseHq(player.gsHq)
+        for _, d in ipairs(player.deployedTroops) do if d.gsPostX then d.x, d.y, d.health, d.maxHealth = d.gsPostX, d.gsPostY, 1000, 1000 end end
+        for _ = 1, 30 do hold() end
+        check(player.gsHq and not player.gsHq.seen, "nobody has found it")
+        T.shot("usside-hq-hidden")
+        G.findHq(mine[1])
+        for _ = 1, 10 do hold() end
+        T.shot("usside-hq-found")
+        -- the sky
+        player.currentWave = 60
+        player.gsPlaneCalls = { 60, 60 }
+        G.startSky()
+        waitFor("two fighters", 10, function() return #player.planes >= 2 end)
+        for _ = 1, 8 do hold() end
+        T.shot("usside-sky-fighters")
+        mnb2MenuDisplay = 3
+        for _ = 1, 5 do hold() end
+        for _, label in ipairs({ "mnb2Strafe", "mnb2Lightning" }) do
+            for _, b in ipairs(buttons) do if b.label == label then T.move(b.X - player.screenx + 20, b.Y - (player.screeny or 0) + 20) end end
+            for _ = 1, 6 do hold() end
+            T.shot("usside-sky-" .. label)
+        end
+        destruction(player.gsHq.x, player.gsHq.y, 60)
+        for _ = 1, 10 do hold() end
+        check(not player.gsHq and not player.gsSky, "blown up: no headquarters, the sky is free")
+        T.move(640, 20)
+        mnb2MenuDisplay = 0
+        for _ = 1, 10 do hold() end
+        T.shot("usside-hq-blown-up")
+    end
+
+    -- Brandenburgers in a campaign battle throw their grenades by themselves (script_war.lua G.campaignGrenade): six of them, one
+    -- an engineer, against eight Americans about 550 px off, who don't shoot; a picture as each of the first grenades flies.
+    -- STEPS=pick,campaign,grenades UNIT=brand (another unit: nobody throws)
+    function STEPS.grenades()
+        clickOn("menu_go")
+        T.untilTrue("the mission", 20, function() return player.gameState == 0 end)
+        T.seconds(1)
+        local ox = player.screenx
+        for i = #player.deployedTroops, 1, -1 do if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end end
+        player.forest, player.buildings, player.rocks = {}, {}, {}
+        local mine, yanks = {}, {}
+        for i = 1, 6 do
+            mine[i] = player.deployedTroops[i]
+            mine[i].x, mine[i].y, mine[i].frags = ox + 250, 90 + i * 85, 0
+        end
+        mine[2].spec = "engy"
+        for i = 1, 8 do
+            spawnAxisTroops(ox + 800, 60 + i * 70, "")
+            yanks[i] = player.deployedTroops[#player.deployedTroops]
+            yanks[i].x, yanks[i].y = ox + 780 + i % 2 * 60, 60 + i * 70
+        end
+        local thrown, real = {}, throwFrag
+        throwFrag = function(i, ...)
+            local d = player.deployedTroops[i]
+            thrown[#thrown + 1] = d
+            return real(i, ...)
+        end
+        local shown, t = 0, love.timer.getTime()
+        while love.timer.getTime() - t < 25 do
+            for _, d in ipairs(yanks) do
+                d.flagged, d.actionTimer, d.targetx, d.targety = 60, 5, d.x, d.y
+                if d.health < 60 then d.health = 60 end
+            end
+            for _, d in ipairs(mine) do d.targetx, d.targety, d.health = d.x, d.y, d.maxHealth end
+            T.frames(1)
+            if #thrown > shown and shown < 3 then
+                shown = #thrown
+                T.frames(6)
+                T.shot("grenades-" .. shown)
+            end
+        end
+        throwFrag = real
+        local own, other = 0, 0
+        for _, d in ipairs(thrown) do if d.faction == "allied" and d.playerControlled == 1 then own = own + 1 else other = other + 1 end end
+        T.say(("in 25 s: %d grenades of yours, %d of others"):format(own, other))
+        if (player.gsUnit or "wehr") == "brand" then check(own >= 3, "Brandenburgers throw in the campaign: " .. own)
+        else check(own == 0, "nobody else does: " .. own) end
+        T.shot("grenades-after")
+    end
+
+    -- the aimed strafing run on a bunch of your men, its two strips under the plane's wings (script_crowd.lua twinStrips), pictures by
+    -- the battle's clock as shots/film-001.png and so on; FLAK=1: with a Flak 38 that never hits. STEPS=strips
+    function STEPS.strips()
+        toMenu()
+        if germanSide.chosenSide() ~= "german" then pick("german") end
+        clickOn("menu_classic")
+        rested()
+        clickOn("mnb2SubDeploy1")
+        T.untilTrue("the battle", 20, function() return player.gameState == 0 end)
+        T.seconds(1)
+        local G, ox = germanSide, player.screenx
+        player.forest, player.currentWave, player.deployTimer = {}, 40, 0
+        for i = #player.deployedTroops, 1, -1 do if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end end
+        for _ = 1, 10 do G.enlistFree("wehr", "rifle") end
+        local n = 0
+        for _, d in ipairs(player.deployedTroops) do
+            if d.faction == "allied" then
+                n = n + 1
+                local a, r = n * 2.4, 40 * math.sqrt(n)
+                d.x, d.y, d.selected = ox + 600 + math.cos(a) * r, 340 + math.sin(a) * r, false
+                d.targetx, d.targety = d.x, d.y
+            end
+        end
+        if os.getenv("FLAK") then G.FLAK.perDamage = 0 createMNB2Bofor(ox + 250, 560) end
+        T.seconds(0.5)
+        G.strafeRun(ox + 600, 340, G.AIMED_STRAFE)
+        -- (a queue entry of ours that does nothing, to read the battle's clock from)
+        player.delayedAction[#player.delayedAction + 1] = { action = "gsHeldFire", timer = 12, arg1 = 0, arg2 = 0, arg3 = 0, arg4 = 0, arg5 = 0 }
+        local clock, k = player.delayedAction[#player.delayedAction], 0
+        T.untilTrue("the run", 90, function()
+            player.deployTimer, player.mnb2Miss = 0, 0
+            local gone = 12 - clock.timer
+            if gone >= 5.7 + k * 0.05 and gone < 8.5 then
+                k = k + 1
+                love.graphics.captureScreenshot(("shots/film-%03d.png"):format(k))
+            end
+            return gone > 9
+        end)
+        T.shot("strips-after")
+    end
+
+    -- the Maverick blitz over your men and some GIs (script_blitz.lua), a picture every eighth of a second as shots/film-001.png
+    -- and so on, for a GIF. STEPS=maverick
+    function STEPS.maverick()
+        toMenu()
+        if germanSide.chosenSide() ~= "german" then pick("german") end
+        clickOn("menu_classic")
+        rested()
+        clickOn("mnb2SubDeploy1")
+        T.untilTrue("the battle", 20, function() return player.gameState == 0 end)
+        T.seconds(1)
+        local G, ox = germanSide, player.screenx
+        player.forest, player.currentWave, player.deployTimer = {}, 40, 0
+        for i = #player.deployedTroops, 1, -1 do if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end end
+        for _ = 1, 12 do G.enlistFree("wehr", "rifle") end
+        local n = 0
+        for _, d in ipairs(player.deployedTroops) do
+            if d.faction == "allied" then
+                n = n + 1
+                d.x, d.y, d.selected = ox + 180 + n % 4 * 110, 40 + n * 38, false
+                d.targetx, d.targety = d.x, d.y
+            end
+        end
+        G.MAVERICK.first = 3.5
+        local M
+        for _, b in ipairs(G.AMERICAN_BLITZES) do if b.id == "maverick" then M = b end end
+        M.run()
+        -- (by the battle's clock, the last run's own countdown: saving a picture takes longer than a frame of it)
+        local last = player.delayedAction[#player.delayedAction]
+        local whole, k = last.timer, 0
+        local function gone() return whole - last.timer end
+        T.untilTrue("the first two runs", 90, function()
+            player.deployTimer, player.mnb2Miss = 0, 0
+            if gone() >= 3 + k * 0.125 then
+                k = k + 1
+                love.graphics.captureScreenshot(("shots/film-%03d.png"):format(k))
+            end
+            return gone() > 12.5
+        end)
+        T.shot("maverick-two-runs")
+        T.untilTrue("all five", 40, function() player.deployTimer, player.mnb2Miss = 0, 0 return last.timer <= 0 end)
+        T.seconds(4)
+        T.shot("maverick-after")
+        local dead, hurt = 0, 0
+        for _, d in ipairs(player.deployedTroops) do
+            if d.faction == "allied" then
+                if d.dead ~= 0 or d.health <= 10 then dead = dead + 1 elseif d.health < d.maxHealth then hurt = hurt + 1 end
+            end
+        end
+        T.say(("after five runs: %d down, %d wounded of %d"):format(dead, hurt, n))
+    end
+
+    -- a Flak 38 and a Flakpanzer against a strafing run, a picture every 0.15 s: driven off, then not
+    -- (script_flak.lua). STEPS=flak
+    function STEPS.flak()
+        toMenu()
+        if germanSide.chosenSide() ~= "german" then pick("german") end
+        clickOn("menu_classic")
+        rested()
+        clickOn("mnb2SubDeploy1")
+        T.untilTrue("the battle", 20, function() return player.gameState == 0 end)
+        T.seconds(1)
+        local F, ox, real = germanSide.FLAK, player.screenx, germanSide.FLAK.perDamage
+        player.forest, player.deployedVehicles = {}, {}
+        createMNB2Bofor(ox + 330, 360)
+        germanSide.spawnOwnMachine("flakPanzer")
+        local panzer = player.deployedVehicles[#player.deployedVehicles]
+        panzer.x, panzer.y, panzer.targetx, panzer.targety, panzer.speed = ox + 330, 560, ox + 330, 560, 0
+        T.seconds(1)
+        T.shot("flak-ready")
+        -- FILM=1: the plane driven off (FILM=through: not), every second frame (1/30 s) as shots/film-001.png and so on, for a GIF
+        if os.getenv("FILM") then
+            F.perDamage = os.getenv("FILM") == "through" and 0 or 100
+            player.currentWave, player.deployTimer = 40, 0 -- (no welcome text over it)
+            local men = {}
+            for _, d in ipairs(player.deployedTroops) do if d.faction == "allied" and d.playerControlled == 1 then men[#men + 1] = d end end
+            for i, d in ipairs(men) do
+                d.x, d.y = ox + 560 + (i % 2) * 60, 250 + i * 55
+                d.targetx, d.targety, d.selected = d.x, d.y, false
+            end
+            player.deployedVehicles[1].turretCurrentAngle, panzer.turretCurrentAngle = math.rad(250), math.rad(290)
+            -- and the other two that shoot at planes: a ZB 60, a 251 with the Drilling (the game's upgrade by hand)
+            createMNB2Fifty(ox + 330, 170)
+            spawnHalfTrack()
+            local track = player.deployedVehicles[#player.deployedVehicles]
+            secondaryFlush(track)
+            track.turret, track.showGunner, track.module, track.secondTurret, track.secondTurretGunner = 0, 0, 0, 1, 1
+            track.secondTurretyOffset, track.secondTurretMaxBurst, track.secondTurretMaxBurstTimer = 50, 20, 0.06
+            track.secondTurretSpeed, track.secondTurretTgt, track.secondTurretCurrentRotation = 0.1, 0, math.rad(270)
+            track.x, track.y, track.targetx, track.targety, track.speed = ox + 130, 440, ox + 130, 440, 0
+            track.rotation, track.intendedRotation = math.rad(270), math.rad(270)
+            player.delayedAction, player.topParticles = {}, {}
+            germanSide.strafeRun(ox + 700, 360)
+            T.untilTrue("the plane is near", 15, function()
+                for _, a in ipairs(player.delayedAction) do if a.action == "gsFlakMeets" then return a.timer < 0.5 end end
+            end)
+            for i = 1, 120 do
+                love.graphics.captureScreenshot(("shots/film-%03d.png"):format(i))
+                T.frames(2)
+            end
+            return
+        end
+        for _, chance in ipairs({ 100, 0 }) do
+            F.perDamage = chance
+            player.delayedAction, player.topParticles = {}, {}
+            germanSide.strafeRun(ox + 700, 360)
+            local planes = 0
+            T.untilTrue("the plane comes", 15, function() -- (the bursts are in player.planes too: script_flak.lua)
+                for _, p in ipairs(player.planes) do if p.typez == "axisPlaneSprite" then return true end end
+            end)
+            for i = 1, 11 do
+                T.seconds(0.25)
+                local n = 0
+                for _, p in ipairs(player.planes) do if p.typez == "axisPlaneSprite" then n = n + 1 end end
+                planes = math.max(planes, n)
+                T.shot(("flak-%s-%02d"):format(chance == 100 and "off" or "through", i))
+            end
+            check(planes == 1, "the plane is seen: " .. planes)
+            T.seconds(3)
+        end
+        F.perDamage = real
+        mnb2MenuDisplay = 7
+        T.frames(3)
+        for _, b in ipairs(buttons) do if b.label == "mnb2CallBofor" then T.move(b.X - player.screenx + 20, b.Y - (player.screeny or 0) + 20) end end
+        T.frames(5)
+        T.shot("flak-tooltip")
     end
 
     -- the Campaign page: the switch, the units, the three missions, the briefing (script_warPages.lua).

@@ -1,7 +1,8 @@
 -- The drawings of the attackers' six US uniforms (Ranger, MP, Replacement,
 -- Scout, Air Corps, officer), as Modular Soldiers kits built on the engine's US
--- rifleman. Only the art lives here: which unit wears which kit, and the
--- dressing itself, are in script_costume.lua (G.UNIFORMS, step 3).
+-- rifleman, and of your own pioneers, built on the engine's German units. Only the
+-- art lives here: which unit wears which kit, and the dressing itself, are in
+-- script_costume.lua (G.UNIFORMS, step 3; dressPioneers).
 if not (soldierKits and soldierKits.allied and soldierPoses and modularSoldiers) then return end
 
 local lg = love.graphics
@@ -277,7 +278,9 @@ local function sleeveBadge(kit, source)
     local copy = kits.copy(source)
     local art = copy.flipY or copy
     art.extra = art.extra or {}
-    art.extra[#art.extra + 1] = { "leftBadge", x + dx * 0.65, y + dy * 0.65, direction }
+    -- (kit.badgeBack: that many px before the elbow instead, where the rig puts an armband)
+    local at = kit.badgeBack and math.max(0, 1 - kit.badgeBack / math.max(1, math.sqrt(dx * dx + dy * dy))) or 0.65
+    art.extra[#art.extra + 1] = { "leftBadge", x + dx * at, y + dy * at, direction }
     return copy
 end
 
@@ -519,12 +522,179 @@ officer.dead = { belt = "crew", boots = "gaiters", hair = "2a2420", straps = off
     beltColor = officer.colors.belt, edge = officer.colors.outline, dy = 4 }
 register(officer, true)
 
+-- Intelligence officer (owner, 2026-12-25: "maybe a model for it"; script_usOfficers.lua): no helmet but the officer's
+-- service cap, olive with a leather peak and the gold eagle, a tan trench coat with its belt, a leather map case at the
+-- hip and field glasses. Nobody else on the field wears light tan from neck to knee.
+local intel = kits.copy(officer)
+intel.name, intel._handImages = "usIntel", nil
+local coat = intel.colors
+coat.uniform, coat.uniformLight, coat.uniformShade = "a58e63", "c9b384", "715e3e"
+coat.trousers = "94804f"
+coat.belt, coat.strap = "4b3524", "5a3d26"
+intel.parts.helmet.draw = function()
+    color(ink)
+    lg.ellipse("fill", 0, 0.6, 11.2, 10.9)
+    -- the peak, out over the face, and the light along its edge
+    soldierRig.meshShape({ -7.6, 5.4, 0, 6.9, 7.6, 5.4, 6.1, 11.6, 0, 13.6, -6.1, 11.6 }, { fill = "3d2718", light = "7b5132", edge = ink, edgeW = 1.3, cx = -1.5, cy = 9 })
+    -- the crown: flat and wider than the head, a crease where it sags
+    for i = 0, 6 do
+        local t = i / 6
+        lg.setColor(mixHex("4d5138", "7f845c", t))
+        lg.ellipse("fill", -1.6 * t, -0.6 - 1.7 * t, 10.2 * (1 - 0.6 * t), 9.5 * (1 - 0.6 * t))
+    end
+    stroke("3a3d2a", 0.9, -8.6, 3.2, -4, 6.1, 0, 6.8, 4, 6.1, 8.6, 3.2)
+    color("e3bb55")
+    lg.circle("fill", 0, 6.7, 1.55)
+end
+intel.parts.mapCase = { draw = function()
+    patch("6b4528", ink, -5.2, -4.4, 10.4, 8.8, 1)
+    patch("ece4c8", "6b4528", -4, -5.6, 8, 2.2) -- a map sticking out
+    stroke("a06f42", 0.9, -4.3, -1.2, 4.3, -1.2)
+    stroke("c04a35", 0.7, -2.6, -4.6, 0.8, -4.9)
+end }
+intel.parts.coatSeam = curve("uniformShade", 1.1, { 0, -13, 0.3, -6, 0, 2 }, "uniformLight")
+intel.torso[1] = { "mapCase", -12.6, -19.4, -12 } -- (in the holster's place, under the coat's back)
+intel.torso[#intel.torso + 1] = { "coatSeam", 0, 0, 0 }
+intel.proneBody = { { "mapCase", -13.2, -34.6, -10 }, { "longStrap", 0, 0, 0 }, { "binoCase", 14.6, -33.4, 12 } }
+intel.crouchBody = intel.proneBody
+intel.dead = { belt = "crew", boots = "gaiters", hair = "4a3a28", straps = coat.strap, beltColor = coat.belt, edge = coat.outline, dy = 4 }
+if G.INTEL_LOOK then register(intel, true, G.INTEL_LOOK.tag, G.INTEL_LOOK.name) end
+
+-- Standalone tests that load only costume and look use the simple brassard.
+local function armband(kit)
+    kit.colors.armband, kit.colors.armbandShade = ivory, "a9a48f"
+    kit.arm.bandSide, kit.arm.bandHalfWidth = "right", 3.8 -- (the rig's own band: it follows the sleeve)
+    kit.badgeBack = 1.3 -- (the cross in the middle of the band)
+    kit.parts.leftBadge = { draw = function()
+        color("c8261f")
+        lg.rectangle("fill", -2.4, -0.85, 4.8, 1.7)
+        lg.rectangle("fill", -0.85, -2.4, 1.7, 4.8)
+    end }
+    kit.dead.bandSide = "right"
+    kit.deadDraw = function()
+        color("c8261f")
+        lg.rectangle("fill", 64.4, 36.9, 3.8, 1.3)
+        lg.rectangle("fill", 65.65, 35.6, 1.3, 3.9)
+    end
+end
+
+-- look: { kit, tag, name }; change(kit) draws on it. kit.room: px more frame round every pose, for gear that sticks out;
+-- kit.firingBody: what is on his back in the four mortar poses, where the tube stands before him
+function G.jobLook(look, change)
+    local kit = kits.copy(kits.allied)
+    kit.name, kit._handImages = look.kit, nil
+    change(kit)
+    register(kit, false, look.tag, look.name)
+    if not (kit.room or kit.firingBody) then return end
+    for _, state in ipairs(poses.ORDER) do
+        local pose = poses.get(state, kit.name)
+        if pose and not pose.dead then
+            local own, size, room = {}, pose.size or { soldierRig.SIZE, soldierRig.SIZE }, kit.room or 0
+            for k, v in pairs(pose) do own[k] = v end
+            own.size = { size[1] + room, size[2] + room }
+            if kit.firingBody and state:match("^mortar%d") then own.bodyParts = { [kit.name] = kit.firingBody } end
+            poses[state .. "@" .. kit.name] = own
+        end
+    end
+end
+for role, look in pairs(G.ROLE_LOOKS or {}) do
+    local own = G.JOB_LOOKS and G.JOB_LOOKS[role]
+    if own or role == "medic" then G.jobLook(look, own or armband) end
+end
+
 -- The commandos a crowd of yours brings (script_crowd.lua): the engine's own commando kit
 -- (red beret, khaki rucksack), as it is; worn by a mark, not a unit (G.COMMANDO).
 if kits.commando and G.COMMANDO then
     local commando = kits.copy(kits.commando)
     commando.name = G.COMMANDO.kit
     register(commando, false, G.COMMANDO.tag, G.COMMANDO.name)
+end
+
+-- YOUR PIONEERS (owner, 2026-12-25: "the pioneer style that the game added ... we were just going to make our own",
+-- so that "hey, this guy's an engineer" shows). The game's Pionier (pionierVisual.lua) is the idea: a black helmet,
+-- sleeves rolled up, a big pack. His arms are skin painted over the finished Wehrmacht picture; ours are drawn that way
+-- by the rig, in every pose, on each unit's own uniform (an SS pioneer is still SS). One kit per unit,
+-- G.PIONEER_KIT .. the unit's tag; who wears it: script_costume.lua dressPioneers.
+local function pioneerPack(kit)
+    local c = kit.colors
+    local shape = soldierRig.meshShape
+    -- a pouch on each side, half behind the pack
+    for side = -1, 1, 2 do
+        shape({ side * 14, -4, side * 20.5, -4.5, side * 22, -1, side * 21.3, 7.4, side * 14, 8.4 },
+            { fill = c.packDark, light = c.packCanvas, edge = ink, edgeW = 1.5, cx = side * 18, cy = 0 })
+        stroke(ink, 0.9, side * 15, 1.2, side * 21, 0.6)
+    end
+    -- the pack: a canvas box, its flap closed over it
+    shape({ -15.5, -7, 15.5, -7, 17, -4.5, 16.6, 6.6, 13.5, 9.4, -13.5, 9.4, -16.6, 6.6, -17, -4.5 },
+        { fill = c.packCanvas, light = c.packLight, edge = ink, edgeW = 1.7, cx = -3, cy = -0.5 })
+    stroke(c.packDark, 1.3, -15.6, 4.2, 0, 5.4, 15.6, 4.2)
+    -- the rolled shelter cloth on its outer side
+    shape({ -17, -6.2, -18.6, -10, -17, -14.2, 17, -14.2, 18.6, -10, 17, -6.2 },
+        { fill = c.packRoll, light = c.packRollLight, edge = ink, edgeW = 1.6, cx = -4, cy = -11 })
+    stroke(c.packRollDark, 1, -16.5, -8.4, 16.5, -8.4)
+    -- two leather straps round both, each with its buckle
+    for _, x in ipairs({ -8.6, 8.6 }) do
+        stroke(ink, 4.4, x, -14.6, x, 8.6)
+        stroke(c.packLeather, 2.6, x, -14.4, x, 8.4)
+        patch("b9b6a6", ink, x - 1.7, 0.4, 3.4, 2.6, 0.5)
+    end
+    -- the long spade over the roll: wooden shaft, the steel blade past his shoulder
+    stroke(ink, 4.6, -24.5, -14.4, 16, -10.6)
+    stroke(c.packWood, 2.5, -24, -14.4, 16, -10.6)
+    stroke(c.packWoodLight, 0.8, -23, -14.9, 15, -11.3)
+    shape({ 14.6, -14.6, 21.5, -15.2, 27.6, -11.2, 29.4, -8.9, 26.7, -7.2, 20.6, -5.3, 14.1, -6.6 },
+        { fill = c.packSteel, light = c.packSteelLight, edge = ink, edgeW = 1.5, cx = 20, cy = -11.5 })
+end
+
+-- states the game has for its US riflemen only (your men are those underneath) -> the German pose shown for them
+local US_STATES = { analyze = "observe", brief = "idle", faustFired = "bazooka1", bazookaFired = "bazooka2", faustToss = "bazooka3" }
+local PACK_ROOM = 60
+
+local function pioneerKit(unit)
+    local kit = kits.copy(kits[unit])
+    kit.name, kit._handImages, kit.gearFlip, kit.gsPioneer = G.PIONEER_KIT .. unit, nil, false, true
+    local c = kit.colors
+    -- the helmet: blackened steel, the light where the game's helmets have their dark spot
+    c.helmet, c.helmetDark, c.helmetOutline = "17191b", "3d4347", "000000"
+    kit.parts.helmet = { rx = 8.6, ry = 9.8 }
+    -- sleeves rolled above the elbow (the rig's own way, the Sarge's); no smock sleeve or armband over a bare arm
+    local arm = kit.arm
+    arm.bare, arm.sleeve, arm.cuffSeam = true, 0.6, false
+    arm.smockShoulder, arm.forearmTone, arm.forearmShading, arm.bandSide = nil, nil, nil, nil
+    kit.parts.cuff = { hidden = true }
+    -- the pack instead of the unit's own back gear; its braces stay
+    c.packCanvas, c.packLight, c.packDark = "8f6d41", "b8925c", "5f4729"
+    c.packRoll, c.packRollLight, c.packRollDark = "56604a", "7d8a68", "3a4232"
+    c.packLeather, c.packWood, c.packWoodLight = "4a2d1b", "9a7040", "c69a62"
+    c.packSteel, c.packSteelLight = "5b6063", "a3a9ab"
+    kit.parts.pioneerPack = { draw = pioneerPack }
+    local function back(y)
+        return { { "gearShadow", -1, -15.4, 0 }, { "yStrapL", 0, 0, 0 }, { "yStrapR", 0, 0, 0 }, { "pioneerPack", 0, y, 0 } }
+    end
+    kit.body, kit.proneBody, kit.crouchBody = back(-24), back(-29), back(-28)
+    kit.crouchGear, kit.proneGear = {}, nil
+    -- on the ground: the helmet still on, the bare forearms, the pack under him
+    local dead = kit.dead
+    dead.steelHelmet, dead.bareForearms, dead.bandSide, dead.dy = true, true, nil, 8
+    kits[kit.name] = kit
+    poses.addKit(kit.name, unit, true)
+    -- every pose with more room round it: the frames are cut close to the unit's own small gear, and the pack and its
+    -- spade stick out further (the game places a frame by its middle, so he stays where he is)
+    for _, state in ipairs(poses.ORDER) do
+        local pose = poses.get(US_STATES[state] or state, unit)
+        if pose then
+            local own, size = {}, pose.size or { soldierRig.SIZE, soldierRig.SIZE }
+            for k, v in pairs(pose) do own[k] = v end
+            own.size = { size[1] + PACK_ROOM, size[2] + PACK_ROOM }
+            poses[state .. "@" .. kit.name] = own
+        end
+    end
+    poses["dead@" .. kit.name] = { dead = true, size = { 104, 131 } }
+    ms.addVariant(kit.name, "allied") -- (only for the draw: his tag and his name stay his own)
+    OURS[kit.name] = true
+end
+for _, unit in ipairs({ "axis", "volks", "vg", "luft", "feld", "jager", "fj", "frie", "ss" }) do -- (the Volkssturm: sappers only)
+    if G.PIONEER_KIT and kits[unit] then pioneerKit(unit) end
 end
 
 -- Finish the front-view bodies in the shared dead rig's coordinate space.
@@ -551,6 +721,29 @@ local function drawDeadPack(c)
     stroke(c.wood, 1.6, 24, 37.7, 22.05, 46.05, 20.6, 53.2)
     soldierRig.meshShape({ 16.5, 51.6, 23.3, 53.4, 22.7, 57.35, 18.9, 60.5, 15.2, 55.65 },
         { fill = c.shovel, light = c.shovelLight, edge = ink, edgeW = 1.25 })
+end
+
+-- a pioneer's pack under his body: the roll and the box past his shoulders, the spade out beside them
+local function drawDeadPioneerPack(c)
+    stroke(ink, 4.4, 17.5, 57.5, 27, 30)
+    stroke(c.packWood, 2.3, 17.8, 56.8, 27, 30)
+    soldierRig.meshShape({ 13.6, 55.4, 21.4, 58, 20.4, 64.4, 15.2, 69.6, 11, 63 },
+        { fill = c.packSteel, light = c.packSteelLight, edge = ink, edgeW = 1.4 })
+    soldierRig.meshShape({ 24, 31, 30, 26.4, 60.5, 26.4, 66, 31, 67.6, 52, 61, 58.4, 28.5, 57, 22.6, 51 },
+        { fill = c.packCanvas, light = c.packLight, edge = ink, edgeW = 1.7 })
+    patch(c.packRoll, ink, 25, 22.6, 40, 6.6, 3)
+    for _, x in ipairs({ 30.5, 57 }) do
+        stroke(ink, 3.6, x, 22.4, x, 30)
+        stroke(c.packLeather, 2, x, 22.6, x, 30)
+    end
+end
+
+-- the dead Volkssturm man has his felt hat on (the engine's civilian body, all or nothing): his helmet over it
+local function drawDeadHelmet(c)
+    soldierRig.meshShape({ 25, 13.4, 29.4, 9, 30.4, 2.2, 34.6, -2.4, 43.8, -3, 50, -1.6, 53.8, 2.4, 55.2, 7,
+        58.4, 9.6, 58, 11.4, 50.4, 11.4, 44.1, 13.2, 37.9, 16.4, 27, 16.4 },
+        { fill = c.helmet, light = c.helmetDark, edge = ink, edgeW = 1.3, cx = 47, cy = 3 })
+    stroke(c.helmetOutline, 1.15, 31, 13.8, 38.4, 13.7, 44.8, 11, 53, 9.8)
 end
 
 -- the assault kit's body on the ground: the shoulder patch, the vest's pouches, and the
@@ -657,7 +850,7 @@ local deadDetails = {
 local function deadArt(kit, pose, draw)
     local height = pose and pose.size and pose.size[2] or 116
     lg.push("all")
-    lg.translate(-47, -height / 2 + kit.dead.dy)
+    lg.translate(-47, -height / 2 + (kit.dead.dy or 0))
     draw(kit.colors)
     lg.pop()
 end
@@ -665,8 +858,10 @@ end
 local orig = soldierDead.draw
 function soldierDead.draw(kit, pose)
     if kit.name == "usReplacement" then deadArt(kit, pose, drawDeadPack) end
+    if kit.gsPioneer then deadArt(kit, pose, drawDeadPioneerPack) end
     orig(kit, pose)
-    local details = deadDetails[kit.name]
+    if kit.gsPioneer and kit.dead.civilian then deadArt(kit, pose, drawDeadHelmet) end
+    local details = deadDetails[kit.name] or kit.deadDraw
     if details then deadArt(kit, pose, details) end
 end
 

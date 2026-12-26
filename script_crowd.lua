@@ -13,10 +13,13 @@
 -- way, realSquadSizer), but not vehicles (owner: the Feldgendarmerie's are for pushing to the
 -- front). A cam net still hides a man from the calls below. Each wave, by your men at that
 -- moment above CROWD.from:
--- 1. Bigger waves: one more American per CROWD.perExtra men (at most CROWD.maxExtra), the Big
---    Red One (owner, same day: so you see which Americans your big army brought): the game's own
---    Big Red One riflemen, the sergeant model (script_costume.lua G.CROWD_DRAW), full morale, so they rarely
---    break (and rarely give themselves up for TP: script_spoils.lua). Otherwise the game's men.
+-- 1. Bigger waves: one more American per CROWD.perExtra men (at most CROWD.maxExtra; CROWD.share of
+--    that since 2026-12-25). One rifleman in four is Big Red One (owner, 2026-12-18: so you see which Americans
+--    your big army brought): the game's own Big Red One riflemen, the sergeant model (script_costume.lua
+--    G.CROWD_DRAW), guns of their own and the combat skill for them (G.BRO_GUNS), full morale, so they rarely break
+--    (and rarely give themselves up for TP: script_spoils.lua).
+--    The others are 29th, like the wave's own (all were Big Red One until 2026-12-25), and an officer may lead
+--    them (script_usOfficers.lua).
 -- 2. Support with the wave: a commando per CROWD.commandoPer elite men of yours, at most every
 --    CROWD.commandoEvery waves; from CROWD.vehicleFrom men one vehicle, at most every
 --    CROWD.vehicleEvery waves (never under the no-tanks directive); and the Americans' radio
@@ -55,12 +58,23 @@ G.WORTH = { volks = 0.6, wehr = 1, vg = 0.9, luft = 1.1, jager = 1.1, fj = 1.5, 
 
 G.CROWD = {
     from = 12, perExtra = 3, maxExtra = 20,                 -- bigger waves
+    share = 0.85,                                           -- ... that many of them (owner, 2026-12-25: "toning down ... maybe 15%")
+    bigRedOne = 0.25,                                       -- of the riflemen: the rest are 29th (same day: "they're extras, but still less than the 29")
+    officerFrom = 5, officerTwo = 10, officerChance = 50,   -- an officer with this many extra men, a second one with that many: never more alive
     commandoPer = 4, commandoMax = 4, commandoEvery = 2,    -- commandos: one per 4 elite men of yours (G.ANSWER)
     vehicleFrom = 45, vehicleEvery = 3,                     -- a vehicle
     callPer = 8, callMax = 3, callChance = 50, cluster = 150, -- radio calls on your men (each comes callChance% of the time)
 }
--- the Big Red One men the crowd adds: their morale (the game's max), their look
-G.CROWD_MAN = { morale = 100 }
+-- the crowd's men: the least morale they come with. The Big Red One's is the game's most, the 29th's a little less
+G.CROWD_MAN = { morale = 100, morale29 = 80, skill = 10 }
+-- The Big Red One's guns (owner, 2026-12-25: they were only "a reskin of the 29"; "Garands and Sten guns and ... the grease
+-- gun"), and combat skill above the 29th's to use them. What the bursts do is pin: "it keeps the guys pinned down, especially
+-- when out in the open, they have good combat skill to make it matter". 6 of them against 14 of yours in the open
+-- (tests/officerFights MEN=bro): your men are pinned 24% of the time, by the 29th 8%; without the skill 20%. Sent in close
+-- with the short guns they fired half as much and pinned less: left out. The 29th keep the Springfield: Garands
+-- for everybody out-shot your Kar98ks (script_weapons.lua G.ENEMY_GUNS).
+G.BRO_GUNS = { "m1", "m1", "m1", "m1", "m3", "m3", "sten", "sten", "tommy", "m1Carbine" }
+local PLAIN_RIFLE = { k98 = true, springfield = true } -- (a man the game gave something better keeps it)
 -- the Americans' calls: name (for the message), weight, what it does at (x, y)
 -- Weights (owner, 2026-12-22: "mavericks more often, doing strafes on the location.. maybe even the
 -- rocket ones"; the game's Maverick directive is a fighter group hunting over the field): the
@@ -76,10 +90,13 @@ G.ROCKETS = { shots = 6, warn = 5 } -- the rocket run: rockets (the game's Me 26
 -- wounded and 2 dead, and the rockets after it kill twice as many. No airburst in the calls: it hits
 -- everyone within 300 px, the Americans too.
 -- Two kinds (owner): the wide one wounds over a big area; the aimed one, a narrow line on your
--- thickest group, kills Wehrmacht too (about 4 of 21 bunched), so it is rare (owner: "very specific"):
+-- thickest group, kills Wehrmacht too (about 5 of 21 bunched), so it is rare (owner: "very specific"):
 -- only at ANSWER.bunched men standing together, never at an army half Volkssturm.
 G.STRAFE = { hits = 24, length = 1200, spread = 200, warn = 5 }
-G.AIMED_STRAFE = { hits = 30, length = 900, spread = 60, warn = 5 }
+-- Two strips since 2026-12-25, one from the guns of each wing, `gap` apart (owner: "more random and had 2 strips instead of 1,
+-- because the plane has 2 sets of guns"; it was one even row, "a perfect 2-line strafe"): every hit anywhere along its strip and
+-- up to `loose` px beside it, the whole pass up to `off` px beside the group and a little askew (`slant` px from end to end).
+G.AIMED_STRAFE = { hits = 40, length = 900, gap = 160, loose = 35, off = 50, slant = 60, warn = 5 }
 -- Smoke shells between the lines, then the Americans push through it: up close their shots hit far
 -- more often. (push: seconds until they go; momentum: their % chance to advance, 0-100)
 G.SMOKE = { ahead = 300, push = 20, range = 1800, momentum = 90 }
@@ -90,6 +107,28 @@ local function later(action, timer, arg1, arg2, arg3)
     list[#list + 1] = { action = action, timer = timer, arg1 = arg1 or 0, arg2 = arg2 or 0, arg3 = arg3 or 0, arg4 = 0, arg5 = 0 }
 end
 
+-- the strafing plane with its body over y (its picture's is 218 px down; the game flies it down the middle of the field)
+function gsStrafePlane(x, y)
+    local before = #player.planes
+    spawnAxisPlane(x)
+    if #player.planes > before and (tonumber(y) or 0) > 0 then player.planes[#player.planes].y = y - 218 end
+end
+
+local function give(most) return randNbr(2 * most + 1) - most - 1 end -- (-most to most)
+
+-- the guns of both wings: G.AIMED_STRAFE
+local function twinStrips(x, y, S, hit)
+    y = math.max(100, math.min(620, y + give(S.off)))
+    local slant = give(S.slant)
+    later("gsStrafePlane", hit, x + 1200, y)
+    for i = 1, S.hits do
+        local along = randNbr(1000) / 1000
+        local wing = i % 2 == 0 and S.gap / 2 or -S.gap / 2
+        later("createExplosion", hit + 0.2 + along * 0.4, "flakExplosion", x + S.length * (0.5 - along),
+            math.max(0, math.min(720, y + wing + slant * (along - 0.5) + give(S.loose))))
+    end
+end
+
 -- It comes in ahead of the wave's other calls (none lands before about 7 s).
 function G.strafeRun(x, y, kind)
     if (tonumber(player.airSuperiority) or 0) > 0 then return later("airSupTell", 2) end
@@ -97,6 +136,7 @@ function G.strafeRun(x, y, kind)
     local S = kind or G.STRAFE
     local hit = 1 + S.warn
     later("playAxisStrafeSound", 1)
+    if S.gap then return twinStrips(x, y, S, hit) end
     later("spawnAxisPlane", hit, x + 1200)
     for i = 1, S.hits do
         later("createExplosion", hit + 0.2 + i * 0.4 / S.hits, "flakExplosion",
@@ -269,19 +309,36 @@ end
 function G.extraForCrowd(seen)
     local C = G.CROWD
     if seen <= C.from then return 0 end
-    return math.min(C.maxExtra, math.ceil((seen - C.from) / C.perExtra))
+    return math.max(1, math.floor(math.min(C.maxExtra, math.ceil((seen - C.from) / C.perExtra)) * C.share + 0.5))
 end
 
--- one of the crowd's men: the Big Red One, full morale (not a 1-in-200 elite on top)
-function G.makeCrowdMan(d)
-    d.gsCrowd, d.gsEliteRolled = true, true
+-- full morale, and not a 1-in-200 elite on top
+local function steady(d)
+    d.gsEliteRolled = true
     d.morale = math.max(tonumber(d.morale) or 0, G.CROWD_MAN.morale)
     d.maxMorale = math.max(tonumber(d.maxMorale) or 0, G.CROWD_MAN.morale)
 end
 
--- a machine gunner (G.watchGunners sets up his bipod)
+-- one of the crowd's men: the Big Red One, with a gun of their own in place of the plain rifle
+function G.makeCrowdMan(d)
+    steady(d)
+    d.gsCrowd = true
+    d.skill = (tonumber(d.skill) or 6) + G.CROWD_MAN.skill
+    local w = d.weapon
+    if type(w) == "table" and PLAIN_RIFLE[w.tag] and type(weaponCreator) == "function" then
+        weaponCreator(w, G.BRO_GUNS[randNbr(#G.BRO_GUNS)])
+    end
+end
+
+-- ... or, three times as often, a plain GI of the 29th: he looks like the wave's own, and may turn out one of the elite
+function G.makeCrowd29(d)
+    d.maxMorale = math.max(tonumber(d.maxMorale) or 0, G.CROWD_MAN.morale)
+    d.morale = math.max(tonumber(d.morale) or 0, G.CROWD_MAN.morale29)
+end
+
+-- a machine gunner of the 29th (G.watchGunners sets up his bipod)
 function G.makeGunner(d)
-    G.makeCrowdMan(d)
+    steady(d)
     d.spec, d.gsGunner = "gunner", true
     if type(weaponCreator) == "function" and type(d.weapon) == "table" then
         weaponCreator(d.weapon, G.ANSWER.guns[randNbr(#G.ANSWER.guns)])
@@ -300,7 +357,7 @@ end
 
 -- a bazooka man, loaded (reloads: G.reloadBazookas)
 function G.makeBazookaMan(d)
-    G.makeCrowdMan(d)
+    steady(d)
     d.shrek, d.shrekShot, d.gsTankHunter = 1, 1, true
 end
 
@@ -402,8 +459,14 @@ function G.reinforceWave(seen, army)
     end
     local wave = tonumber(player.currentWave) or 99
     local x = math.min(14000, frontLine() + (wave <= 10 and 750 or 1500))
+    -- the last of them may be an officer (script_usOfficers.lua); of the riflemen, the Big Red One comes last
+    local C, here = G.CROWD, G.officersHere and G.officersHere() or 99
+    local led = extra >= C.officerFrom and here < (extra >= C.officerTwo and 2 or 1) and randNbr(100) <= C.officerChance and 1 or 0
+    local plain = extra - gunners - rangers - led
+    local bros = plain >= 2 and math.max(1, math.floor(plain * C.bigRedOne + 0.5)) or 0
     for n = 1, extra do
-        local make = n <= gunners and G.makeGunner or n <= gunners + rangers and G.makeRangerMan or G.makeCrowdMan
+        local make = n <= gunners and G.makeGunner or n <= gunners + rangers and G.makeRangerMan or n > extra - led and G.makeOfficer
+            or n > extra - led - bros and G.makeCrowdMan or G.makeCrowd29
         local before = #player.deployedTroops
         spawnAxisTroops(x, randNbr(720), "")
         for i = before + 1, #player.deployedTroops do
@@ -531,7 +594,7 @@ function G.crowdTarget()
                     if type(t.x) == "number" and (t.x - d.x) ^ 2 + ((tonumber(t.y) or 0) - d.y) ^ 2 < r * r then hidden = true; break end
                 end
             end
-            if not hidden then list[#list + 1] = d end
+            if not hidden or (G.givenAway and G.givenAway(d)) then list[#list + 1] = d end -- (script_usOfficers.lua G.askWounded)
         end
     end
     if #list == 0 then return nil end
@@ -556,12 +619,25 @@ function G.pickCall(used, army)
             left[#left + 1], weights[#left + 1], total = c, w, total + w
         end
     end
+    if total <= 0 then return nil end
     local roll = randNbr(total)
     for i, c in ipairs(left) do
         roll = roll - weights[i]
         if roll <= 0 then return c end
     end
     return left[1]
+end
+
+-- one call, none of the kinds in `used`, on your men in the open; its name, or nil with nobody there
+function G.oneCall(used, army)
+    local target, bunched = G.crowdTarget()
+    if not target then return nil end
+    army = army or G.army()
+    army.bunched = bunched
+    local call = G.pickCall(used, army)
+    if not call then return nil end
+    call[3](target.x, target.y)
+    return call[1]
 end
 
 -- what this wave's support brings for this many men (returned for the tests)
@@ -580,14 +656,13 @@ function G.waveSupport(seen, army, now)
     if calls > 0 then
         local used = {}
         for _ = 1, calls do
-            local target, bunched
-            if randNbr(100) <= C.callChance then target, bunched = G.crowdTarget() end
-            if target then
-                now.bunched = bunched
-                local call = G.pickCall(used, now)
-                used[call[1]] = true
-                call[3](target.x, target.y)
-                done.calls[#done.calls + 1] = call[1]
+            if randNbr(100) <= C.callChance then
+                if G.giveCalls then -- (their radio operator makes them, one after the other: script_usMen.lua)
+                    G.callsWanted = (G.callsWanted or 0) + 1
+                else
+                    local name = G.oneCall(used, now)
+                    if name then used[name], done.calls[#done.calls + 1] = true, name end
+                end
             end
         end
     end
@@ -604,6 +679,7 @@ function G.answerCrowd()
     local known = G.knownArmy(now)
     local extra = G.reinforceWave(seen, known)
     local done = G.waveSupport(seen, known, now)
+    if G.sendIntel then done.intel = G.sendIntel() and 1 or 0 end -- (the intelligence officer: script_usOfficers.lua)
     done.extra = extra
     return done
 end

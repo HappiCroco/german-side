@@ -26,9 +26,9 @@
 germanSide = germanSide or {}
 local G = germanSide
 
--- quiet: no blitz at all up to this wave (owner, 2026-12-22: "a saving grace where for the first 30
--- waves there's no blitzes"); by the rolls about 1.7 would have come by then
-G.BLITZ = { extraRolls = 14, tp = 10, quiet = 30 }
+-- quiet: no blitz at all up to this wave (owner, 2026-12-25: they can come from wave 12, "you're going
+-- to have enough soldiers to actually hold back"; it was 30 since 2026-12-22, too easy)
+G.BLITZ = { extraRolls = 14, tp = 10, quiet = 11, sure = 15, fewer = 0.15, least = 7 }
 G.SCOUT = { ahead = 220, aheadRandom = 140, spread = 50, windUp = 0.3, windUpRandom = 1.5, spare = 1 }
 
 local function on()
@@ -80,6 +80,29 @@ local function vehicles(list, text)
     end
 end
 
+-- The Maverick blitz (2026-12-25, the owner's idea and name): MAVERICK.runs of the game's own long strafe, the enemy's twin of
+-- the one a US player calls ("instead of it being like targeted, it's the classic ... it does like a long strafe that is totally
+-- random"): 51 small hits over some 1900 px and the whole height of the field. No target: each run starts anywhere from
+-- `back` px behind the front of your line to `ahead` px before it and rakes west from there, so one goes through your whole
+-- line, the next through half of it or through the Americans. Your Flak meets each run (script_flak.lua).
+G.MAVERICK = { runs = 5, first = 8, gap = 6, warn = 3, back = 300, ahead = 1800, from = 20 }
+
+function gsMaverickRun() -- (a name the game's queue can call, also from a save)
+    local M = G.MAVERICK
+    if on() and type(axisStrafe) == "function" then axisStrafe(frontLine() - M.back + randNbr(M.back + M.ahead)) end
+end
+
+local function maverick()
+    local M, list = G.MAVERICK, player.delayedAction
+    for k = 1, M.runs do
+        local at = M.first + (k - 1) * M.gap
+        for _, a in ipairs({ { "playAxisStrafeSound", at - M.warn }, { "gsMaverickRun", at } }) do
+            list[#list + 1] = { action = a[1], timer = a[2], arg1 = 0, arg2 = 0, arg3 = 0, arg4 = 0, arg5 = 0 }
+        end
+    end
+    announce("MAVERICK BLITZ!! Fighters are strafing everything in sight!!")
+end
+
 -- The list (names as the game calls them; how they look and are called on this side is
 -- script_costume.lua / script_names.lua / script_vehicleLooks.lua). weight: how often it is
 -- picked, against the others' sum.
@@ -106,6 +129,7 @@ G.AMERICAN_BLITZES = {
           "Cavalry recon troop: Greyhounds, M20s and Jeeps!!") },
     { id = "trucks", weight = 5, tanks = true,
       run = vehicles({ { "spawnOpel", 3 } }, "Deuce-and-a-halfs full of GIs are coming up the road!!") },
+    { id = "maverick", weight = 6, air = true, from = G.MAVERICK.from, run = maverick },
     -- combat engineers who dig in where it counts, with riflemen to hold it (script_engineers.lua)
     { id = "engineers", weight = 6, run = function()
         local x = far()
@@ -128,32 +152,69 @@ function G.blitzRoll()
     return randNbr(15000) < wave or randNbr(15000) < logical
 end
 
--- one blitz from the list by weight (armour left out under the no-tanks directive)
+-- can this one come now? No armour under the no-tanks directive, no planes while you have the sky, nothing before its wave
+local function possible(b)
+    if b.tanks and (tonumber(player.noEnemyTanks) or 0) > 0 then return false end
+    if b.air and (tonumber(player.airSuperiority) or 0) > 0 then return false end
+    return (tonumber(player.currentWave) or 0) >= (b.from or 0)
+end
+
+-- one blitz from the list by weight
 function G.pickBlitz()
-    local noTanks = (tonumber(player.noEnemyTanks) or 0) > 0
     local total = 0
     for _, b in ipairs(G.AMERICAN_BLITZES) do
-        if not (noTanks and b.tanks) then total = total + b.weight end
+        if possible(b) then total = total + b.weight end
     end
     if total <= 0 then return nil end
     local roll = randNbr(total)
     for _, b in ipairs(G.AMERICAN_BLITZES) do
-        if not (noTanks and b.tanks) then
+        if possible(b) then
             roll = roll - b.weight
             if roll <= 0 then return b end
         end
     end
 end
 
+-- The men a blitz just brought (all after the first `before`): BLITZ.fewer of them stay home (owner, 2026-12-25: "on
+-- a blitz, there's just so many US soldiers"), and an officer comes with them if they have none.
+local LEADERLESS = { scouts = true, resistance = true, snipers = true, engineers = true }
+function G.leadBlitz(b, before)
+    local troops = player.deployedTroops
+    local came = #troops - before
+    if came < G.BLITZ.least or b.id == "engineers" then return end
+    local x, officer = 0, false
+    local side, special = troops[#troops].coopSide, troops[#troops].coopSpecial -- (co-op: a blitz comes from one side, coop_defense.lua)
+    for i = before + 1, #troops do
+        x = x + (tonumber(troops[i].x) or 0) / came
+        officer = officer or troops[i].tag == "officer"
+    end
+    local home = math.floor(came * G.BLITZ.fewer + 0.5)
+    for k = home, 1, -1 do
+        local i = before + math.ceil((k - 0.5) * came / home) -- (from all over it, the last first)
+        if troops[i] and troops[i].tag ~= "officer" then table.remove(troops, i) end
+    end
+    if not officer and not LEADERLESS[b.id] and G.spawnOfficer then
+        local o = G.spawnOfficer(x, 200 + randNbr(320))
+        if o then o.coopSide, o.coopSpecial = side, special end -- (without them he'd be copied to the other side)
+    end
+end
+
 function G.sendBlitz()
     local b = G.pickBlitz()
-    if b then b.run() end
+    if b then
+        local before = #player.deployedTroops
+        b.run()
+        G.leadBlitz(b, before)
+    end
     return b
 end
 
 -- after the wave: one blitz per game blitz held back, then the extra rolls; returns how many
 function G.americanBlitzes(due)
-    if (tonumber(player.currentWave) or 0) <= G.BLITZ.quiet then return 0 end
+    if (tonumber(player.currentWave) or 0) <= G.BLITZ.quiet then
+        player.gsFirstBlitz = nil -- (a new match)
+        return 0
+    end
     local sent = 0
     for _ = 1, due or 0 do
         if G.sendBlitz() then sent = sent + 1 end
@@ -161,6 +222,11 @@ function G.americanBlitzes(due)
     for _ = 1, G.BLITZ.extraRolls do
         if G.blitzRoll() and G.sendBlitz() then sent = sent + 1 end
     end
+    -- the first one of a match is certain by wave BLITZ.sure, any wave until then as likely as the next (by luck alone half
+    -- of all matches saw none by wave 30)
+    local wave = tonumber(player.currentWave) or 0
+    if sent == 0 and not player.gsFirstBlitz and wave <= G.BLITZ.sure and randNbr(G.BLITZ.sure + 1 - wave) == 1 and G.sendBlitz() then sent = 1 end
+    if sent > 0 or wave > G.BLITZ.sure then player.gsFirstBlitz = player.gsFirstBlitz or wave end
     return sent
 end
 

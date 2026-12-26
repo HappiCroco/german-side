@@ -109,81 +109,99 @@ local function hex(s)
     return tonumber(s:sub(1, 2), 16) / 255, tonumber(s:sub(3, 4), 16) / 255, tonumber(s:sub(5, 6), 16) / 255, 1
 end
 
-local function part(lg, kind, fill, ...)
-    lg.setColor(hex(fill))
-    if kind == "poly" then lg.polygon("fill", ...) else lg.rectangle("fill", ...) end
-    lg.setColor(0, 0, 0, 1)
-    lg.setLineWidth(1.5)
-    if kind == "poly" then lg.polygon("line", ...) else lg.rectangle("line", ...) end
-end
-
--- The 251/21 Drilling seen from above, on the game's 150 x 150 mount picture (pivot in
--- the middle, front = +y like halfTrackSecondTurret.png): a turntable, three MG 151 side
--- by side with ammo boxes outboard, a front shield with its side wings, the barrels
--- reaching past it. Panzer grey, black outlines like the game's sprites.
-local function drilling(lg)
-    local GREY, DARK, LIGHT, STEEL = "6f7773", "414643", "a3aba6", "2e3230"
-    lg.setColor(hex(DARK))
-    lg.circle("fill", 75, 72, 19, 40)
-    lg.setColor(0, 0, 0, 1)
-    lg.setLineWidth(1.5)
-    lg.circle("line", 75, 72, 19, 40)
-    -- ammo boxes outboard of the guns
-    part(lg, "rect", "75684a", 54, 63, 8, 15)
-    part(lg, "rect", "75684a", 88, 63, 8, 15)
-    -- the three guns: receivers, then barrels out past the shield, flash hiders at the tips
-    for _, x in ipairs({ 66, 75, 84 }) do
-        part(lg, "rect", GREY, x - 3, 60, 6, 26)
-        part(lg, "rect", STEEL, x - 1.2, 86, 2.4, 38)
-        part(lg, "rect", STEEL, x - 1.9, 121, 3.8, 7)
+-- Bake a soft off-centre reflection and darker edges into each metal face.
+-- Local coordinates keep the light aligned with the part when mirrored.
+local metalShader
+local function metal(lg, colour, x, y, w, h)
+    if not metalShader then
+        metalShader = lg.newShader([[
+            varying vec2 uv;
+            #ifdef VERTEX
+            uniform vec4 bounds;
+            vec4 position(mat4 transform_projection, vec4 vertex) {
+                uv = (vertex.xy - bounds.xy) / bounds.zw;
+                return transform_projection * vertex;
+            }
+            #endif
+            #ifdef PIXEL
+            vec4 effect(vec4 colour, Image tex, vec2 tc, vec2 sc) {
+                vec2 p = uv - vec2(0.42, 0.40);
+                float shine = exp(-18.0 * p.x * p.x - 5.0 * p.y * p.y);
+                float shade = 0.98 - 0.56 * dot(p, p);
+                return vec4(colour.rgb * shade + vec3(0.105 * shine), colour.a);
+            }
+            #endif
+        ]])
     end
-    -- the shield: a front plate across the guns, wings angled back on each side
-    part(lg, "poly", GREY, 49, 86, 101, 86, 99, 93, 51, 93)
-    part(lg, "poly", GREY, 44, 68, 49, 67, 53, 87, 48, 90)
-    part(lg, "poly", GREY, 106, 68, 101, 67, 97, 87, 102, 90)
-    lg.setColor(hex(LIGHT))
-    lg.rectangle("fill", 52, 87.2, 46, 1.4)
-    -- the sight, between the guns at the back
-    part(lg, "rect", DARK, 72.5, 54, 5, 6)
+    -- LÖVE batches shape vertices in canvas space, including the 4x scale.
+    local x0, y0 = lg.transformPoint(x, y)
+    local x1, y1 = lg.transformPoint(x + w, y + h)
+    metalShader:send("bounds", { x0, y0, x1 - x0, y1 - y0 })
+    lg.setShader(metalShader)
+    lg.setColor(hex(colour))
 end
 
--- The 251/22's 7.5 cm PaK 40 seen from above (owner's model-kit reference, 2026-11-27),
--- in place of the T19 howitzer: the gun's own shield bent forward in a shallow V, the
--- cradle and breech behind it, ammunition racked at the back, and the long barrel with
--- its double muzzle brake reaching well past the 251's nose. Drawn on a bigger picture
--- than the game's 150 px mount (the barrel is long); the pivot is still its middle.
+-- Mount coordinates are relative to the traverse pivot, muzzle toward +y.
+local STEEL, ARMOUR, LIGHT = "303b41", "47555e", "56636a"
+
+local function mount(lg, centre, radius)
+    lg.translate(centre, centre)
+    lg.setLineJoin("bevel")
+    lg.setLineWidth(1.5)
+    local function plate(colour, ...)
+        local points = { ... }
+        local left, top, right, bottom = points[1], points[2], points[1], points[2]
+        for i = 3, #points, 2 do
+            left, right = math.min(left, points[i]), math.max(right, points[i])
+            top, bottom = math.min(top, points[i+1]), math.max(bottom, points[i+1])
+        end
+        metal(lg, colour, left, top, right - left, bottom - top)
+        lg.polygon("fill", points)
+        lg.setShader()
+        lg.setColor(0, 0, 0, 1)
+        lg.polygon("line", ...)
+    end
+    metal(lg, STEEL, -radius, -radius, 2 * radius, 2 * radius)
+    lg.circle("fill", 0, 0, radius)
+    lg.setShader()
+    lg.setColor(0, 0, 0, 1)
+    lg.circle("line", 0, 0, radius)
+    return plate
+end
+
+-- 251/21 Drilling. A single folded shield around the three guns.
+local function drilling(lg)
+    local plate = mount(lg, 75, 20)
+    plate(ARMOUR, -18,-8, -11,-14, 11,-14, 18,-8, 18,10, -18,10)
+    for _, x in ipairs({ -10, 0, 10 }) do
+        plate(STEEL, x-3,-8, x+3,-8, x+3,11, x-3,11)
+        plate(STEEL, x-1.3,11, x+1.3,11, x+1.3,52, x-1.3,52)
+        plate(ARMOUR, x-2,46, x+2,46, x+2,52, x-2,52)
+    end
+    plate(ARMOUR, -28,-10, -22,-12, -17,9, -23,17)
+    plate(ARMOUR, 28,-10, 22,-12, 17,9, 23,17)
+    plate(LIGHT, -23,17, -17,9, 17,9, 23,17, 17,20, -17,20)
+end
+
+-- 251/22 PaK 40. Only the gun and its swept shield traverse.
 local PAK_SIZE = 340
 local function pak40(lg)
-    local GREY, DARK, LIGHT, STEEL, BRASS = "6f7773", "414643", "a3aba6", "3a3f3c", "b08d4a"
-    local c = PAK_SIZE / 2 -- the pivot
-    -- the mount's base
-    lg.setColor(hex(DARK))
-    lg.circle("fill", c, c, 17, 40)
-    lg.setColor(0, 0, 0, 1)
-    lg.setLineWidth(1.5)
-    lg.circle("line", c, c, 17, 40)
-    -- ammunition racked behind the gun, on both sides of the loader's room
-    for i = 0, 3 do
-        part(lg, "rect", BRASS, c - 33 + i * 4.2, c - 40, 3.6, 16)
-        part(lg, "rect", BRASS, c + 18.4 + i * 4.2, c - 40, 3.6, 16)
+    local plate = mount(lg, PAK_SIZE / 2, 18)
+    plate(STEEL, -8,-11, 8,-11, 14,5, 12,25, -12,25, -14,5)
+    plate(LIGHT, -7,-15, 7,-15, 7,-3, -7,-3)
+    plate(ARMOUR, -6,-3, 6,-3, 6,25, -6,25)
+    -- Broad armour faces with short returns at the outer corners.
+    for _, side in ipairs({ -1, 1 }) do
+        lg.push()
+        lg.scale(side, 1)
+        plate(STEEL, 32,12, 35,5, 39,7, 38,20)
+        plate(ARMOUR, 0,23, 32,12, 38,20, 32,24, 0,36)
+        lg.pop()
     end
-    -- trail rails and breech
-    part(lg, "rect", STEEL, c - 9, c - 26, 3, 34)
-    part(lg, "rect", STEEL, c + 6, c - 26, 3, 34)
-    part(lg, "rect", GREY, c - 7, c - 22, 14, 16)
-    -- cradle and recoil sleeve
-    part(lg, "rect", GREY, c - 6, c - 6, 12, 40)
-    -- the shield: two plates meeting in a shallow V ahead of the cradle (each its own
-    -- convex shape: LÖVE fills only convex polygons), a lit top edge on each
-    part(lg, "poly", GREY, c - 40, c + 14, c, c + 30, c, c + 37, c - 40, c + 21)
-    part(lg, "poly", GREY, c + 40, c + 14, c, c + 30, c, c + 37, c + 40, c + 21)
-    lg.setColor(hex(LIGHT))
-    lg.polygon("fill", c - 38, c + 15.6, c, c + 31.2, c, c + 32.6, c - 38, c + 17)
-    lg.polygon("fill", c + 38, c + 15.6, c, c + 31.2, c, c + 32.6, c + 38, c + 17)
-    -- the long barrel and its double muzzle brake
-    part(lg, "rect", STEEL, c - 2.4, c + 34, 4.8, 112)
-    part(lg, "rect", STEEL, c - 4.6, c + 143, 9.2, 5)
-    part(lg, "rect", STEEL, c - 4.6, c + 150, 9.2, 5)
+    plate(ARMOUR, -3,36, 3,36, 2.3,146, -2.3,146)
+    plate(LIGHT, -9,20, 9,20, 7,36, 5,41, -5,41, -7,36)
+    plate(STEEL, -5,144, 5,144, 5,155, -5,155)
+    lg.line(-5,149.5, 5,149.5)
 end
 
 -- the made looks for script_vehicleLooks.lua: look name -> its parts (Body, Turret...)
@@ -225,8 +243,9 @@ G.MADE_LOOKS.sdkfzBed = function()
                 -- the radio crate's US star (on the crate's middle) under a grey plate with a cross
                 after = function(lg)
                     local x, y = w / 2 - 3 + dx, h / 2 - 65 + dy
-                    lg.setColor(0.36, 0.39, 0.38, 1)
+                    metal(lg, "5c6361", x - 19, y - 19, 38, 38)
                     lg.rectangle("fill", x - 19, y - 19, 38, 38, 3, 3)
+                    lg.setShader()
                     lg.setColor(0, 0, 0, 1)
                     lg.setLineWidth(1.5)
                     lg.rectangle("line", x - 19, y - 19, 38, 38, 3, 3)

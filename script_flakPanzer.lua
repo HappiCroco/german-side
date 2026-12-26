@@ -14,7 +14,7 @@ germanSide = germanSide or {}
 local G = germanSide
 
 G.FLAKPANZER = { price = 12, label = "gsVehicle_flakPanzer",
-    tip = "Call a Flakpanzer IV: 2 cm flak on a Panzer IV hull, shreds infantry [12tp]" }
+    tip = "Call a Flakpanzer IV: shreds infantry, can drive off planes [12tp]" }
 
 local function on()
     return G.active and G.active() and type(player) == "table" and player.gameType == 1

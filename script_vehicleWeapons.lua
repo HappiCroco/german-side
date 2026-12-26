@@ -31,7 +31,9 @@ G.OWN_FIRE_AS = {
     end,
 }
 -- the enemy's: German tag -> the US vehicle they look like, for the coax burst's sound and flash
-G.ENEMY_SOUND_AS = { kubel = "jeep", sdkfz222 = "m20", sdkfz = "halfTrack", puma = "greyHound" }
+G.ENEMY_SOUND_AS = { kubel = "jeep", sdkfz222 = "m20", sdkfz = "halfTrack", puma = "greyHound", flakPanzer = "halfTrack" }
+-- and the second turret it answers with: the M16's quad .50 (its sound and four muzzles), not the halftrack's MG
+G.ENEMY_MOUNT_AS = { flakPanzer = 1 }
 
 -- the German coax's rate for your vehicles (spawnKubel, spawnSdkfz222, spawnPuma, spawnSdkfz)
 G.OWN_COAX = {
@@ -55,6 +57,8 @@ function G.fireAs(v, ownOnly)
     if v.faction == "allied" then as = fireTag(v, G.OWN_FIRE_AS)
     elseif not ownOnly then as = fireTag(v, G.ENEMY_SOUND_AS) end
     if not as then return nil end
+    local mount = v.faction ~= "allied" and G.ENEMY_MOUNT_AS[v.tag]
+    if mount then v.gsRealMount, v.secondTurret = tonumber(v.secondTurret) or 0, mount end
     v.gsRealTag, v.tag = v.tag, as
     return v
 end
@@ -62,6 +66,7 @@ end
 function G.fireBack(v)
     if type(v) == "table" and v.gsRealTag then
         v.tag, v.gsRealTag = v.gsRealTag, nil
+        if v.gsRealMount then v.secondTurret, v.gsRealMount = v.gsRealMount, nil end
     end
 end
 

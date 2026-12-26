@@ -39,7 +39,7 @@
 # Ribbons: the German side's Classic ribbons are German decorations, with our own
 # pictures (script_ribbons.lua, tools/ribbonPreview).
 # More TP: dead Americans may drop Beute (captured supplies, +1 TP to pick up) and a broken
-# American your man reaches gives himself up for +1 TP (script_spoils.lua).
+# American your man reaches gives himself up for +2 TP (script_spoils.lua).
 # What the Americans see: the stronger your army, the bigger each wave and its support, and
 # what comes answers what you field (gunners, Rangers, commandos, bazookas); the game's crowd control is off; Rangers never
 # break (script_crowd.lua; the morale side in script_morale.lua).
@@ -61,7 +61,7 @@
 # Needs no other mod. The mod.json id is german-side (the registry wants lowercase ids);
 # the Lua global and the module names stay germanSide.
 [manifest]
-version = "0.23.5"
+version = "0.24.0"
 priority = 25
 
 [publish]
@@ -89,6 +89,12 @@ name = "includes/mods/germanSide/side"
 source = "script_campaign.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/campaign"
+
+[[patches]]
+[patches.module]
+source = "script_jobLooks.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/jobLooks"
 
 [[patches]]
 [patches.module]
@@ -288,11 +294,80 @@ source = "script_crowd.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/crowd"
 
+# your Flak 38 and Flakpanzer fire at attacking planes and may drive them off (script_flak.lua)
+[[patches]]
+[patches.module]
+source = "script_flak.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/flak"
+
 [[patches]]
 [patches.module]
 source = "script_blitz.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/blitz"
+
+# the Americans' officers and their orders, the paratroopers' save, the intelligence officer
+[[patches]]
+[patches.module]
+source = "script_usOfficers.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/usOfficers"
+
+# their medic, mortarman and radio operator, the teams, the headquarters and the sky over it
+[[patches]]
+[patches.module]
+source = "script_usMen.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/usMen"
+
+[[patches]]
+[patches.module]
+source = "script_usTeams.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/usTeams"
+
+[[patches]]
+[patches.module]
+source = "script_usHq.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/usHq"
+
+# places in cover: a group sent into a trench lines up along it, and the order "Stellung beziehen!"
+[[patches]]
+[patches.module]
+source = "script_positions.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/positions"
+
+# the command menu's two orders of ours: that one, and the armory
+[[patches]]
+[patches.module]
+source = "script_orders.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/orders"
+
+# The game's move order is left as it is. One line before it notes who is selected (the order lets go of
+# them), one after it sends a group clicked into cover to its places there (script_positions.lua).
+[[patches]]
+[patches.pattern]
+id = "germanSide-groupBefore"
+target = "main.lua"
+pattern = "--if landed or within boat"
+position = "before"
+payload = "local gsGroup = germanSide and germanSide.groupSelected and germanSide.groupSelected()"
+match_indent = true
+times = 1
+
+[[patches]]
+[patches.pattern]
+id = "germanSide-groupAfter"
+target = "main.lua"
+pattern = "--check to move vehicles"
+position = "before"
+payload = "if gsGroup then germanSide.groupToCover(gsGroup, x + player.screenx, y + player.screeny, altOrders) end"
+match_indent = true
+times = 1
 
 [[patches]]
 [patches.module]
@@ -369,6 +444,13 @@ source = "script_warHonours.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/warHonours"
 
+# the letters home of the campaign, drawn as German death cards (fonts: fonts/)
+[[patches]]
+[patches.module]
+source = "script_deathCard.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/deathCard"
+
 # the campaign's command abilities
 [[patches]]
 [patches.module]
@@ -435,6 +517,30 @@ position = "before"
 payload = "if germanSide and germanSide.enemyBreaks then germanSide.enemyBreaks(soldier) end"
 match_indent = true
 times = 1
+
+# the Brandenburgers throw their grenades in the campaign too (script_war.lua G.campaignGrenade):
+# the game lets your men do that in Classic only
+[[patches]]
+[patches.pattern]
+id = "germanSide-campaignGrenade"
+target = "includes/ai.lua"
+pattern = 'elseif(player.gameType == 1  and dude.faction == "allied" and dude.fragTimer <= 0 and dude.frags > 0 and randNbr(100) < (30+dude.xp/10)and distanceCheck2(dude, target) < 800) then'
+position = "at"
+payload = 'elseif((player.gameType == 1 or (germanSide and germanSide.campaignGrenade and germanSide.campaignGrenade(dude, target))) and dude.faction == "allied" and dude.fragTimer <= 0 and dude.frags > 0 and randNbr(100) < (30+dude.xp/10)and distanceCheck2(dude, target) < 800) then'
+match_indent = true
+times = 1
+
+# a Flak 38 or ZB 60 can be put down near any man of yours too, not only by the front line (script_flak.lua
+# G.gunNearMan). The same line twice: the ZB 60's click and the Flak's
+[[patches]]
+[patches.pattern]
+id = "germanSide-placeGun"
+target = "main.lua"
+pattern = "if(math.abs((x+player.screenx) - alliedFrontLine()) < 1000) then"
+position = "at"
+payload = "if((germanSide and germanSide.gunNearMan and germanSide.gunNearMan(x+player.screenx, y+player.screeny)) or math.abs((x+player.screenx) - alliedFrontLine()) < 1000) then"
+match_indent = true
+times = 2
 
 # reinforcements: our group / job bar's buttons, added to the battle buttons right
 # before the game's mouse-over pass so the game shows their tooltips.
@@ -528,6 +634,18 @@ match_indent = true
 times = 1
 payload = "if germanSide and germanSide.squadRing then germanSide.squadRing(soldier) end"
 
+# your pioneers carry a pack of their own, drawn with them (script_costume.lua dressPioneers): the
+# game's US engineer pack stays off their backs
+[[patches]]
+[patches.pattern]
+id = "germanSide-pioneerPack"
+target = "includes/drawFiles.lua"
+pattern = 'if(soldier.spec == "engy")then'
+position = "at"
+match_indent = true
+times = 1
+payload = 'if(soldier.spec == "engy" and not (germanSide and germanSide.ownPack and germanSide.ownPack(soldier)))then'
+
 # your men show through the trees and bushes over them (script_trees.lua). Both patches sit inside
 # drawState0's forest loop, at its first tree and after its last: Happi Fixes' own two are on the lines
 # around the loop, so the mods never edit the same place.
@@ -573,6 +691,7 @@ require("msEngine/german-side")
 require("includes/mods/germanSide/qmMenu")
 require("includes/mods/germanSide/side")
 require("includes/mods/germanSide/campaign")
+require("includes/mods/germanSide/jobLooks")
 require("includes/mods/germanSide/costume")
 require("includes/mods/germanSide/look")
 require("includes/mods/germanSide/names")
@@ -604,11 +723,18 @@ require("includes/mods/germanSide/ribbons")
 require("includes/mods/germanSide/beute")
 require("includes/mods/germanSide/spoils")
 require("includes/mods/germanSide/crowd")
+require("includes/mods/germanSide/flak")
 require("includes/mods/germanSide/blitz")
+require("includes/mods/germanSide/usOfficers")
+require("includes/mods/germanSide/usMen")
 require("includes/mods/germanSide/turncoats")
 require("includes/mods/germanSide/engineers")
+require("includes/mods/germanSide/usTeams")
 require("includes/mods/germanSide/radio")
 require("includes/mods/germanSide/coop")
+require("includes/mods/germanSide/usHq")
+require("includes/mods/germanSide/positions")
+require("includes/mods/germanSide/orders")
 require("includes/mods/germanSide/war")
 require("includes/mods/germanSide/conditions")
 require("includes/mods/germanSide/warPages")
@@ -618,5 +744,6 @@ require("includes/mods/germanSide/warHonours")
 require("includes/mods/germanSide/warSkills")
 require("includes/mods/germanSide/warMissions")
 require("includes/mods/germanSide/warYears")
+require("includes/mods/germanSide/deathCard")
 require("includes/mods/germanSide/warAlliance")
 '''

@@ -97,6 +97,25 @@ local function enlist(d, unit)
     d.skill = math.max(5, (d.skill or 30) + (unit.skill or 0))
 end
 
+-- "Grenades never run out" (owner, 2026-12-25: "on campaign mode, they lose the grenade ability"): the game lets your men
+-- throw their own grenades (soldier.frags) in Classic only, and in a campaign it empties them when a man goes down
+-- (dropLoot). Asked in the game's own choice of what to do against a man he fights (combatDecision, qm.toml
+-- germanSide-campaignGrenade), the odds, the 800 px and the wait after a throw are Classic's; but six men have a whole
+-- war to last: none thrown at a man too near him or near one of your side.
+W.GRENADE = { near = 300, clear = 200 }
+function G.campaignGrenade(d, target)
+    if d.playerControlled ~= 1 or d.faction ~= "allied" or (tonumber(d.fragTimer) or 0) > 0 or not G.inGermanCampaign() then return false end
+    local unit = W.UNIT[d.gsGroup or "wehr"]
+    if not (unit and unit.change and unit.change.endlessFrags) then return false end
+    local function apart(a, b) return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) end
+    if apart(d, target) < W.GRENADE.near then return false end
+    for _, other in ipairs(player.deployedTroops) do
+        if other.faction == "allied" and other.dead ~= 1 and apart(other, target) < W.GRENADE.clear then return false end
+    end
+    d.frags = 9999
+    return true
+end
+
 function W.enlistSquad()
     local unit = W.unitOf()
     for i = 1, 6 do

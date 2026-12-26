@@ -162,7 +162,7 @@ function love.load()
     check(r2.gsBroken == nil and r2.morale == 55 and r2.momentum == 60, "the man in cover too")
     check(steady.morale == 80, "a steady man near him gets it as well")
     check(faraway.gsRout ~= nil, "not one out of reach")
-    check(rallied == 1 and shouts[#shouts]:find("Follow me"), "the US rally voice and a shout, so you hear it")
+    check(rallied == 1 and shouts[#shouts]:find("Hold the line"), "the US rally voice and a shout, so you hear it")
     r1.morale, r1.speed, r1.retreating = 0, 50, 10
     G.enemyBreaks(r1)
     r2.gsBroken, r2.momentum = true, -40

@@ -299,6 +299,7 @@ local function badGround(x, y)
     if type(fireNearby) == "function" and fireNearby(x, y) then return true end
     return coveredAlready(x, y)
 end
+G.badGround = badGround
 
 -- one of your men within `reach` of a spot
 local function yoursNear(x, y, reach, men)
@@ -342,7 +343,7 @@ end
 local function engineers()
     local list = {}
     for _, d in ipairs(player.deployedTroops) do
-        if d.gsEngineer and d.faction == "axis" and alive(d) and not d.gsRout then list[#list + 1] = d end
+        if d.gsEngineer and d.faction == "axis" and alive(d) and not d.gsRout and not d.gsHqJob then list[#list + 1] = d end -- (script_usHq.lua)
     end
     return list
 end
@@ -552,6 +553,7 @@ function G.holdWorks(dt)
                     if #w.holders >= E.holders then break end
                     -- (not the game's Pioniers, 1.0: they have works of their own to dig)
                     if d.faction == "axis" and alive(d) and not d.gsRout and not d.gsHolding and not d.gsWork
+                        and not d.gsRole and not d.gsPostX and not d.gsIntel and not d.gsHqJob
                         and d.pionier ~= 1 and not burning(d)
                         and d.x >= w.x - E.holdBehind and (tonumber(d.gsHoldAgain) or 0) <= now
                         and dist2(d.x, d.y, w.x, w.y) < reach2 then

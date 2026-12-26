@@ -713,6 +713,28 @@ engine.
       counter battery and HQ, taunt and yield, the Brandenburgers, the end letter; the misses are the
       Avenger star; Kampfgeist's icon the Iron Cross.
     - Wounded Americans (1-10 health) can be taken prisoner ("Gefangen!", G.SPOILS.captureWounded).
+35. **0.24.0: the officer's Iron Cross call by rank** (2026-12-26; owner: "actually grant a Iron Cross save along with the other
+    benefits", then "the strength and duration ... determined by rank"). script_ranks.lua G.IRON_CROSS, G.ironCrossFor. A Leutnant's is the
+    game's buff and one bullet that does nothing; each rank adds 3 s, 2.5% less damage, 2% more dealt, 1 aim, and every fourth rank a
+    saved bullet: a Generalfeldmarschall's 90 s, -40%, +30%, +15, three. One at a time on a man (the game adds buffs up). With his
+    wait (180 s, 5% less a rank) a Leutnant's holds a third of the time, a Marschall's about all of it. tests/orders.
+34. **0.24.0: men take their places in cover, and two orders on the command menu** (2026-12-26; all three the owner's ideas).
+    - A group clicked into a trench or hedge lines up along it, 45 px apart (script_positions.lua; 8 of 8 men in the trench, the
+      game's way 3 or 4). It began in Happi Fixes (owner: it's not a fix) and stands back with Squad Tactics.
+    - "Stellung beziehen!", 1 TP: every man without a place in cover gets one within 400 px of where he is or is going. Nobody
+      to move: free. A Feld on a road stays there.
+    - "Waffenausgabe", 10 TP (script_orders.lua G.ARMORY): only the plain rifle (Kar98k, Gewehr 98) is changed, never a sniper's. The best
+      officer's rank decides (tests/orders, worth at the gun menu's prices):
+
+      | Officer | Men who get a gun | TP worth a man | 10 TP pay from |
+      |---|---|---|---|
+      | none | 51% | 0.7 | 14 men |
+      | Leutnant | 57% | 0.9 | 11 |
+      | Major | 69% | 1.3 | 8 |
+      | Generalmajor | 85% | 1.8 | 6 |
+      | Generalfeldmarschall | 100%, half of them StG 44 or FG 42 | 2.5 | 4 |
+    - Co-op: each player's own men and TP (mnb-coop 1.17.0's wallet.seat and startAtOnce; two windows: its screentest/pairOrders.lua).
+    - Seen with STEPS=orders and STEPS=trench of tests/screens.lua.
 33. **0.23.1: German equipment on the battle's buttons** (2026-12-24; two players' wishes and the owner's).
     - The specialization column closes up over the roles a unit can't learn; clicks and hover words move with it
       (script_war.lua hideRoles, buttonEngine).
@@ -822,7 +844,10 @@ engine.
   wait on a road, 5% + 2% per further man, 15% at most (G.feldChance; 10 / 3 / 25 was offered first, the owner took the lower
   one), for one vehicle; it was 10% for each man. A vehicle is worth 9-10 TP on average. In 50 waves, each vehicle lasting 10:
   2 men 5.5 -> 2.9, 4 men 11 -> 4.7, 10 men 28 -> 7.5. Next levers: these three numbers, fewer tanks, or tanks only later in
-  the game. The campaign's Feld have no road rolls.
+  the game. The campaign's Feld have no road rolls. **Taken back 2026-12-26** (in 0.24.0; owner, with 5 of them on a road: "completely
+  useless ... bring back the feld"), then the owner's own formula the same night: one die a wave, 10% + 5% for every further man on a
+  road, no cap; if it brings a vehicle, a second die, two a wave at most; and as many of theirs alive as half your Feld, at least one
+  (G.FELD_ROAD; G.feldChance, G.feldMost). A wave with room for them: 1 man 0.10 vehicles, 2 0.15, 5 0.39, 9 0.75, 19 two.
 - 2026-12-24 (owner: tree see-through belongs with this side's tree tactics, and should notice if it is already there):
   script_trees.lua, Happi Fixes' treeGhosts for the German side only. With Happi Fixes loaded it does nothing, also when
   that option is off (the player's choice). Its two patches sit inside the forest loop, Happi's around it: QuarterMaster's
@@ -833,6 +858,63 @@ engine.
   G.ROAD_CLEAR, 150 px each side for the game's builds and ours, more for wide ones; mines and guns still go there. A
   Feldgendarm in cover, in a tree or under a cam net doesn't count (G.inTheOpen: ruins of the map, other mods' sandbags). A
   road you build pushes its trees out of his reach (the game's 100 px left them just inside it).
+- 2026-12-25 (in 0.24.0; the plan for the Americans: plans/us-side.md): blitzes can come from wave 12 (was 31). Flak against
+  planes (owner: "honestly awesome", no sprite of its own): script_flak.lua, a crewed Flak 38, Flakpanzer, ZB 60 or Drilling (251) in reach, shell
+  by shell by its rate of fire, turn rate, facing and distance (owner: a flat 35% at first, "the positioning should matter"), no
+  tracers ("awkward"), the plane at its own speed but from further out; strafes, rocket runs, the Stuka run and the Me 262 of the game too. Tests: tests/flakGame, tests/screens.lua
+  STEPS=flak (FILM=1: frames for a GIF). tests/warGame lost the pilot on one seed in six, shot on the way home: the mission is fine, the
+  test now keeps him alive.
+- 2026-12-25 (in 0.24.0): the enemy's M16 (a Flakpanzer) has its quad .50 and gunner on the bed, and sounds like it (owner: "it should
+  have the meat grinder"); it was the plain halftrack with one MG (G.MADE_LOOKS.gsM16, G.ENEMY_MOUNT_AS).
+- 2026-12-25 (in 0.24.0): the letters home are drawn as German death cards (Sterbebilder; the owner sent a photo of a real
+  one, "kind of like this style"): script_deathCard.lua, tools/deathCardPreview. His hover card as a grey photo, the Iron Cross,
+  name, unit, dates, and the game's letter under them. The day he fell is the war's own (soldier.gsFell; the game's "D-Day +n" is
+  the map's number here). Fonts of our own in fonts/ (OFL). The war's last letter is on German paper: G.letterPaper
+  (script_warHonours.lua) paints the American eagle, seal and stamp off the game's sheet at run time and prints the cross there.
+  The SS get a full but dry notice instead (owner: no "warm things", "more straightforward with how he worked, because of his
+  lineage"): call sign, service record, how he fell, conduct, proof of ancestry returned (G.ssNotice). The Brandenburgers' letters
+  have the censor's black bars over the place, the fight and the others' names (G.censoredLetter).
+  Tests: tests/warGame, mnb-coop's screentest/pairLetters.lua with SIDE=german (UNITS=1: SS and Brandenburgers).
+- 2026-12-25 (in 0.24.0): the Americans smarter and a little fewer, step 1 of plans/us-side.md (owner: officers "genuinely incompetent";
+  "toning down ... maybe 15%", but no less than that: "you need multiple targets"). script_usOfficers.lua: an officer's three
+  orders in place of the game's five random ones ("Follow me!", "Hold the line!", "Concentrate your fire!"), nobody breaks beside a Ranger, the paratroopers' save, the
+  Air Corps hold fast, the intelligence officer (his own look; from wave 30; only he turns your support on you now, no Ranger; +5 TP
+  taken). script_crowd.lua: 85% of the men, one in four Big Red One (their own guns and +10 skill: their bursts pin), now and then an officer. script_blitz.lua: 15% fewer men, an officer with
+  them, the first blitz of a match between waves 12 and 15. Tests: tests/usOfficersGame, tests/officerFights (measures), tests/screens.lua
+  STEPS=officers, mnb-coop's screentest/pairOfficers.lua. tests/gamiseusModsGame fails since game 1.0, on 0.23.5 too: Gamiseus's
+  Wayfinder of 2026-12-14 has three patches that match nothing in 1.0's ai.lua.
+- 2026-12-25 (in 0.24.0): the Maverick blitz (the owner's idea and name: five strafing runs to "tender the meat", not targeted but
+  "the classic" long strafe, "totally random"): script_blitz.lua G.MAVERICK, five of the game's own axisStrafe 6 s apart, each from
+  a random start round your front; weight 6 (about 6% of the blitzes), from wave 20, never while you have air superiority. On 20
+  men standing in the open (the average of 16 raids or more): Wehrmacht 6 dead and 14 wounded, Volkssturm 15 dead, SS nobody but all
+  wounded; Wehrmacht with one or two Flak 2 dead. The owner had seen strafes in "a perfect 2-line": that is the crowd's aimed run
+  (G.AIMED_STRAFE, a strip 120 px high on your thickest group), not this one. Tests: tests/blitzGame, tests/screens.lua STEPS=maverick.
+- 2026-12-25 (in 0.24.0): the aimed run has two strips, one under each wing of its plane (owner: "the plane has 2 sets of guns"),
+  hits scattered along them, the pass a little askew and beside the group; the plane flies over them (gsStrafePlane). 40 hits,
+  not 30: about as deadly as before (5 of 21 bunched Wehrmacht, was 6), more wounded. Tests: tests/crowd, tests/screens.lua STEPS=strips.
+- 2026-12-25 (in 0.24.0): the hedge takes about twice the blasts (owner: "destroyed way too easily by the Panzerfausts and
+  Shreks and artillery", too dear at 5 TP). A blast's reach is wider than the hedge, so each counted against all three bushes.
+  Now 3 hits a bush, not 2, and a blast that only brushes it counts half (G.HEDGE). To clear one, aimed at it (tests/buildGame):
+  about 6 Panzerschrecks (was 3), 8 or 9 artillery shells (4), 16 Panzerfausts (7). Cover still 35%.
+- 2026-12-25 (in 0.24.0): your pioneers look like pioneers (owner: the game's Pionier style, but our own, "very janky" as it is;
+  "the officer idea": "hey, this guy's an engineer"): black helmet, sleeves rolled up, a pioneer pack with a long spade, no US
+  engineer pack. One kit for each of the eight units that has pioneers, in that unit's own uniform (script_look.lua pioneerKit), so an SS
+  pioneer is still SS. Worn for the draw only (script_costume.lua dressPioneers); the body by deco.gsBody, since the Modular
+  Soldiers mod's own line sets deco.modularVariant again after ours. A toolbox he picks up is drawn over the pack, the game's way.
+  The campaign's sappers wear it too (owner: "easy to distinguish"), so the Volkssturm have a kit as well. Not changed: his hover card.
+  Tests: tests/costume, tests/screens.lua STEPS=pioneers; pictures: SET=pioneers lovec tools/elitePreview.
+- 2026-12-25 (in 0.24.0): the Brandenburgers' "Grenades never run out" was not true in the campaign: the game lets your men throw their
+  own grenades in Classic only (ai.lua combatDecision, gameType 1), and empties them when a man goes down. Now they throw there too,
+  at soldiers, with Classic's odds and wait, but never at a man nearer than 300 px or within 200 px of one of your side (script_war.lua
+  G.campaignGrenade): 3 grenades in 25 s from six men with Americans 550 px off. The stick grenade on the belt is no longer drawn on
+  Brandenburgers (owner: "should not be rendered at all"); it stays on the men you bought grenades for in Classic, and on
+  anyone who picked one up. Tests: tests/warGame, tests/costume, tests/screens.lua STEPS=pick,campaign,grenades UNIT=brand.
+- 2026-12-26 (in 0.24.0): steps 2 to 5 of plans/us-side.md (owner: "go ahead and build it all then"): the Americans' medic, mortarman and
+  radio operator (script_usMen.lua: men of the wave, not more men; their calls come through the radio operator now), teams of 4 or
+  5 that pick the side you can't see into and go forward by halves (script_usTeams.lua), a hidden headquarters tent to blow up or
+  take, and American air superiority out of it, which the Me 262 ignores (script_usHq.lua; the jet is the owner's idea). What came out
+  different, and how much harder it is: plans/us-side.md. Tests: tests/usSideGame, tests/usSideFights (measures; SOAK plays real waves),
+  tests/screens.lua STEPS=usside, mnb-coop's screentest/pairUsSide.lua; pictures: SET=jobs lovec tools/elitePreview.
 
 ## Later
 - US-style enemy waves and support (the "brains" where the feel needs them).

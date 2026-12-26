@@ -339,13 +339,13 @@ local TEXTS = {
     mnb2CallMattress = "Mobile artillery. A Nebelwerfer that will fire 16 rockets arty every 2 min. \n Target must be 2000 pixels away and spotted.[12tp]",
     mnb2CallHalfTrack = "Call a Sd.Kfz. 251 halftrack that acts as a spawn point, can be upgraded.[6tp]",
     mnb2CallAmbulance = "Opel Blitz ambulance. Fast heals soldiers under 50 hp, will flee if attacked [3tp]",
-    mnb2CallFifty = "Place a ZB 60 heavy machine gun [3tp]",
-    mnb2CallBofor = "Place a Flak 38 autocannon [8tp]",
+    mnb2CallFifty = "Place a ZB 60 heavy machine gun, helps against planes [3tp]",
+    mnb2CallBofor = "Place a Flak 38 autocannon, can drive off planes [8tp]",
     -- the halftrack's upgrades (mnb2MenuDisplay 8), as the 251 wears them (script_halftrack.lua)
     mnb2Upgrade2 = "HQ Sd.Kfz. 251/3\n cargo drop +3%, 10% to give extra tp per wave, \n soldiers nearby hq can make calls[4tp]",
     mnb2Upgrade3 = "GrW 34 hvy Mortar\n Fires 3 rounds per waves of heavy mortar [5tp]",
     mnb2Upgrade4 = "PaK 40 (251/22)\nfires heavy shells as arty, target must be 2000 pixels away\n and spotted [6tp]",
-    mnb2Upgrade5 = "Drilling\nequip your halftrack with a devastating triple MG 151 [8tp]",
+    mnb2Upgrade5 = "Drilling\nequip your halftrack with a devastating triple MG 151,\n can drive off planes [8tp]",
     -- step 11: your air support flies German planes (script_planes.lua)
     mnb2Lightning = "Call an Me 262 to do an horizontal rocket strike [2tp]",
     mnb2GroundAttack = "Call a Stuka ground attack on location [2tp]",
@@ -379,6 +379,7 @@ local TEXTS = {
     cargoCrateTxt = "This is a German supply drop crate!!",
     fiftyPlaceMNB2 = "Where do you want to place your ZB 60?",
     boforPlaceMNB2 = "Where do you want to place your Flak 38?",
+    frontFarMNB2 = "Too far away: place it near one of your men.", -- (script_flak.lua G.gunNearMan)
     -- the 29th's buttons and texts, your division's (owner, 2026-12-20: "rename the 29th button"):
     -- the 352. Infanterie-Division, Grenadier-Regiment 916 held Omaha against the 116th
     mnb2CallRiflez = "Call a Schütze, Grenadier-Regiment 916, 352. Infanterie-Division [3tp]",

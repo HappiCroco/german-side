@@ -58,7 +58,7 @@ function love.load()
     end
     check(strengthOf("ss", 20) == 44 and strengthOf("volks", 60) == 36 and strengthOf("wehr", 20) == 20,
         "20 SS count as 44 men, 60 Volkssturm as 36")
-    check(G.extraForCrowd(44) == 11 and G.extraForCrowd(36) == 8, "so 11 more Americans, and 8")
+    check(G.extraForCrowd(44) == 9 and G.extraForCrowd(36) == 7, "so 9 more Americans, and 7")
     -- they answer the average of the last 3 waves
     local ssArmy, volksArmy = { volks = 0, elite = 1, eliteMen = 12, tanks = 2 }, { volks = 1, elite = 0, eliteMen = 0, tanks = 0 }
     local known = G.knownArmy(ssArmy)
@@ -76,19 +76,22 @@ function love.load()
 
     -- 1. bigger waves
     check(G.extraForCrowd(12) == 0 and G.extraForCrowd(13) == 1 and G.extraForCrowd(20) == 3
-        and G.extraForCrowd(35) == 8 and G.extraForCrowd(50) == 13 and G.extraForCrowd(72) == 20 and G.extraForCrowd(200) == 20,
-        "one more American per 3 of your men above 12, at most 20")
+        and G.extraForCrowd(35) == 7 and G.extraForCrowd(50) == 11 and G.extraForCrowd(72) == 17 and G.extraForCrowd(200) == 17,
+        "one more American per 3 of your men above 12, less 15%, at most 17")
     heavyMortars, stukaStrafe = counter("mortars"), counter("ground")
     local ours = { faction = "allied", playerControlled = 1, dead = 0, health = 50, x = 900, y = 300 }
     player.deployedTroops = { ours }
     seen = 20
     check(#G.waveSupport(20).calls == 0, "20 seen, the roll fails: no call")
-    rolls = { 50 }
+    rolls = { 5, 50 } -- (the Big Red One man's gun, then the call)
     spawnMNB2Wave()
     check(waves == 1 and #player.deployedTroops == 4 and player.deployedTroops[2].x == 2500, "a wave with 20 of yours seen: +3, at the wave's line")
-    local bro = player.deployedTroops[2]
+    local gi, bro = player.deployedTroops[2], player.deployedTroops[4]
     check(bro.gsCrowd and bro.morale == 100 and bro.gsEliteRolled,
-        "the crowd's men: the Big Red One, full morale, no elite roll on top")
+        "one of the crowd's men is Big Red One: full morale, no elite roll on top")
+    check(bro.weapon.tag == "m3" and bro.skill == 41 and gi.weapon.tag == "springfield" and gi.skill == 31,
+        "with a gun of his own (a grease gun) and +10 skill, the 29th with neither: " .. bro.weapon.tag .. " " .. bro.skill)
+    check(not gi.gsCrowd and gi.morale == 80 and not player.deployedTroops[3].gsCrowd, "the other two are 29th, with morale 80")
     -- the calls: one per 8 above 12; the weighted pick (its roll at the top: the last, the ground attack)
     local first, second_ = player.delayedAction[1], player.delayedAction[2]
     check(first.action == "playStukaSound" and second_.action == "stukaStrafe" and second_.timer - first.timer == 9,
@@ -154,13 +157,19 @@ function love.load()
     player.delayedAction = {}
     G.CROWD_CALLS[4][3](900, 300)
     hits, aimed = 0, true
+    local A, middle, wings = G.AIMED_STRAFE, nil, { 0, 0 }
+    for _, a in ipairs(player.delayedAction) do if a.action == "gsStrafePlane" then middle = a.arg2 end end
     for _, a in ipairs(player.delayedAction) do
         if a.action == "createExplosion" then
             hits = hits + 1
-            aimed = aimed and math.abs(a.arg2 - 900) <= 465 and math.abs(a.arg3 - 300) <= 60
+            local side = a.arg3 < middle and 1 or 2
+            wings[side] = wings[side] + 1
+            aimed = aimed and math.abs(a.arg2 - 900) <= A.length / 2
+                and math.abs(math.abs(a.arg3 - middle) - A.gap / 2) <= A.loose + A.slant / 2
         end
     end
-    check(hits == G.AIMED_STRAFE.hits and aimed, "the aimed one: a narrow line on the group")
+    check(hits == A.hits and aimed and wings[1] == hits / 2 and wings[2] == hits / 2 and math.abs(middle - 300) <= A.off,
+        "the aimed one: two strips on the group, one under each wing of its plane")
     -- smoke between the lines, then the Americans near push
     local smokeAt
     function germanSmokePrefire(x) smokeAt = x end
@@ -229,16 +238,16 @@ function love.load()
     G.reinforceWave(42, { volks = 1, elite = 0 })
     local came = 0
     for _, d in ipairs(player.deployedTroops) do if d.spec == "gunner" then came = came + 1 end end
-    check(came == 1 and #player.deployedTroops == 10, "each gunner is a 50% roll, the others come as riflemen")
+    check(came == 1 and #player.deployedTroops == 9, "each gunner is a 50% roll, the others come as riflemen")
     player.deployedTroops, player.deployedVehicles, rolls = {}, {}, { 1, 1 }
     G.reinforceWave(42, { volks = 0.5, elite = 0.5 })
-    local gunners, rangers, bros = 0, 0, 0
+    local gunners, rangers, bros, gis = 0, 0, 0, 0
     for _, d in ipairs(player.deployedTroops) do
         if d.spec == "gunner" then gunners = gunners + 1; check(d.weapon.tag == "m1919" or d.weapon.tag == "bar", "a gunner's gun: " .. d.weapon.tag)
         elseif d.tag == "ss" then rangers = rangers + 1; check(d.health == 195, "a Ranger's health")
-        elseif d.gsCrowd then bros = bros + 1 end
+        elseif d.gsCrowd then bros = bros + 1 else gis = gis + 1 end
     end
-    check(gunners == 2 and rangers == 3 and bros == 5, ("a mixed army: %d gunners, %d Rangers, %d riflemen"):format(gunners, rangers, bros))
+    check(gunners == 2 and rangers == 2 and bros == 1 and gis == 4, ("a mixed army: %d gunners, %d Rangers, %d Big Red One, %d 29th"):format(gunners, rangers, bros, gis))
     check(a.vehicles == 2, "the tank and the car are vehicles")
     local function wanted(vehicles, tanks) return G.bazookasWanted({ vehicles = vehicles, tanks = tanks }) end
     check(wanted(0, 0) == 0 and wanted(1, 0) == 1 and wanted(2, 2) == 1 and wanted(4, 4) == 2 and wanted(9, 9) == 3,

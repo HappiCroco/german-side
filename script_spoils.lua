@@ -11,7 +11,7 @@
 -- 2. Gefangene: an American who broke (script_morale.lua: routing, or still shaken and
 --    keeping to cover after it) gives himself up when one of your men reaches him
 --    (SPOILS.captureRange px; a Feldgendarm twice that): "Hände hoch!", he leaves the field (the way the game takes a
---    man off at the left edge) and you get +1 TP. A wounded American (1-10 health) is taken the
+--    man off at the left edge) and you get +2 TP. A wounded American (1-10 health) is taken the
 --    same way ("Gefangen!"). (Vehicles take none: the 251 did for a day,
 --    owner 2026-12-18: it pulls your spawn forward into the enemy, "the truck should not have
 --    the ability to capture soldiers".)
@@ -23,7 +23,9 @@ local G = germanSide
 -- beuteLife: seconds it sparkles (the game's loot check: a metalFlash over loot while its life
 -- lasts; then it goes once none of your men is near). 120, the game's own for loot (was 60: owner,
 -- 2026-12-18, it "tends to not shine on the floor")
-G.SPOILS = { beuteChance = 10, beuteTp = 1, beuteLife = 120, captureRange = 50, captureTp = 1,
+-- captureTp: the same for every prisoner (owner, 2026-12-26: "I kind of wish that the 2TP was more consistent"; it was 1, and 2 for a
+-- medic, mortarman or radio operator, who look like anybody in a crowd). Only the intelligence officer is worth more (G.INTEL.tp).
+G.SPOILS = { beuteChance = 10, beuteTp = 1, beuteLife = 120, captureRange = 50, captureTp = 2,
     feldCaptureX = 2 } -- the Feldgendarmerie are military police: twice the reach (owner, 2026-12-17)
 G.BEUTE = "Beute"
 
@@ -112,7 +114,7 @@ end
 
 -- broken: routing (gsRout), or after it still keeping to cover (momentum below 0)
 function G.broken(d)
-    if d.gsRout then return true end
+    if d.gsRout or d.gsIntel then return true end -- (the intelligence officer is no fighter: script_usOfficers.lua)
     if d.gsBroken and (tonumber(d.momentum) or 0) < 0 then return true end
     d.gsBroken = nil
     return false
@@ -122,11 +124,12 @@ function G.capture(captor, american)
     local wounded = G.wounded(american)
     american.gsCaptured = true
     american.gsRout, american.gsBroken = nil, nil
+    local worth = american.gsIntel and G.INTEL and G.INTEL.tp or G.SPOILS.captureTp
     if floatyText then
         floatyText(captor, wounded and "Gefangen!" or "Hände hoch!")
-        floatyText(american, "+" .. G.SPOILS.captureTp .. " TP")
+        floatyText(american, "+" .. worth .. " TP")
     end
-    tp(G.SPOILS.captureTp)
+    tp(worth)
     sound("buffSoundTPCashed")
     -- off the field, the way the game takes a man off at the left edge (tacDraw)
     american.x, american.y = 10000, 10000

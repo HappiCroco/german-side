@@ -25,13 +25,12 @@
 -- Built like the game's trench (mnb2TrenchButton, main.lua:5192): the button arms a map click,
 -- the TP go through mnb2BuildCost (its ribbon 84 chance of a free build too) and count as builds.
 -- A building or ruin can't go on top of another one; trees and rocks under it are cleared.
--- Feldgendarmerie on a road (owner, 2026-12-17: he should be able to pull in a Panther): each
--- Feldgendarm has one vehicle at a time (owner, 2026-12-18: "one vehicle per feld is really
--- interesting"; push it to the front as you like). Those who wait for one: standing on a road (the
--- map's or yours) in the open (G.inTheOpen), not pinned or burning, their own vehicle gone (knocked out or off the field).
--- Each wave there is one roll for all of them together, a little better the more they are
--- (G.feldChance), for one vehicle. (Until 2026-12-24 every man rolled his own 10%: ten men on a road
--- were a vehicle a wave, a third of them tanks; owner: "too many free vehicles".) It drives in along
+-- Feldgendarmerie on a road (owner, 2026-12-17: he should be able to pull in a Panther), the owner's formula of 2026-12-26: each wave
+-- one die for all of them who stand on a road (the map's or yours) in the open (G.inTheOpen), not pinned or burning: 10%, and 5% for
+-- every further man, no cap (5 of them 30%, 9 50%, 19 always). If it brings a vehicle, a second die is rolled, the same way: two a wave
+-- at most. And only so many of theirs at a time as half your Feldgendarmen, at least one; push them to the front as you like.
+-- (Before: 10% for each man and one vehicle each; from 2026-12-24, "too many free vehicles", one die of 5% + 2% a further man, 15% at
+-- most: owner, with 5 of them on a road: "useless".) It drives in along
 -- the road from the top or the bottom and stops on the field, yours for free. (Until 2026-12-18 the game's own
 -- rule, feldAI ai.lua ~8844: any crewed vehicle of yours within 1000 px stopped him. On the
 -- attackers' side that is rare; on yours the 251 at your line and every gun you call is one, so
@@ -127,8 +126,9 @@ end
 -- the motorbike, Benz and horse cart (owner: no use for the first two, the cart "pretty crazy"),
 -- weighted so a tank (StuG, Panzer IV, Panther, Tiger, Flakpanzer: the US calls come as your
 -- German tanks, script_vehicles.lua) is about 1 call in 3, as in the game. The Puma comes empty.
--- chance: a wave's % with one man waiting; each: more for every other one; most: never above.
-G.FELD_ROAD = { range = 100, chance = 5, each = 2, most = 15,
+-- chance: a die's % with one man on a road; each: more for every other one, no cap; dice: a wave's at most (the second only if the
+-- first brings one); menPerVehicle: one vehicle alive for so many of your Feldgendarmen, at least one.
+G.FELD_ROAD = { range = 100, chance = 10, each = 5, dice = 2, menPerVehicle = 2,
     vehicles = { { "spawnJeep", 3 }, { "spawnM20", 2 }, { "spawnAmbulance", 2, one = "numberOfAmbulance" },
         { "spawnHalfTrack", 2, one = "numberOfHalfTrack" }, { "spawnGreyHound", 2 },
         { "spawnM10", 1 }, { "spawnStuart", 1 }, { "spawnSherman", 1 }, { "spawnChurchill", 1 },
@@ -330,8 +330,11 @@ end
 -- in a row up the field, `step` px apart so no sight line passes between them. They are the game's
 -- own trees: a man inside one can't be seen nor see out past 50 px (los, los2: urb_engine.lua
 -- ~3912, ~4002). More than the game's: weak cover (`cover` % minus the gun's penetration, as every
--- cover zone; the game's sandbags are 50 and up), and each takes `hits` blasts, not one.
-G.HEDGE = { count = 3, step = 50, types = { 6, 7 }, size = 5, cover = 35, hits = 2 }
+-- cover zone; the game's sandbags are 50 and up), and each takes `hits` blasts, not one. It was 2 until
+-- 2026-12-25 (owner: "destroyed way too easily", "for 5 TP, it costs way too much"): a Panzerschreck fells what is
+-- within 100 px and an artillery shell within 200, so each counted against all three bushes, and two shells anywhere
+-- near were the end of it. Now a blast that is further off than `direct` of its reach costs only `brushed` of a hit.
+G.HEDGE = { count = 3, step = 50, types = { 6, 7 }, size = 5, cover = 35, hits = 3, direct = 0.5, brushed = 0.5 }
 -- a bush's reach (what hides a man and blocks sight) as a share of the half-width it is drawn at:
 -- the game's own radius for these types (40 and 20) is about this share of theirs at size 4
 G.BUSH_REACH = 0.8
@@ -387,9 +390,10 @@ function destruction(x, y, radius, ...)
         local t = forest[i]
         if t.gsPlanted then
             planted = true
-            if (tonumber(t.gsHits) or 1) > 1 and (t.x - x) ^ 2 + (t.y - y) ^ 2 < radius * radius then
-                t.gsHits = t.gsHits - 1
-                spared[#spared + 1] = table.remove(forest, i)
+            local off, hits = math.sqrt((t.x - x) ^ 2 + (t.y - y) ^ 2), tonumber(t.gsHits)
+            if hits and off < radius then
+                t.gsHits = hits - (off < radius * G.HEDGE.direct and 1 or G.HEDGE.brushed)
+                if t.gsHits > 0 then spared[#spared + 1] = table.remove(forest, i) end
             end
         end
     end
@@ -406,14 +410,71 @@ end
 -- grenade, Panzerfaust, rocket or mortar shell (forestFighting: certain from tension 50) and a
 -- Molotov always; against a man in the open those are 5-20% each. On your men in a bush they get the
 -- odds of the open too (owner, 2026-12-22: "mag dump their Panzerfausts on the bushes").
+-- And no rocket at all at a man in or by a bush, nor at any man nearer than NO_ROCKET.near (owner, 2026-12-26: "they keep
+-- shooting rockets into the hedge, especially the AT guys", "point blank"): the game keeps 300 px for a Panzerfaust, but
+-- its Panzerschreck, the Americans' bazooka here, has no nearest distance: 20% each decision at arm's length, and a man
+-- deep in a bush is only seen from 50 px. One at its edge is seen from afar (the game's los2 stops looking up to 10 px
+-- before him) and one beside it isn't "in" it, so those got the rockets from across the field; a rocket at him lands in
+-- the hedge all the same. The launcher counts as empty while the American decides: he shoots his gun or throws something
+-- instead. Rockets at vehicles are not decided here. This part holds in a German campaign too.
+G.NO_ROCKET = { near = 300, hedge = 60, bush = 20 } -- px: from the American; from the edge of a hedge you planted, of the map's own bushes
+local LAUNCHERS = { "shrekShot", "faust", "improvedFaust", "fliegerfaust" }
+function G.noRocketAt(dude, target)
+    local N = G.NO_ROCKET
+    if target.inTree == 1 or (dude.x - target.x) ^ 2 + (dude.y - target.y) ^ 2 < N.near ^ 2 then return true end
+    for _, t in ipairs(player.forest or {}) do
+        local reach = (tonumber(t.radius) or 0) + (t.gsPlanted and N.hedge or N.bush)
+        if (t.x - target.x) ^ 2 + (t.y - target.y) ^ 2 < reach ^ 2 then return true end
+    end
+    return false
+end
+
+-- A mortar needs no line of sight in the game: an attacker with one shells the nearest man of yours, seen or not, so a man in a hedge
+-- was killed from 700 px off by a mortarman nobody could see (owner, 2026-12-26: "my Kraus just got directly hit by explosion"; the
+-- same day: "if I don't see them, they shouldn't be able to see me, right?"). He looks for somebody they do see instead; nobody: he waits.
+G.MORTAR_AT = { near = 400, far = 1280 } -- px: the game's own for him
+function G.mortarTarget(dude)
+    local best, gap
+    for _, d in ipairs(player.deployedTroops) do
+        if ours(d) and (d.dead or 0) == 0 and (tonumber(d.health) or 0) > 10 then
+            local far = math.sqrt((d.x - dude.x) ^ 2 + (d.y - dude.y) ^ 2)
+            if far > G.MORTAR_AT.near and far < G.MORTAR_AT.far and (not gap or far < gap) and not G.noRocketAt(dude, d)
+                and ((tonumber(d.flagged) or 0) > 0 or los2(dude, d)) then best, gap = d, far end
+        end
+    end
+    return best
+end
+
 local vanillaCombatDecision = combatDecision
 function combatDecision(dude, target, ...)
-    if not (on() and ours(target) and target.inTree == 1 and type(dude) == "table" and dude.faction == "axis") then
+    if not (G.active and G.active() and ours(target) and type(dude) == "table" and dude.faction == "axis") then
         return vanillaCombatDecision(dude, target, ...)
     end
-    target.inTree = 0
+    if (tonumber(dude.mortar) or 0) > 0 and G.noRocketAt(dude, target) and not los2(dude, target) then
+        target = G.mortarTarget(dude)
+        if not target then
+            dude.actionTimer = math.max(tonumber(dude.actionTimer) or 0, 1)
+            return
+        end
+    end
+    local held
+    for _, name in ipairs(LAUNCHERS) do
+        if (tonumber(dude[name]) or 0) > 0 and (held or G.noRocketAt(dude, target)) then
+            held = held or {}
+            held[name], dude[name] = dude[name], 0
+        end
+    end
+    -- (a Molotov has no nearest distance either; same day: "I was okay with them meleeing the guy ... but suddenly exploding
+    -- my guy without giving me a chance to really react". Grenades the game throws from 300 px and further only.)
+    if (tonumber(dude.molotov) or 0) > 0 and (dude.x - target.x) ^ 2 + (dude.y - target.y) ^ 2 < G.NO_ROCKET.near ^ 2 then
+        held = held or {}
+        held.molotov, dude.molotov = dude.molotov, 0
+    end
+    local asOpen = target.inTree == 1 and on()
+    if asOpen then target.inTree = 0 end
     local results = { vanillaCombatDecision(dude, target, ...) }
-    target.inTree = 1
+    if asOpen then target.inTree = 1 end
+    for name, n in pairs(held or {}) do dude[name] = n end
     return unpack(results)
 end
 
@@ -727,8 +788,8 @@ local function spawnerOf(v)
     return type(spawn) == "function" and spawn or nil
 end
 
--- one of your vehicles (FELD_ROAD.vehicles), waved in along the road; the vehicle, or nil
-function G.feldVehicle(road)
+-- one of your vehicles (FELD_ROAD.vehicles), waved in along the road from its top or its bottom; the vehicle, or nil
+function G.feldVehicle(road, fromTop)
     local F = G.FELD_ROAD
     local pool, total = {}, 0
     for _, v in ipairs(F.vehicles) do
@@ -749,32 +810,15 @@ function G.feldVehicle(road)
     spawnerOf(pick)()
     if #list <= before then return nil end
     local veh = list[#list]
-    local fromTop = randNbr(100) <= 50
     veh.operationalTimer = 999
     veh.x, veh.targetx = road.x, road.x
     veh.y = fromTop and -150 or 870
-    veh.targety = 200 + randNbr(320)
+    veh.targety = (fromTop and 200 or 360) + randNbr(160) -- (in its own half)
     say("Feldgendarmerie: a vehicle waved in from the road!")
     sound("buffSound")
     return veh
 end
 
-
--- his mark on the vehicles he waves in (the save keeps numbers, not links between tables)
-local function feldKey(d)
-    if d.gsFeldKey == nil then d.gsFeldKey = tonumber(d.id) or randNbr(999999999) end
-    return d.gsFeldKey
-end
-
--- the vehicle he waved in is still in the fight
-local function hasOwnVehicle(d)
-    local key = feldKey(d)
-    for _, v in ipairs(player.deployedVehicles) do
-        if type(v) == "table" and v.gsFeldOf == key and (tonumber(v.health) or 0) > 0 then return true end
-    end
-    return false
-end
-G.feldHasVehicle = hasOwnVehicle
 
 -- the road he stands on, or nil
 local function roadUnder(d)
@@ -791,29 +835,37 @@ function G.inTheOpen(d)
     return d.inTree ~= 1 and not call("underCover", d) and not call("stepInTree", d) and not call("underCamNet", d)
 end
 
--- the chance (%) of a vehicle this wave with `men` Feldgendarmen waiting for one
+-- a die's chance (%) with this many of them on a road, and how many vehicles this many of them (on a road or not) can have
 function G.feldChance(men)
     local F = G.FELD_ROAD
-    return men > 0 and math.min(F.most, F.chance + F.each * (men - 1)) or 0
+    return men > 0 and F.chance + F.each * (men - 1) or 0
 end
+function G.feldMost(men) return math.max(1, math.floor(men / G.FELD_ROAD.menPerVehicle)) end
 
--- each wave, one roll for all the Feldgendarmen on a road whose own vehicle is gone; one of them gets it
+-- each wave: one die for all of them on a road, and if it brings a vehicle another; how many came. (gsFeldOf: a vehicle they
+-- waved in, in the save too; until 2026-12-26 whose it was)
 function G.feldRoads()
     if not on() or type(player.road) ~= "table" or type(player.deployedVehicles) ~= "table" then return 0 end
-    local waiting = {}
+    local men, roads, out = 0, {}, 0
     for _, d in ipairs(player.deployedTroops) do
-        if ours(d) and d.gsGroup == "feld" and (d.dead or 0) == 0 and type(d.x) == "number" then
-            local road = (tonumber(d.health) or 0) > 10 and (tonumber(d.onFire) or 0) <= 0
-                and (tonumber(d.pinned) or 0) <= 0 and G.inTheOpen(d) and roadUnder(d)
-            if road and not hasOwnVehicle(d) then waiting[#waiting + 1] = { man = d, road = road } end
+        if ours(d) and d.gsGroup == "feld" and (d.dead or 0) == 0 and (tonumber(d.health) or 0) > 0 and type(d.x) == "number" then
+            men = men + 1
+            roads[#roads + 1] = d.health > 10 and (tonumber(d.onFire) or 0) <= 0 and (tonumber(d.pinned) or 0) <= 0
+                and G.inTheOpen(d) and roadUnder(d) or nil
         end
     end
-    if #waiting == 0 or randNbr(100) > G.feldChance(#waiting) then return 0 end
-    local w = waiting[randNbr(#waiting)]
-    local veh = G.feldVehicle(w.road)
-    if not veh then return 0 end
-    veh.gsFeldOf = feldKey(w.man)
-    return 1
+    if #roads == 0 then return 0 end
+    for _, v in ipairs(player.deployedVehicles) do
+        if type(v) == "table" and v.gsFeldOf and (tonumber(v.health) or 0) > 0 then out = out + 1 end
+    end
+    local n, most = 0, math.min(G.FELD_ROAD.dice, G.feldMost(men) - out)
+    while n < most and randNbr(100) <= G.feldChance(#roads) do n = n + 1 end
+    local made, top = 0, randNbr(2) == 1
+    for i = 1, n do
+        local veh = G.feldVehicle(roads[randNbr(#roads)], (i == 1) == top) -- (two of them: from both ends of the road)
+        if veh then veh.gsFeldOf, made = 1, made + 1 end
+    end
+    return made
 end
 
 local vanillaSpawnWave = spawnMNB2Wave

@@ -15,6 +15,8 @@ ambush on a convoy, the Feldgendarmerie a roadblock, the Luftwaffe a downed pilo
 Brandenburgers and Fallschirmjäger a line of bunkers, an American HQ or a paradrop into the middle of them. Winning holds the front or pushes it back, losing moves it
 toward Berlin. A hard mission won counts as two patrols for your men's medals, a very hard one as three. You can ask for
 three others, for a day and some ground.
+Every man you lose gets a German death card: his photo, his dates, and the officer's letter to his family. The SS only
+send a notice, and the Brandenburgers' letters are censored.
 In a war that goes on long enough, the SS or the Brandenburgers may become everyone's problem, the Americans' too. In co-op
 (Mud and Blood Co-op 1.14 or newer) the lobby has the same switch and a UNIT tab: everyone picks his own unit and
 has his own front. The host takes one of his three missions, and its end moves the front of everyone who was there. In a
@@ -24,6 +26,7 @@ through to them.
 ## On the German side
 
 - **Your men** wear the game's German uniforms and carry German names, ranks (Schütze to Feldwebel) and voices.
+  Pioneers and sappers stand out in any unit: black helmet, rolled-up sleeves, a big pack with a spade.
   They have the Germans' numbers and the attackers have the Americans', so it is hard. Your men never panic, and the
   attackers can break and run.
 - **Reinforcements** come in squads: pick a group, then its leader's job. The job adds to the group's price
@@ -37,7 +40,7 @@ through to them.
   | Volkssturm | 2 | 3 | old men and boys with Panzerfausts: half health and morale; a dead one may bring 4 more, they follow better troops |
   | Volksgrenadier | 3 | 4 | late-war infantry, many with assault rifles |
   | Luftwaffe | 3 | 3 | airmen on foot: tougher, poorer shots, they hold fast and steady the men round them |
-  | Feldgendarmerie | 4 | 2 | military police: very tough; standing in the open on a road they may wave in a vehicle (tanks too), one a wave at most and one per man |
+  | Feldgendarmerie | 4 | 2 | military police: very tough; standing in the open on a road they may wave in a vehicle (tanks too), likelier the more of them there are, up to two a wave; one vehicle at a time for every two of them |
   | Jäger | 4 | 3 | light infantry: quick, sharp-eyed |
   | Fallschirmjäger | 5 | 3 | paratroopers: tougher, better shots and guns |
   | Brandenburger | 6 | 2 | commandos: endless grenades, hard to pin down |
@@ -45,37 +48,59 @@ through to them.
 
   Hover an SS man and his card shows no face and no name: a helmet, a camouflage smock and a call sign
   (*Falke 2-7*). The Feldwebel, a super Jäger, has his own portrait on the reinforcement bar. The paradrop
-  costs 8 TP and brings four Fallschirmjäger. Your men carry and throw stick grenades.
+  costs 8 TP and brings four Fallschirmjäger. Your men throw stick grenades; one on the belt marks a man you gave some.
 - **Your officer** climbs from Leutnant to Generalfeldmarschall with experience, past the game's 100 XP. A higher rank shortens his waits and
   widens his reach. When one of your men falls near him he may call reinforcements, steady the men or order
-  all-round defence, and in a fight he can rally the men round him with the Iron Cross call.
+  all-round defence, and in a fight he can rally the men round him with the Iron Cross call: they take less damage, deal more and
+  aim better, and the first bullet that would hurt a man does nothing. The higher his rank, the stronger it is and the longer it
+  lasts (a Leutnant's 60 s and 15% less damage, a Generalfeldmarschall's 90 s, 40% less and three saved bullets).
+- **Two orders on the command menu:** *Stellung beziehen!* (1 TP) sends every man to a place in the cover near him, spread out
+  along the trench or hedge; who has none near stays put, and so does a Feldgendarm on a road. *Waffenausgabe* (10 TP) gives each
+  man who still has the plain rifle he came with a chance of a better gun, from an MP 40 to an StG 44: the higher your officer's
+  rank, the better the odds and the guns.
+- **Groups line up in cover:** click a trench or a hedge with several men selected and they take places along it.
 - **More TP:** dead Americans sometimes drop *Beute*, captured supplies worth +1 TP to the man who picks them up.
   An American who breaks and runs gives himself up if one of your men reaches him (a Feldgendarm reaches twice as
-  far), for another +1 TP.
+  far): +2 TP, whoever he is.
 - **Vehicles:** a Panzer IV, StuG III, Panther and Tiger in place of the US tanks, a 251 halftrack, and German looks
   and guns for the rest, all with our own drawn icons, sorted from cheap to strong. The Puma carries four Jäger on
   its hull: right click it to drop them off. A Flakpanzer IV of your own sits on the vehicle menu's second row. A Pferdewagen on the radio menu brings seven men to the front.
 - **Radio:** German calls, sorted from cheap to strong: Storch recon, Fw 190, Stuka, Me 262, mortars, artillery,
   and new ones: Goliaths, a Nebelwerfer salvo, five V-1s on a spot you click, and a Ju 52 Panzerfaust drop. Supply
   drops come down under German parachutes as German crates.
-- **Building:** roads, a big trench, a hedge of three bushes to hide in (5 TP, weak cover;
+- **Building:** roads, a big trench, a hedge of three bushes to hide in (5 TP, weak cover, stands a few blasts;
   a man inside can't be seen and can't see out; trees and bushes fade over your own men), and houses and ruins of the game's own (a shovel man and a toolbox man, or a
   pioneer), each with its own drawn icon. The manor is your staff HQ: officers inside count two ranks higher.
   Nothing can be built right beside a road.
 - **Guns:** your men carry German guns and the gun menu sells them, at about half the game's prices (an MG 42 is 4).
   *Sturmausbildung* (the game's Ranger training) gives a man +5 combat and health, and a Kar98k in place of the plain
   rifle; a man with a better gun keeps it.
+- **Flak:** the Flak 38, the Flakpanzer, the ZB 60 and a 251 with the Drilling fire at American planes in their reach
+  and may drive them off before they shoot. The Flakpanzer is the best and the Drilling next, but their turrets are
+  slow: park them facing east, where the planes come from. The Flak 38 comes round fast, and the ZB 60 is a cheap help. Both can be
+  put down near any man of yours, and all of them do their work from behind your line.
 - **Ribbons:** the Classic ribbons become German decorations, with their own pictures, and the German side has
   two of its own for your officers. How to earn them is yours to find out.
 - **The attackers** are Americans, with six specialist uniforms, US guns, bazookas, vehicles and planes. Their M10 and
-  Greyhound are open on top: you can shoot the crew. They answer a big army, cam nets or not: more men, Big Red
-  One riflemen who rarely break, vehicles, and fire support where your men stand thickest (a cam net hides men from it; listen for the planes). And they answer what you field: machine
-  gunners against Volkssturm, Rangers and British commandos against the SS, bazookas against tanks. Their elite never
-  break either: Rangers, and the rare 29th assault man, rarer still the Big Red One's, and an American officer who
-  sees his men running rallies them back into the line. Your elite troops' fire scares them more than the
+  Greyhound are open on top: you can shoot the crew. They answer a big army, cam nets or not: more men of the 29th, some
+  of the Big Red One (Garands, grease guns, Stens and Thompsons, better shots, they rarely break and pin your men down), vehicles, and fire support where your men stand thickest (a cam net hides men from it; listen for the planes). And they answer what you field: machine
+  gunners against Volkssturm, Rangers and British commandos against the SS, bazookas against tanks. Rangers never
+  break, nor do commandos and the rare 29th assault man, rarer still the Big Red One's. One bullet in five does nothing to a paratrooper. Your elite troops' fire scares them more than the
   Volkssturm's. The French Resistance fight properly.
+- **Their officers lead:** an American officer sends half his men at you while the others cover them, stops men who
+  run, and has them all shoot at your best man. He leads the men nearest to him, more the higher his rank (6 for a Second Lieutenant). Kill him and it's over at once. From wave 30 an intelligence officer
+  (tan coat, olive cap) may stand behind them and turn your own artillery and planes on you: kill him, or reach him and
+  he gives himself up, for 5 TP.
+- **Men worth shooting first:** a medic (red cross) gets wounded men back on their feet, a mortarman shells you from far back (not men hidden in a hedge or bush),
+  and the planes and shells against a big army come through a radio operator: kill him and they stop until another one
+  comes. From wave 15 their riflemen come in teams: down the side your men can't see into, one half
+  shooting while the other runs, and a beaten team falls back.
+- **Their headquarters:** from wave 25 a tent may go up far in front of you. It isn't announced and you don't see it until your
+  Storch or one of your men finds it. It means more strikes on you. Blow it up for 5 TP, or kill its men and stand in it for 10 TP
+  and a look at every American. From wave 50, if you call planes a lot, its officer can call American air superiority: for about
+  a minute your planes turn back (you get the TP back), except the Me 262, which is too fast. Your Flak halves that.
 - **They attack with force:** their own blitzes (Rangers, paratroopers, a Sherman platoon, M10s, cavalry recon,
-  truck-borne GIs and more) come about twice as often as the game's, but never in the first 30 waves. Their Scouts lay a smoke wall as they come in.
+  truck-borne GIs, a Maverick blitz of five strafing runs and more) come about twice as often as the game's, but never before wave 12, and the first one by wave 15. Their Scouts lay a smoke wall as they come in.
   A carrier of actionable intel who sees your men bunched up turns them into partisans. From wave 10 their combat
   engineers come too: under smoke, by their leading men, they put up a barricade and then a wooden bunker where
   your fire has hurt them most, and hold it. A shell or grenade blows them apart.
@@ -83,7 +108,7 @@ through to them.
 
 ## Co-op
 
-With [Mud and Blood Co-op](https://github.com/HappiCroco/mnb-coop) 1.3.0 or newer, a host on the Wehrmacht side
+With [Mud and Blood Co-op](https://github.com/HappiCroco/mnb-coop) 1.17.0 or newer, a host on the Wehrmacht side
 plays the German side with teammates: everyone sees the Germans and the Americans, and each player buys squads from
 the German bar with their own TP. Every player needs this mod, in the same version.
 
@@ -103,6 +128,12 @@ Two battle conditions have photos of their own, both from Wikimedia Commons, cro
   No 5 Army Film & Photographic Unit, public domain.
 - The Golden Pheasant: [photo by Bhullargraphic](https://commons.wikimedia.org/wiki/File:A_male_Golden_Pheasant_(Chrysolophus_pictus)_showing_its_colorful_plumage.jpg),
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); our version of it (`images/cond63.png`) has the same licence.
+
+## Fonts
+
+The death cards are set in [UnifrakturMaguntia](https://fonts.google.com/specimen/UnifrakturMaguntia) (j. 'mach' wust, Peter
+Wiegel) and [Old Standard](https://fonts.google.com/specimen/Old+Standard+TT) (Alexey Kryukov), both under the SIL Open Font
+License (in `fonts/`).
 
 ## Install
 

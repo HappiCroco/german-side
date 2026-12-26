@@ -55,8 +55,10 @@ G.ENEMY_VEHICLE_LOOK = {
     pak36 = { look = "m5", blankTurret = true }, pak38 = { look = "m5", blankTurret = true }, pak88 = "bofor",
     germHowitzer = "howitzer", nebel = "landMattress",
     flak38 = "bofor", flak30 = "bofor", zb60 = "m2hb",
-    -- their Flakpanzer as the US quad-.50 halftrack, the M16 (owner, 2026-12-18); yours stays German
-    flakPanzer = "halfTrack",
+    -- their Flakpanzer as the US quad-.50 halftrack, the M16 (owner, 2026-12-18); yours stays German. With
+    -- the quad mount and its gunner since 2026-12-25 (owner: "it should have the meat grinder"; until then
+    -- it was the plain halftrack with its one MG): G.MADE_LOOKS.gsM16 below
+    flakPanzer = "gsM16",
 }
 
 local PARTS = { "Body", "Turret", "Driver", "Gunner", "SecondTurret1", "SecondTurret2", "SecondTurretGunner",
@@ -106,6 +108,23 @@ G.MADE_LOOKS.gsPriest = function()
         return canvas
     end
     return { Body = priestBody, Driver = closer(priestDriver), Gunner = closer(priestGunner) }
+end
+
+-- The M16 on an enemy Flakpanzer: the game's halftrack with its quad .50 (the "meat grinder"), which it draws
+-- as a second turret with the body 50 px further on, so the mount turns over the bed (drawFiles.lua ~921).
+-- The Flakpanzer has one turret, so the mount and its gunner are that, and the body is moved in its picture.
+G.MADE_LOOKS.gsM16 = function()
+    if not (isPicture(halfTrackBody) and isPicture(halfTrackSecondTurret1)) then return {} end
+    local w, h = halfTrackBody:getDimensions()
+    local canvas = love.graphics.newCanvas(w, h + 100)
+    love.graphics.push("all")
+    love.graphics.reset()
+    love.graphics.setCanvas(canvas)
+    love.graphics.clear(0, 0, 0, 0)
+    love.graphics.setBlendMode("alpha", "premultiplied")
+    love.graphics.draw(halfTrackBody, 0, 100)
+    love.graphics.pop()
+    return { Body = canvas, Turret = halfTrackSecondTurret1, Gunner = halfTrackSecondTurretGunner }
 end
 
 -- A look's picture of a part: the game's global <look><part>, or for a made look
@@ -196,7 +215,7 @@ end
 -- <tag>Explo function, urb_engine.lua ~23290-27232): its real machine's, the German one for the
 -- enemy's Panzer IV. Each dressed machine's Explo function is wrapped: the husk it leaves is the
 -- look's (HUSK_OF: a made look's base machine), when the game has one.
-G.HUSK_OF = { sdkfzMount = "sdkfz", sdkfzBed = "sdkfz", gsPriest = "priest" }
+G.HUSK_OF = { sdkfzMount = "sdkfz", sdkfzBed = "sdkfz", gsPriest = "priest", gsM16 = "halfTrack" }
 
 local function huskFor(v)
     if not (G.active and G.active()) or type(v) ~= "table" or type(v.tag) ~= "string" then return nil end

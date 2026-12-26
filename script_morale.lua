@@ -151,10 +151,11 @@ local function isBroken(d)
     return d.gsRout ~= nil or (d.gsBroken == true and (tonumber(d.momentum) or 0) < 0)
 end
 
-function G.officerCharge(officer)
+-- (since 2026-12-25 one of his three orders, "hold the line": script_usOfficers.lua G.giveOrder says when, and to which men)
+function G.officerCharge(officer, men)
     local C = G.CHARGE
     officer.gsChargeWait = C.wait
-    if floatyText then floatyText(officer, "On your feet! Follow me!") end
+    if floatyText then floatyText(officer, "Hold the line!!") end
     local n = randNbr(10)
     local voice = G.originalSound and G.originalSound("rally" .. n) or rawget(_G, "rally" .. n)
     if voice and voice.clone then
@@ -162,9 +163,9 @@ function G.officerCharge(officer)
         if s.setVolume and stepScale then s:setVolume(stepScale(officer)) end
         s:play()
     end
-    for _, d in ipairs(player.deployedTroops) do
+    for _, d in ipairs(men or player.deployedTroops) do
         if d.faction == "axis" and d.dead == 0 and (tonumber(d.health) or 0) > 10 and not d.gsCaptured
-            and distanceCheck2(officer, d) < C.range then
+            and (men or distanceCheck2(officer, d) < C.range) then
             if d.gsRout then endRout(d) end
             d.gsBroken = nil
             if type(d.morale) == "number" then
@@ -201,7 +202,7 @@ function love.update(dt, ...)
     local results = { vanillaUpdate(dt, ...) }
     if not (G.paused and G.paused()) then
         G.updateRouts(dt)
-        G.updateCharges(dt)
+        if not G.giveOrder then G.updateCharges(dt) end
         G.holdShaken(dt)
     end
     return unpack(results)

@@ -27,7 +27,8 @@ function love.load()
         for _, e in ipairs(ext.hudLabels) do if label:match(e.pattern) then return e.isLocal and "local" or "host" end end
         return nil
     end
-    check(kind("otherMod_x") == "host" and #ext.hudLabels == 7, "another mod's labels kept, ours added")
+    check(kind("otherMod_x") == "host" and #ext.hudLabels == 8, "another mod's labels kept, ours added")
+    check(kind("gsOrder_positions") == "host" and kind("gsOrder_armory") == "host", "the command menu's two orders: given on the host")
     check(kind("gsVehicle_flakPanzer") == "host", "the Flakpanzer: called on the host")
     check(kind("gsRadio_horseCart") == "host", "the Pferdewagen: called on the host")
     check(kind("gsBuild_road") == "host" and kind("gsBuild_trench") == "host", "the road and big trench: armed on the host")

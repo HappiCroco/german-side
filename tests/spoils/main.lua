@@ -66,7 +66,15 @@ function love.load()
     check(runner.dead == 1 and runner.gsCaptured and runner.x == 10000, "a routing American next to your man gives up and leaves the field")
     check(far.dead == 0 and steady.dead == 0, "one too far away and one who never broke stay")
     check(shaken.dead == 1, "another routing one next to another of your men too")
-    check(player.tp == 2 and floaty[#floaty - 1] == "Hände hoch!", "+1 TP each, Hände hoch!")
+    check(player.tp == 4 and floaty[#floaty - 1] == "Hände hoch!" and floaty[#floaty] == "+2 TP", "+2 TP each, Hände hoch!")
+    -- the same for every prisoner, a medic or radio operator too
+    for _, role in ipairs({ "medic", "mortar", "radio" }) do
+        local d = american(500, 300)
+        d.gsRout, d.gsRole = 10, role
+        player.deployedTroops, player.tp = { d, mine(520, 300) }, 0
+        love.update(0.1)
+        check(d.gsCaptured and player.tp == 2, "a " .. role .. ": +" .. player.tp .. " TP")
+    end
     -- after the rout he keeps to cover (momentum below 0): still broken; once it climbs back, not
     local after = american(300, 300); after.gsRout = 1
     player.deployedTroops = { after }
@@ -99,7 +107,7 @@ function love.load()
     player.deployedTroops = { lying, fine, mine(320, 300), mine(980, 300) }
     player.tp, floaty = 0, {}
     love.update(0.1)
-    check(lying.gsCaptured and lying.dead == 1 and lying.x == 10000 and player.tp == 1, "a wounded American next to your man is taken: +1 TP")
+    check(lying.gsCaptured and lying.dead == 1 and lying.x == 10000 and player.tp == 2, "a wounded American next to your man is taken: +2 TP")
     check(floaty[1] == "Gefangen!" and not fine.gsCaptured and fine.dead == 0, "Gefangen!; an unhurt, steady one fights on")
     G.SPOILS.captureWounded = false
     local lying2 = american(300, 300); lying2.health = 6

@@ -212,7 +212,9 @@ function soldierRankTell(soldier, ...)
 end
 
 -- ---------------------------------------------------------------- 3. orders
-G.ORDERS = { "reinforce", "steady", "allAround" }
+-- (OWN_ORDERS, not ORDERS: that is the Americans' officers', script_usOfficers.lua, and for a day it had replaced this list, unreleased:
+-- your officers gave no order at all)
+G.OWN_ORDERS = { "reinforce", "steady", "allAround" }
 
 function G.officerOrder(officer, kind)
     if kind == "reinforce" then
@@ -236,7 +238,7 @@ function G.onOwnDeath(dude)
             and (o.gsOrderWait or 0) <= 0 and distanceCheck2(o, dude) < 335 + 50 * r
             and (not los2 or los2(o, dude)) and randNbr(10) < r + 5 then
             o.gsOrderWait = math.max(5, randNbr(100) - r * 10)
-            G.officerOrder(o, G.ORDERS[randNbr(#G.ORDERS)])
+            G.officerOrder(o, G.OWN_ORDERS[randNbr(#G.OWN_ORDERS)])
             return
         end
     end
@@ -249,7 +251,69 @@ end
 -- aim +5) with an Iron Cross over his head. Owner: your officer can do it too. He checks
 -- every IRON_CROSS.check seconds while an attacker is within IRON_CROSS.enemyRange; his
 -- rank widens the circle (+20 px a rank) and shortens the wait like his other orders.
-G.IRON_CROSS = { check = 2, wait = 180, radius = 200, radiusPerRank = 20, enemyRange = 1000 }
+-- Since 2026-12-26 (owner: "actually grant a Iron Cross save", and its "strength and duration ... determined by rank") a Leutnant's is
+-- the game's and one saved bullet, and every rank adds to all of it (G.ironCrossFor):
+--                          lasts   damage taken   dealt   aim   bullets that do nothing
+--   Leutnant               60 s    -15%           +10%    +5    1
+--   Major                  69 s    -23%           +16%    +8    1
+--   Oberstleutnant         72 s    -25%           +18%    +9    2
+--   Generalfeldmarschall   90 s    -40%           +30%    +15   3
+-- The saves are for bullets, a man's or a vehicle's, that got past his cover; not for blasts or fire. They end with the buff. A man
+-- has one Iron Cross at a time, the better of two: the game would add them up, and a Marschall calls again before his last one is over.
+G.IRON_CROSS = { check = 2, wait = 180, radius = 200, radiusPerRank = 20, enemyRange = 1000,
+    time = 60, timePerRank = 3, resist = 15, resistPerRank = 2.5, damage = 10, damagePerRank = 2, aim = 5, aimPerRank = 1,
+    saves = 1, ranksPerSave = 4 }
+
+function G.ironCrossFor(rank)
+    local C = G.IRON_CROSS
+    local more = math.max(1, math.min(G.OFFICER.maxRank, tonumber(rank) or 1)) - 1
+    return { buffTimer = C.time + C.timePerRank * more, damageResist = math.floor(C.resist + C.resistPerRank * more + 0.5),
+        damageBonus = C.damage + C.damagePerRank * more, skillBonus = C.aim + C.aimPerRank * more }, C.saves + math.floor(more / C.ranksPerSave)
+end
+
+local function crossOf(d)
+    for _, b in ipairs(type(d.buff) == "table" and d.buff or {}) do if b.buffType == "iron cross" then return b end end
+end
+
+-- gsCross: the bullets it still stops
+local function award(d, worth, saves)
+    if not (buffer and type(d.buff) == "table") then return end
+    local cross = crossOf(d)
+    if not cross then
+        buffer(d, "iron cross")
+        cross, d.gsCross = crossOf(d), 0
+    end
+    for k, v in pairs(cross and worth or {}) do cross[k] = math.max(tonumber(cross[k]) or 0, v) end
+    d.gsCross = math.max(tonumber(d.gsCross) or 0, saves)
+end
+
+-- a bullet on its way to d. One the Iron Cross stops: one of the game's veteran saves, lent to him for this bullet (their words and
+-- sound are the Iron Cross's on this side: script_names.lua, script_voices.lua)
+local function underCross(d, hit, ...)
+    if not (type(d) == "table" and (tonumber(d.gsCross) or 0) > 0) then return hit(...) end
+    if not crossOf(d) then
+        d.gsCross = 0
+        return hit(...)
+    end
+    local own = tonumber(d.save) or 0
+    d.save = own + 1
+    local results = { hit(...) }
+    if d.save <= own then d.gsCross = d.gsCross - 1 end
+    d.save = own
+    return unpack(results)
+end
+
+local vanillaSoldierHit = soldierHit -- (by the men's ids)
+function soldierHit(shooter, target, ...)
+    local i = type(convertedId) == "function" and type(player) == "table" and type(player.deployedTroops) == "table" and convertedId(target)
+    return underCross(i and player.deployedTroops[i], vanillaSoldierHit, shooter, target, ...)
+end
+
+local vanillaSoldierHit2 = soldierHit2 -- (a vehicle's gun: by their places in the lists)
+function soldierHit2(vehicle, target, ...)
+    local d = type(player) == "table" and type(player.deployedTroops) == "table" and player.deployedTroops[target]
+    return underCross(d, vanillaSoldierHit2, vehicle, target, ...)
+end
 
 local function rankFactor(d)
     return math.max(0.3, 1 - G.OFFICER.cooldownPerRank * ((tonumber(d.germRank) or 1) - 1))
@@ -267,9 +331,10 @@ function G.ironCrossCall(o)
         s:play()
     end
     if checkCue then checkCue(o.x, o.y, 50) end
+    local worth, saves = G.ironCrossFor(o.germRank)
     for _, d in ipairs(player.deployedTroops) do
         if ours(d) and d.dead == 0 and (tonumber(d.health) or 0) > 10 and distanceCheck2(o, d) < radius then
-            if buffer and type(d.buff) == "table" then buffer(d, "iron cross") end
+            award(d, worth, saves)
             if type(player.iconCue) == "table" then
                 player.iconCue[#player.iconCue + 1] = { name = "ironCross", x = d.x, y = d.y, alpha = 255 }
             end

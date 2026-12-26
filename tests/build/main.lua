@@ -127,9 +127,9 @@ function love.load()
     local low = G.plantBushes(1000, 720)
     check(#top == 3 and top[1].y == 20 and #low == 3 and low[3].y == 700, "at the field's edge the whole hedge is still on it")
 
-    -- Feldgendarmerie on a road: each wave, one roll (5% for one man) for those on a road whose own
-    -- vehicle is gone. (`rolls` are the percent rolls; the others give their top: the last man waiting, and
-    -- the last vehicle in the pool, the Flakpanzer, made through script_vehicles.lua's G.spawnOwnMachine.)
+    -- Feldgendarmerie on a road: each wave one die for all of them, 10% + 5% for every further man, and a second one if it
+    -- brings a vehicle. (`rolls` are the dice; other rolls give their top: the last vehicle in the pool, the Flakpanzer, made
+    -- through script_vehicles.lua's G.spawnOwnMachine.)
     G.spawnOwnMachine = function(tag)
         table.insert(player.deployedVehicles, { tag = tag, faction = "allied", x = 300, y = 300, driver = 1, gunner = 1, health = 400 })
         return player.deployedVehicles[#player.deployedVehicles]
@@ -151,29 +151,29 @@ function love.load()
     -- the game's 251 at your line and a gun: no longer in his way
     player.deployedVehicles = { { tag = "halfTrack", faction = "allied", x = 1000, y = 300, driver = 1, gunner = 1, health = 300 },
         { tag = "fifty", faction = "allied", x = 1100, y = 300, driver = 0, gunner = 1, health = 100 } }
-    rolls = { 6 }
-    check(G.feldRoads() == 0, "a roll of 6: nothing this wave (5%)")
-    rolls = { 5 }
-    check(G.feldRoads() == 1, "a roll of 5: a vehicle, the 251 and a gun near him or not")
+    rolls = { 11 }
+    check(G.feldRoads() == 0, "a roll of 11: nothing this wave (10%)")
+    rolls = { 10 }
+    check(G.feldRoads() == 1, "a roll of 10: a vehicle, the 251 and a gun near him or not")
     local veh = player.deployedVehicles[#player.deployedVehicles]
     check(#player.deployedVehicles == 3 and veh.tag == "flakPanzer" and veh.x == 1000 and veh.targetx == 1000
-        and (veh.y == -150 or veh.y == 870) and veh.targety >= 200 and veh.operationalTimer == 999 and veh.gsFeldOf == 7,
-        "the Flakpanzer driving in along the road onto the field, kept, his")
+        and (veh.y == -150 or veh.y == 870) and veh.targety >= 200 and veh.operationalTimer == 999 and veh.gsFeldOf,
+        "the Flakpanzer driving in along the road onto the field, kept, marked as theirs")
     check(said[#said]:find("Feldgendarmerie"), "announced")
     veh.health = 200
     rolls = { 1 }
-    check(G.feldRoads() == 0, "one vehicle at a time: none while his is in the fight")
+    check(G.feldRoads() == 0, "one man, one vehicle: none while it is in the fight")
     veh.x = 9000
     rolls = { 1 }
     check(G.feldRoads() == 0, "however far you drive it")
     player.deployedTroops = { feld, feld2 }
     rolls = { 1, 1 }
-    check(G.feldRoads() == 1 and player.deployedVehicles[#player.deployedVehicles].gsFeldOf == 8,
-        "another Feldgendarm on the road: his own one")
+    check(G.feldRoads() == 0, "two men: still one")
     veh.health = 0
-    rolls = { 1, 1 }
-    check(G.feldRoads() == 1 and player.deployedVehicles[#player.deployedVehicles].gsFeldOf == 7,
-        "his knocked out: he may wave in another")
+    rolls = { 16 }
+    check(G.feldRoads() == 0, "knocked out: two men, a roll of 16: nothing (15%)")
+    rolls = { 15, 1 }
+    check(G.feldRoads() == 1, "a roll of 15: another, and no second one, two men may have one")
     for _, v in ipairs(player.deployedVehicles) do v.health = 0 end
     feld.x = 1200
     player.deployedTroops = { feld }
@@ -233,17 +233,41 @@ function love.load()
     player.road, player.screenx, trenches = { { name = "dirtRoad", x = 1000, y = 360 } }, 100, {}
     function roadClear() end
 
-    -- one roll a wave for all who wait, a little better for each man, never above 15%, for one vehicle
-    check(G.feldChance(0) == 0 and G.feldChance(1) == 5 and G.feldChance(2) == 7 and G.feldChance(6) == 15 and G.feldChance(20) == 15,
-        "5% for one, 2 more for each other, 15 at most")
-    player.deployedVehicles, player.deployedTroops = {}, {}
-    for i = 1, 10 do
-        player.deployedTroops[i] = { faction = "allied", playerControlled = 1, gsGroup = "feld", dead = 0, health = 150, x = 1000, y = 300, id = 20 + i }
+    -- the owner's formula: 10%, 5% more for every further man, no cap; half as many vehicles as men, at least one
+    check(G.feldChance(0) == 0 and G.feldChance(1) == 10 and G.feldChance(2) == 15 and G.feldChance(5) == 30 and G.feldChance(9) == 50
+        and G.feldChance(19) == 100 and G.feldChance(25) == 130, "10% and 5% for every further man")
+    check(G.feldMost(1) == 1 and G.feldMost(2) == 1 and G.feldMost(3) == 1 and G.feldMost(4) == 2 and G.feldMost(5) == 2 and G.feldMost(9) == 4,
+        "one vehicle for two men, at least one")
+    local function onRoad(n)
+        player.deployedVehicles, player.deployedTroops = {}, {}
+        for i = 1, n do
+            player.deployedTroops[i] = { faction = "allied", playerControlled = 1, gsGroup = "feld", dead = 0, health = 150, x = 1000, y = 300, id = 20 + i }
+        end
     end
-    rolls = { 16 }
-    check(G.feldRoads() == 0, "ten on the road, a roll of 16: nothing")
-    rolls = { 15 }
-    check(G.feldRoads() == 1 and #player.deployedVehicles == 1 and player.deployedVehicles[1].gsFeldOf == 30, "a roll of 15: one vehicle, one man's")
+    onRoad(5)
+    rolls = { 31, 1 }
+    check(G.feldRoads() == 0, "five on the road, a roll of 31: nothing, and no second die")
+    rolls = { 30, 31 }
+    check(G.feldRoads() == 1, "a roll of 30: one, the second die fails")
+    rolls = { 30, 30 }
+    check(G.feldRoads() == 1, "the second die too, but five men may have two: one more")
+    rolls = { 1, 1 }
+    check(G.feldRoads() == 0, "two of theirs alive: none")
+    onRoad(5)
+    rolls = { 30, 30, 1 }
+    check(G.feldRoads() == 2, "both dice: two at once")
+    local a, b = player.deployedVehicles[1], player.deployedVehicles[2]
+    check(a.y ~= b.y and math.abs(a.targety - b.targety) > 0, "from both ends of the road")
+    onRoad(20)
+    rolls = { 100, 100, 1 }
+    check(G.feldRoads() == 2, "twenty: always, but never more than two a wave")
+    -- the chance counts who stands on a road; how many vehicles, all of them
+    onRoad(5)
+    for i = 2, 5 do player.deployedTroops[i].x = 5000 end
+    rolls = { 11 }
+    check(G.feldRoads() == 0, "one of five on the road: 10%")
+    rolls = { 10, 10 }
+    check(G.feldRoads() == 2, "but the five may have two")
 
     -- the game's buildings: its own builders, run apart from the map, moved to the click
     player.buildings, player.lootables, player.forest, player.placeables = {}, {}, {}, {}

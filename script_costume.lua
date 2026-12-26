@@ -140,6 +140,15 @@ G.UNIFORMS = {
 -- underneath (tag "axis"), so they are found by their mark (gsUsCommando), not their tag.
 -- British since 2026-12-22 (owner); the kit and the mark keep their old names, saves hold them.
 G.COMMANDO = { kit = "usCommando", tag = "axis", name = "British commando" }
+-- The Americans' intelligence officer (script_usOfficers.lua, soldier.gsIntel): likewise by his mark
+G.INTEL_LOOK = { kit = "usIntel", tag = "axis", name = "Intelligence officer" }
+
+-- The Americans' men with a job (script_usMen.lua, soldier.gsRole), by their mark too
+G.ROLE_LOOKS = {
+    medic = { kit = "usMedic", tag = "axis", name = "US Army medic" },
+    -- The radio operator keeps the standard uniform and the game’s radio.
+}
+if G.JOB_LOOKS and G.JOB_LOOKS.mortar then G.ROLE_LOOKS.mortar = { kit = "usMortarman", tag = "axis", name = "Mortarman" } end
 
 -- A rifleman's rare elite version (script_crowd.lua G.ELITE; owner, 2026-12-14: "their Ranger
 -- variant appear like an officer"): the Ranger's assault kit with his division's patch,
@@ -168,7 +177,8 @@ function G.dressAttackers()
     if not (ms and ms.setVariant and type(troops) == "table") then return end
     for _, soldier in ipairs(troops) do
         local uniform = soldier.faction == "axis" and not soldier.modularVariant and not soldier.gsRogue
-            and (soldier.gsUsCommando and G.COMMANDO or G.ELITE_LOOKS[soldier.gsEliteKit] or G.UNIFORMS[soldier.tag])
+            and (soldier.gsUsCommando and G.COMMANDO or soldier.gsIntel and G.INTEL_LOOK or G.ROLE_LOOKS[soldier.gsRole]
+                or G.ELITE_LOOKS[soldier.gsEliteKit] or G.UNIFORMS[soldier.tag])
         if uniform then ms.setVariant(soldier, uniform.kit) end
     end
 end
@@ -233,6 +243,45 @@ local function dressCrowd()
     end
 end
 
+-- Your pioneers (soldier.spec "engy"; owner, 2026-12-25: they get "the pack of the pioneer instead of the US engineer
+-- backpack, but a different skin"): a kit of their own in their unit's uniform (script_look.lua pioneerKit), like the
+-- officer known at a glance. For the draw only, so nothing of it goes into a save or over the wire. The game's US pack
+-- is left out for them (qm.toml germanSide-pioneerPack asks G.ownPack). No engine: as before, their unit's pictures.
+-- The campaign's sappers wear it too (owner, the same day: "the whole point is that ... they are easy to distinguish").
+G.PIONEER_KIT = "gsPioneer_" -- .. the unit's tag
+G.PIONEER_SPECS = { engy = true, sapper = true }
+local pioneers = {} -- soldier -> true while the draw lasts
+
+local function pioneerLook(soldier, tag)
+    if not G.PIONEER_SPECS[soldier.spec or ""] or soldier.faction ~= "allied" or tag ~= "allied" or soldier.gsYank then return nil end
+    local group = G.GROUP_DRAW[soldier.gsGroup]
+    local kit = G.PIONEER_KIT .. (group and group.from or "axis")
+    local known = rawget(_G, "soldierKits")
+    return known and known[kit] and kit or nil
+end
+
+local function dressPioneers()
+    local troops = type(player) == "table" and player.deployedTroops
+    if type(troops) ~= "table" then return end
+    for _, soldier in ipairs(troops) do
+        local kit = soldier.modularVariant == nil and pioneerLook(soldier, relabelled[soldier] or soldier.tag)
+        if kit then
+            pioneers[soldier] = true
+            soldier.modularVariant = kit
+        end
+    end
+end
+
+local function undressPioneers()
+    for soldier in pairs(pioneers) do
+        soldier.modularVariant = nil
+        pioneers[soldier] = nil
+    end
+end
+
+-- does he carry a pack of ours, so that the game's engineer pack stays off?
+function G.ownPack(soldier) return pioneers[soldier] == true end
+
 -- Men who are what they are (script_warAlliance.lua, 2026-12-23): an enemy who really is a German (soldier.gsRogue:
 -- "ss", "brand", "wehr") and a friend who really is an American (gsYank). They keep the game's tags axis and allied
 -- and wear their own side's pictures for the draw.
@@ -281,7 +330,7 @@ end
 -- urb_engine.lua ~42203 and ~42694; qm.toml calls G.markBody right after). Outside the draw your
 -- group men's tag is "allied" and the crowd's "axis", so the body was the German rifleman's (the
 -- American's). A body of a man who wore another unit's pictures keeps that unit's (deco.gsBody, the
--- unit whose <unit>_dead it shows); for the draw it wears a name of its own, put back after (the
+-- unit whose <unit>_dead it shows, or a pioneer's kit); for the draw it wears a name of its own, put back after (the
 -- deco keeps the game's name, also in a save).
 local bodies = setmetatable({}, { __mode = "k" }) -- deco -> true, the marked bodies of this map
 local bodyList = nil -- the player.deco they were found in
@@ -289,6 +338,13 @@ local renamed = {}   -- deco -> its real name while the draw lasts
 
 function G.markBody(deco, dude)
     if not (G.active() and type(deco) == "table" and type(dude) == "table") then return end
+    local pioneer = (dude.modularVariant == nil or pioneers[dude]) and pioneerLook(dude, relabelled[dude] or dude.tag)
+    if pioneer then
+        -- (not by deco.modularVariant: with the Modular Soldiers mod beside us its own line sets that again after this)
+        deco.gsBody = pioneer
+        bodies[deco] = true
+        return
+    end
     local real = relabelled[dude] and { tag = relabelled[dude], spec = dude.spec, gsGroup = dude.gsGroup,
         faction = dude.faction } or dude
     local look = lookOf(real)
@@ -317,6 +373,10 @@ local function dressBodies()
         local name = "gsBody" .. tostring(deco.gsBody) .. "_dead"
         if rawget(_G, name) == nil then
             local picture = original(deco.gsBody .. "_dead")
+            local ms = rawget(_G, "modularSoldiers")
+            if picture == nil and ms and ms.decoFrame then -- a pioneer's: his kit's own
+                picture = ms.decoFrame({ name = "allied_dead", modularVariant = deco.gsBody })
+            end
             if isPicture(picture) then
                 _G[name] = picture
                 specGlobals[#specGlobals + 1] = name
@@ -390,7 +450,9 @@ end
 -- Grenades (owner, 2026-12-18: the Brandenburgers' grenades "the stick grenades. And the
 -- soldiers would be carrying the grenades on their backs"): the game draws the stick grenade it
 -- gives a man who picked one up (pack_frag, soldier.lootFrag) at his belt. For the draw, each of
--- your men who has grenades (soldier.frags) wears it. The thrown one: G.GRENADE_LOOKS below.
+-- your men who has grenades (soldier.frags) wears it: it tells which men you bought them for. Not the Brandenburgers (owner,
+-- 2026-12-25: "should not be rendered at all on Brandenburgers"): each of them has some, always. One picked up (lootFrag,
+-- thrown with a right click) is the game's own and shows on anyone. The thrown one: G.GRENADE_LOOKS below.
 local carrying = {} -- soldier -> his lootFrag while the draw lasts
 
 local function carryGrenades()
@@ -398,7 +460,7 @@ local function carryGrenades()
     if type(troops) ~= "table" then return end
     for _, soldier in ipairs(troops) do
         if soldier.faction == "allied" and soldier.playerControlled == 1 and (tonumber(soldier.frags) or 0) > 0
-            and (tonumber(soldier.lootFrag) or 0) <= 0 then
+            and (tonumber(soldier.lootFrag) or 0) <= 0 and soldier.gsGroup ~= "brand" and soldier.spec ~= "commando" then
             carrying[soldier] = soldier.lootFrag
             soldier.lootFrag = 1
         end
@@ -508,6 +570,7 @@ local function swapIn()
     swapCrates()
     -- 2. your specialists and groups, and your AT men's Panzerschreck
     dressSpecialists()
+    dressPioneers()
     armPanzerschreck()
     carryGrenades()
     engineerPacks()
@@ -529,6 +592,7 @@ end
 
 local function swapOut()
     undressPioniers()
+    undressPioneers()
     disarm()
     undressBodies()
     if G.undressVehicles then pcall(G.undressVehicles) end
