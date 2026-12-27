@@ -444,7 +444,7 @@ missions, front, one war a unit) and `script_warPages.lua` (the pages). Tests: `
   Campaign and Classic, and only the save remembers it (QuarterMaster's setting hid a player's German squad).
 - After the owner's first run (2026-12-24): rings under your six, the squad lands together on a marked zone with ten more
   paratroopers strewn about and the Americans 1650 px off, tabs (Campaign, Squad, Career, Options), German cards on the Squad page.
-- Five missions: Breakout, Rearguard (a trench, 8 minutes, waves), Counterattack (a Panzer IV with you, a Sherman after 90 s), Bunker
+- Five missions: Breakout, Rearguard (a trench, waves; 8 minutes until 2026-12-27, then a head count: the owner's word, "holding for 8 minutes is consuming the player's time"), Counterattack (a Panzer IV with you, a Sherman after 90 s), Bunker
   line and Command post (spec ops: SS and Brandenburgers both, Fallschirmjäger the bunkers).
 - Paradrop (owner, same day; Fallschirmjäger only): six men and five more paratroopers land in the middle of the field, 16-20
   Americans in groups on both sides close in one group at a time; won when none is left. `W.jump`, `W.closeIn`.

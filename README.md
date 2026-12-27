@@ -13,8 +13,10 @@ choose one of three missions: break out, hold a trench, counterattack, or one of
 Volksgrenadiers have a Blitz with a whole company and two tanks, the Volkssturm a tank hunt in a village, the Jäger an
 ambush on a convoy, the Feldgendarmerie a roadblock, the Luftwaffe a downed pilot to bring home, and the SS,
 Brandenburgers and Fallschirmjäger a line of bunkers, an American HQ or a paradrop into the middle of them. Winning holds the front or pushes it back, losing moves it
-toward Berlin. A hard mission won counts as two patrols for your men's medals, a very hard one as three. You can ask for
-three others, for a day and some ground.
+toward Berlin. In the trench you hold against a number of Americans, shown on the card: they come in groups, the next
+as soon as the last is nearly gone, so the faster you clear them the sooner it's over. A mission brings only the
+vehicles its card names: no American jeeps or half-tracks called by radio or passing on a road. A hard mission won counts as two patrols for your men's medals, a very hard one as three. You can ask for
+three others, for a day and some ground; your men train through it and gain a little XP.
 Once you have more than one war going, the arrows beside the back button (Campaign, Doctrine, Squad, Career) switch
 between them.
 **The doctrine:** missions you win bring points, more for harder ones. On the DOCTRINE tab you spend them on a map of steps:

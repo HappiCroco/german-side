@@ -252,14 +252,15 @@ W.START, W.END = 10, 333
 W.TYPES = {
     breakout = { name = "BREAKOUT", levels = { 1, 2 }, us = 10, friends = 4, len = 9000, front = 5, win = "They gain less ground",
         what = "You are cut off. Reach the far side with every man you can." },
-    rearguard = { name = "REARGUARD", levels = { 1, 2, 3 }, us = 12, friends = 6, len = 7000, front = 0, win = "The front holds",
-        minutes = 8, at = 1500, what = "Hold the trench for 8 minutes, until you are relieved." },
+    rearguard = { name = "REARGUARD", levels = { 1, 2, 3 }, us = 16, friends = 6, len = 7000, front = 0, win = "The front holds",
+        hold = true, at = 1500, what = "Hold the trench until every American is down or has run." },
     counter = { name = "COUNTERATTACK", levels = { 2, 3 }, us = 14, friends = 6, len = 10000, front = -8, win = "Push them back",
         tanks = true, what = "Go forward beside your own tank and break through." },
     bunker = { name = "BUNKER LINE", spec = true, levels = { 3, 4 }, us = 14, friends = 0, len = 8000, front = -15,
         win = "Push them far back", what = "Break through wire, mines, a trench and two bunkers. There is one gap in the mines." },
     -- (no end line: the owner's run, 2026-12-23, "I just went to the end of the mission because the ending line stayed")
-    command = { name = "COMMAND POST", spec = true, noLine = true, levels = { 3 }, us = 11, friends = 0, len = 8000, front = -10,
+    -- (us 11 until 2026-12-27: six men alone, "way too many fucking US soldiers"; alone they stay, "it's spec ops")
+    command = { name = "COMMAND POST", spec = true, noLine = true, levels = { 3 }, us = 8, friends = 0, len = 8000, front = -10,
         win = "Push them back", what = "Clear the American HQ, then keep a man in the tent for 10 seconds." },
     -- (owner, 2026-12-23: "you join a big group of soldiers and you push forward just like a normal game, but you
     -- have like a lot of allies") own: they are of your own unit; more: as many again walk up behind, by the second
@@ -341,6 +342,15 @@ function W.three(war)
     return offers
 end
 
+-- A new day, new conditions. Until 2026-12-27 they were rolled once and then kept for the whole war (the owner: every
+-- Brandenburger mission at night, with the same two others).
+local function newConditions()
+    if type(player.bc) ~= "table" then return end
+    bcReset()
+    setNewBc()
+    rollConditions()
+end
+
 -- Tomorrow's three are made today (war.next: BIG PLANS shows them, script_doctrine.lua); where they are fought goes by the
 -- front of their own day.
 function W.makeOffers()
@@ -348,7 +358,7 @@ function W.makeOffers()
     local offers = type(war.next) == "table" and #war.next == 3 and war.next or W.three(war)
     for _, m in ipairs(offers) do m.map = pickMap(war.front) end
     war.offers, war.next = offers, W.three(war)
-    rollConditions()
+    newConditions()
 end
 
 -- a war begun: by the button, or a campaign from before there were wars
@@ -795,7 +805,7 @@ function W.setField(m)
 
     -- the Americans: as many as the card says
     local own = W.OWN[m.type] -- (script_warMissions.lua)
-    local foes, want = {}, (t.minutes or t.waves) and 0 or W.count(m)
+    local foes, want = {}, (t.hold or t.waves) and 0 or W.count(m)
     for pass = 1, 2 do -- (the master sniper first: he mustn't be one of those left out)
         for i = #player.deployedTroops, 1, -1 do
             local d = player.deployedTroops[i]
@@ -819,9 +829,9 @@ function W.setField(m)
     local at = t.at or 0
     if at > 0 then
         W.clear(at - 300, at + 300)
-        if t.minutes then createSuperTrench2(at) end
+        if t.hold then createSuperTrench2(at) end
         local squad = W.squad() -- (six in a line; co-op's others in lines behind, or closer together in a trench)
-        local row = t.minutes and math.max(6, #squad) or 6
+        local row = t.hold and math.max(6, #squad) or 6
         for i, d in ipairs(squad) do
             if living(d) then stand(d, at + 10 - math.floor((i - 1) / row) * 70, 170 + (i - 1) % row * (row > 6 and 480 / (row - 1) or 90)) end
         end
@@ -876,7 +886,7 @@ function W.setField(m)
         W.tent(at > 0 and at - 400 or 500, 520)
     end
     if tents.us and m.type ~= "command" and not (m.coop and at > 0) then
-        local x = t.minutes and at + 1500 or m.type == "bunker" and 6700 or L * 0.45
+        local x = t.hold and at + 1500 or m.type == "bunker" and 6700 or L * 0.45
         W.tent(x, 330)
         for i = 1, math.min(4, #foes) do
             if m.type ~= "bunker" then stand(foes[i], x + randNbr(300) - 150, 200 + i * 70) end
@@ -902,7 +912,7 @@ function W.setField(m)
         W.jump(m)
         anounceStuff("Clear the drop zone!")
     end
-    if t.minutes then anounceStuff("Hold the trench for " .. W.minutes(m) .. " minutes!")
+    if t.hold then anounceStuff("Hold the trench against " .. W.holding(m) .. " Americans!")
     elseif m.type == "command" then anounceStuff("Take the American HQ!") end
 end
 
@@ -940,6 +950,29 @@ local function win(m)
     if first then player.endLine = first - 150 end
 end
 W.win, W.harden, W.stand = win, harden, stand
+
+-- A mission brings what its card shows. The game sends vehicles of its own on top of it: an American radio man or HQ
+-- calls them (radioProceedures), an MP on a road redirects one, and a road may bring one by itself (owner, 2026-12-27:
+-- "it says Americans 15, so suddenly 2 Jeeps and a freaking half track showed up"). The first two happen inside the
+-- infantry's update, so whatever American vehicle appears in there is taken away again.
+local function inMission() return W.mission() ~= nil or type(player) == "table" and type(player.gsSpecial) == "table" end
+local vanillaInfantryUpdate = infantryUpdate
+function infantryUpdate(...)
+    if not inMission() then return vanillaInfantryUpdate(...) end
+    local had = {}
+    for _, v in ipairs(player.deployedVehicles) do had[v] = true end
+    local results = { vanillaInfantryUpdate(...) }
+    local list = player.deployedVehicles
+    for i = #list, 1, -1 do
+        if list[i].faction == "axis" and not had[list[i]] then table.remove(list, i) end
+    end
+    return unpack(results)
+end
+local vanillaRoadCheck = roadCheck
+function roadCheck(...)
+    if inMission() then return end
+    return vanillaRoadCheck(...)
+end
 
 -- Lost although men are standing: said first, then the game's own end of a lost mission (its retreat, urb_engine.lua ~6740).
 function W.fail(m, why)
@@ -1028,8 +1061,14 @@ function W.shermans(m, count)
     v.targetx, v.operationalTimer = v.x, 1200 -- (it stays for the whole push, as yours do)
 end
 
--- how long a trench has to be held (the Luftwaffe's doctrine: RELIEVED EARLY)
-function W.minutes(m) return W.TYPES[m.type].minutes - (W.knows and W.knows("RELIEVED EARLY") and 2 or 0) end
+-- A held trench (owner, 2026-12-27: a number of Americans, not 8 minutes of waiting): they come in groups, the next as
+-- soon as the last is nearly gone, or after GAP seconds, so clearing them fast ends it sooner and they never let up.
+W.GROUP, W.GAP = 4, 40
+function W.relieved(n) -- (the Luftwaffe's doctrine: RELIEVED EARLY, a quarter fewer)
+    if W.knows and W.knows("RELIEVED EARLY") then return math.ceil(n * 3 / 4) end
+    return n
+end
+function W.holding(m) return W.relieved(W.count(m)) end
 
 function W.second(m)
     local t, level = W.TYPES[m.type], W.LEVELS[m.level]
@@ -1048,16 +1087,32 @@ function W.second(m)
         if not m.done and m.clock % 3 == 0 then W.friendsFollow() end
         return
     end
-    if t.minutes then
+    if t.hold then
         player.immobility = -240 -- (standing still is the order: no counterattack for it on top)
-        local total = W.minutes(m) * 60
-        local all = W.count(m)
-        local waves = math.ceil(all / 4)
-        local due = 30 + m.waves * (total - 110) / math.max(1, waves - 1)
-        if m.waves < waves and m.clock >= due then
-            m.waves = m.waves + 1
-            local before = (m.waves - 1) * 4
-            local n = math.min(4, all - before)
+        local all = W.holding(m)
+        local waves = math.ceil(all / W.GROUP)
+        local fighting = 0
+        for _, d in ipairs(player.deployedTroops) do
+            if d.faction == "axis" and living(d) and d.health > 10 and d.retreating ~= 1 then
+                fighting = fighting + 1
+                -- (none of them sits out there: every few seconds a man standing off comes closer)
+                if m.clock % 8 == 0 and d.pinned == 0 and d.x > t.at + 500 then
+                    if (tonumber(d.observing) or 0) > 0 then -- (the game's spotter stands back with his binoculars for good)
+                        removeBuffByTag("observe", d)
+                        d.observing = 0
+                    end
+                    if d.state == "observe" then d.state = "idle" end
+                    if idle(d) or d.state == "idle" then d.targetx = math.max(t.at + 250, d.x - 250) end
+                end
+            end
+        end
+        local since = m.clock - (m.sent or 0)
+        local due = m.waves == 0 and m.clock >= 20 or m.waves > 0 and (fighting <= 1 and since >= 5 or since >= W.GAP)
+        if m.waves < waves and due then
+            m.waves, m.sent = m.waves + 1, m.clock
+            if m.waves == waves and waves > 1 then anounceStuff("The last of them!") end
+            local before = (m.waves - 1) * W.GROUP
+            local n = math.min(W.GROUP, all - before)
             local y = 120 + randNbr(300)
             for k = 1, n do
                 spawnAxisTroops(3200 + randNbr(150), y + k * 45, "frontal")
@@ -1070,10 +1125,10 @@ function W.second(m)
                 end
             end
         end
-        local left = total - m.clock
-        if left > 0 and left % 60 == 0 then anounceStuff(left / 60 .. (left == 60 and " minute left" or " minutes left")) end
-        if left <= 0 then
-            anounceStuff("You are relieved!")
+        -- (counted before this second's group came; a straggler or two who never come on don't keep you in the trench)
+        local over = fighting == 0 or fighting <= 2 and since >= 90
+        if m.waves >= waves and over and m.sent ~= m.clock then
+            anounceStuff("You held them!")
             win(m)
         end
     elseif m.type == "command" then
@@ -1087,15 +1142,24 @@ function W.second(m)
             anounceStuff("Their HQ is blown up! Clear the place and hold it")
         end
         local quick = W.knows and W.knows("QUICK HANDS") -- (the SS's and the Brandenburgers' doctrine)
+        local near = {}
         for _, d in ipairs(player.deployedTroops) do
             if living(d) and d.health > 10 then
-                if d.faction == "axis" and math.abs(d.x - m.tent) < (quick and 250 or 500) then guards = guards + 1
+                if d.faction == "axis" and math.abs(d.x - m.tent) < (quick and 250 or 500) then guards = guards + 1 near[#near + 1] = d
                 elseif mine(d) and math.abs(d.x - m.tent) < 200 and (m.gone or inHQTent(d)) then inside = true end
             end
         end
         m.inside = inside and guards == 0 and m.inside + 1 or 0
-        if m.inside == 1 then anounceStuff(m.gone and "Hold this place!" or "Hold the tent!") end
-        if m.inside >= (quick and 5 or 10) then
+        -- (owner, 2026-12-27: "I put my guy on the tent, but nothing was showing up": one American still near stopped the
+        -- count, and nothing said so, nor did the count show)
+        local need = quick and 5 or 10
+        if inside and guards > 0 and m.clock - (m.told or -9) >= 4 then
+            m.told = m.clock
+            anounceStuff(guards == 1 and "One American is still near the tent!" or guards .. " Americans are still near the tent!")
+            for _, d in ipairs(near) do d.flagged = math.max(tonumber(d.flagged) or 0, 6) end -- (marked, to be found)
+        end
+        if m.inside >= 1 and m.inside < need then anounceStuff((m.gone and "Hold this place! " or "Hold the tent! ") .. need - m.inside + 1) end
+        if m.inside >= need then
             anounceStuff(m.gone and "The HQ is no more!" or "The HQ is ours!")
             win(m)
         end

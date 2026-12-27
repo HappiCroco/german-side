@@ -146,7 +146,7 @@ function love.load()
         press("menu_go")
         if not check(player.gameState == 0, kind .. ": the battle starts") then return end
         local t = W.TYPES[kind]
-        local want = (t.minutes or t.waves) and 0 or offer.us
+        local want = (t.hold or t.waves) and 0 or offer.us
         check(alive("axis") == want, kind .. ": " .. alive("axis") .. " Americans of " .. want)
         check(alive("allied", false) >= t.friends, kind .. ": friends " .. alive("allied", false))
         local day = war.day
@@ -208,8 +208,53 @@ function love.load()
     page, front = fight("wehr", "breakout", function(_, s) if s > 5 then walk(100) end end, 60)
     check(page == 5 and front == 60 + W.LOST, "turned back: lost, the front at " .. tostring(front))
     local most = 0
-    page, front = fight("volks", "rearguard", function() most = math.max(most, alive("axis")) end, 560)
-    check(page == 4 and front == 60, "rearguard held by the clock: the front at " .. tostring(front) .. ", at most " .. most .. " Americans at once")
+    do -- ASK FOR OTHERS: a day of drill
+        local d = player.deployedTroops[1]
+        local had = d.xp
+        P.drill()
+        check(d.xp == had + P.DRILL_XP, "a day of drill: " .. had .. " to " .. d.xp .. " XP")
+    end
+    do -- new conditions with every new day (not one roll for the whole war)
+        local seen, kinds = {}, 0
+        for _ = 1, 5 do
+            check(germanSide.war.wait(), "a day passes")
+            for i = 1, 3 do
+                local id = player.bc[i].id
+                if not seen[id] then seen[id], kinds = true, kinds + 1 end
+                check(not germanSide.war.BANNED[id], "condition " .. id .. " is one a German war has")
+            end
+        end
+        check(kinds > 6, "five days, " .. kinds .. " different conditions")
+    end
+    local came, at = {}, 0
+    local calls, radio, before = 0, radioProceedures, 0
+    page, front = fight("volks", "rearguard", function(m, s)
+        -- an American on the radio calls a jeep, and a road would bring one: neither is on the card
+        local function theirs()
+            local n = 0
+            for _, v in ipairs(player.deployedVehicles) do if v.faction == "axis" then n = n + 1 end end
+            return n
+        end
+        if s == 30 then
+            before = theirs() -- (a battle condition's own, if there is one: those are on the card)
+            radioProceedures = function() calls = calls + 1 spawnKubel() end
+        end
+        if s == 30 or s == 32 then
+            for _, d in ipairs(player.deployedTroops) do
+                if d.faction == "axis" and d.health > 10 then d.state, d.stateTimer, d.actionTimer, d.pinned = "call", 0, 0, 0 break end
+            end
+        end
+        if s == 40 then
+            radioProceedures = radio
+            local vehicles = theirs()
+            check(calls > 0 and vehicles <= before, "a radio call brought no vehicle: " .. calls .. " calls, " .. before .. " vehicles before, " .. vehicles .. " after")
+        end
+        most, at = math.max(most, alive("axis")), s
+        came[m.waves or 0] = came[m.waves or 0] or s
+    end, 560)
+    check(page == 4 and front == 60, "rearguard held: the front at " .. tostring(front) .. ", at most " .. most .. " Americans at once")
+    say(("  rearguard: over after %d s, the groups at %s"):format(at, table.concat(came, ", ")))
+    check(#came >= 3 and at < 420, "every group came and it took no 8 minutes: " .. #came .. " groups, " .. at .. " s")
     check(most > 0, "Americans came")
     -- the four units' own missions (script_warMissions.lua), each won the way it is meant to be; two lost on purpose
     local seen = {}

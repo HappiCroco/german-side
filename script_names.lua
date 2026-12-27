@@ -409,11 +409,18 @@ G.SAVE_TEXTS = {
     axis = { ["Iron Cross save"] = "veterancy save" },
 }
 
+-- And the game writes the man's own name in some ("loot picked up by Wehrmacht soldier"): an American's fixed German
+-- label is shown as his unit there too, not only on his card (a player's report, 2026-12-27).
 local vanillaFloatyText = floatyText
 function floatyText(dude, text, ...)
-    if active() and type(dude) == "table" and type(text) == "string" then
+    if (active() or G.inGermanCampaign and G.inGermanCampaign()) and type(dude) == "table" and type(text) == "string" then
         local side = G.SAVE_TEXTS[dude.faction]
         text = side and side[text] or text
+        local label = dude.faction == "axis" and G.ENEMY_NAMES[dude.name]
+        if label then
+            local from, to = text:find(dude.name, 1, true)
+            if from then text = text:sub(1, from - 1) .. label .. text:sub(to + 1) end
+        end
     end
     return vanillaFloatyText(dude, text, ...)
 end

@@ -298,8 +298,8 @@ function love.load()
     only("RELIEVED EARLY")
     start("rearguard", 2)
     m = t.m
-    check(W.minutes(m) == 6, "RELIEVED EARLY: " .. W.minutes(m) .. " minutes")
-    m.clock, m.waves = 359, 99
+    check(W.holding(m) == math.ceil(W.count(m) * 3 / 4), "RELIEVED EARLY: " .. W.holding(m) .. " of " .. W.count(m) .. " Americans")
+    m.waves = 99
     t.foes(true)
     W.second(m)
     check(m.done, "and they are relieved")

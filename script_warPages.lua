@@ -375,7 +375,7 @@ local PHOTOS = {
 local function americans(m, short)
     local t = W.TYPES[m.type]
     if W.OWN[m.type] then return W.OWN[m.type].us(m) end
-    return m.us .. (t.guns and ", 2 Shermans" or t.tanks and ", 1 Sherman" or m.type == "bunker" and not short and ", dug in" or "")
+    return (t.hold and W.relieved(m.us) or m.us) .. (t.guns and ", 2 Shermans" or t.tanks and ", 1 Sherman" or m.type == "bunker" and not short and ", dug in" or "")
 end
 local function photo(m)
     local list = PHOTOS[m.type]
@@ -470,7 +470,7 @@ local function warPage()
         return ", " .. n .. (n == 1 and " POINT" or " POINTS")
     end)
     local plans = W.knows("BIG PLANS") and type(war.next) == "table"
-    text("A day passes and they gain some ground.", 560, plans and 690 or 683, 392, font(16, true), UI.cream, "right")
+    text("Your men drill a day: XP. They gain ground.", 560, plans and 690 or 683, 392, font(16, true), UI.cream, "right")
     if plans then
         local names = {}
         for i, m in ipairs(war.next) do names[i] = W.TYPES[m.type].name .. " (" .. W.LEVELS[m.level].name .. ")" end
@@ -559,6 +559,7 @@ function Campaign.activate(id, ...)
         show("war")
     elseif id == "gsWarWait" then
         if not W.wait() then return false end
+        P.drill()
         P.since = love.timer.getTime()
     elseif id:match("^gsWarTake_") then
         if not W.take(tonumber(id:match("%d$"))) then return false end
@@ -573,6 +574,17 @@ function Campaign.activate(id, ...)
     else
         return plainActivate(id, ...)
     end
+end
+
+-- ASK FOR OTHERS: the day isn't lost on your men, they train through it (owner, 2026-12-27: "ask for others should
+-- give you some other benefits, such as giving more XP to your guys"). 10 makes a promotion.
+P.DRILL_XP = 3
+function P.drill()
+    for i = 1, 6 do
+        local d = player.deployedTroops[i]
+        if d and d.dead ~= 1 and d.faction == "allied" then pcall(giveXp, d, P.DRILL_XP) end
+    end
+    ProfileStore.save("saveMNB3.lua", player)
 end
 
 -- where the Campaign tile leads: the three missions of a war going on, else the units

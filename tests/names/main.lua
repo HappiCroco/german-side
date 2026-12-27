@@ -107,6 +107,13 @@ function love.load()
     floatyText({ faction = "axis" }, "Hans picked up")
     check(cries[1] == "Iron Cross save" and cries[2] == "veterancy save" and cries[3] == "Hans picked up",
         "save texts swap sides: " .. table.concat(cries, " / "))
+    -- an American's name in the text over his head
+    cries = {}
+    floatyText({ faction = "axis", name = "Wehrmacht soldier" }, "Medkit picked up by Wehrmacht soldier")
+    floatyText({ faction = "axis", name = "Fallschirmjager soldier" }, "Fallschirmjager soldier grabbed a g43 from the supply depot.")
+    floatyText({ faction = "allied", name = "Vogel" }, "Medkit picked up by Vogel")
+    check(cries[1] == "Medkit picked up by US Army rifleman" and cries[2] == "Paratrooper grabbed a g43 from the supply depot."
+        and cries[3] == "Medkit picked up by Vogel", "an American's name over his head: " .. table.concat(cries, " / "))
     player.gameType = 0
     check(says("A complement of SS has deployed") == "A complement of SS has deployed", "campaign announcements untouched")
     check(germRankTell(6) == "Oberst", "campaign officer ranks untouched")
