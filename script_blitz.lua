@@ -28,7 +28,7 @@ local G = germanSide
 
 -- quiet: no blitz at all up to this wave (owner, 2026-12-25: they can come from wave 12, "you're going
 -- to have enough soldiers to actually hold back"; it was 30 since 2026-12-22, too easy)
-G.BLITZ = { extraRolls = 14, tp = 10, quiet = 11, sure = 15, fewer = 0.15, least = 7 }
+G.BLITZ = { extraRolls = 14, tp = 10, quiet = 11, fewer = 0.15, least = 7 }
 G.SCOUT = { ahead = 220, aheadRandom = 140, spread = 50, windUp = 0.3, windUpRandom = 1.5, spare = 1 }
 
 local function on()
@@ -211,10 +211,7 @@ end
 
 -- after the wave: one blitz per game blitz held back, then the extra rolls; returns how many
 function G.americanBlitzes(due)
-    if (tonumber(player.currentWave) or 0) <= G.BLITZ.quiet then
-        player.gsFirstBlitz = nil -- (a new match)
-        return 0
-    end
+    if (tonumber(player.currentWave) or 0) <= G.BLITZ.quiet then return 0 end
     local sent = 0
     for _ = 1, due or 0 do
         if G.sendBlitz() then sent = sent + 1 end
@@ -222,11 +219,8 @@ function G.americanBlitzes(due)
     for _ = 1, G.BLITZ.extraRolls do
         if G.blitzRoll() and G.sendBlitz() then sent = sent + 1 end
     end
-    -- the first one of a match is certain by wave BLITZ.sure, any wave until then as likely as the next (by luck alone half
-    -- of all matches saw none by wave 30)
-    local wave = tonumber(player.currentWave) or 0
-    if sent == 0 and not player.gsFirstBlitz and wave <= G.BLITZ.sure and randNbr(G.BLITZ.sure + 1 - wave) == 1 and G.sendBlitz() then sent = 1 end
-    if sent > 0 or wave > G.BLITZ.sure then player.gsFirstBlitz = player.gsFirstBlitz or wave end
+    -- (none is certain: until 2026-12-27 the first of a match came between waves 12 and 15 whatever the dice said, and the
+    -- owner: "get rid of the guaranteed blitz because that is killing some of the newer players")
     return sent
 end
 

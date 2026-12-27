@@ -61,7 +61,7 @@
 # Needs no other mod. The mod.json id is german-side (the registry wants lowercase ids);
 # the Lua global and the module names stay germanSide.
 [manifest]
-version = "0.24.0"
+version = "0.25.0"
 priority = 25
 
 [publish]
@@ -375,6 +375,13 @@ source = "script_turncoats.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/turncoats"
 
+# what a cam net is for: no strike, mortar shell or intel gets at the men under it (script_camNets.lua)
+[[patches]]
+[patches.module]
+source = "script_camNets.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/camNets"
+
 [[patches]]
 [patches.module]
 source = "script_engineers.lua"
@@ -479,6 +486,172 @@ source = "script_warAlliance.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/warAlliance"
 
+# the doctrine of a German war: its words and prices, its rules, its page and the button in battle
+[[patches]]
+[patches.module]
+source = "script_doctrineData.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/doctrineData"
+
+[[patches]]
+[patches.module]
+source = "script_doctrine.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/doctrine"
+
+[[patches]]
+[patches.module]
+source = "script_doctrineVolks.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/doctrineVolks"
+
+[[patches]]
+[patches.module]
+source = "script_doctrineKit.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/doctrineKit"
+
+[[patches]]
+[patches.module]
+source = "script_doctrineSS.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/doctrineSS"
+
+[[patches]]
+[patches.module]
+source = "script_doctrineFj.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/doctrineFj"
+
+[[patches]]
+[patches.module]
+source = "script_doctrineBrand.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/doctrineBrand"
+
+[[patches]]
+[patches.module]
+source = "script_doctrineWehr.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/doctrineWehr"
+
+[[patches]]
+[patches.module]
+source = "script_doctrineVg.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/doctrineVg"
+
+[[patches]]
+[patches.module]
+source = "script_doctrineLuft.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/doctrineLuft"
+
+[[patches]]
+[patches.module]
+source = "script_doctrineFeld.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/doctrineFeld"
+
+[[patches]]
+[patches.module]
+source = "script_doctrineJager.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/doctrineJager"
+
+[[patches]]
+[patches.module]
+source = "script_doctrinePage.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/doctrinePage"
+
+# command abilities: a number the missions take down, not the game's 30 minutes
+[[patches]]
+[patches.module]
+source = "script_warWaits.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/warWaits"
+
+# calling support from an HQ tent in the campaign: right click it (a campaign has only the radio man's own buttons)
+[[patches]]
+[patches.module]
+source = "script_hqCalls.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/hqCalls"
+
+[[patches]]
+[patches.module]
+source = "script_doctrineCoop.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/doctrineCoop"
+
+# and the chance that a try gets through: the game takes the man's experience, 0 for a new one. Added on a line of its own: the
+# co-op mod's Radio Drill hangs on "local chances = soldier.xp" (replaced here at first: a conflict in the launcher, 2026-12-26)
+[[patches]]
+[patches.pattern]
+id = "germanSide-callChance"
+target = "includes/ai.lua"
+pattern = "--comms with 0 xp are possible in classic so we give them a lil nudge"
+position = "after"
+payload = "chances = chances + (germanSide and germanSide.callBonus and germanSide.callBonus(soldier) or 0)"
+match_indent = true
+times = 1
+
+# the doctrine's GUN DRILL: a better roll for clearing a jammed gun (script_doctrine.lua; the lower the dice, the better)
+[[patches]]
+[patches.pattern]
+id = "germanSide-gunDrill"
+target = "includes/ai.lua"
+pattern = "--does a check to see if its unjamed"
+position = "after"
+payload = "diceRoll = diceRoll - (germanSide and germanSide.gunDrill and germanSide.gunDrill(player.deployedTroops[i]) or 0)"
+match_indent = true
+times = 1
+
+# the row of command abilities in battle has a second page, the doctrine's actions (script_doctrinePage.lua G.abilityRow): how many places the game's
+# own icons and their buttons move to the left, for the crossed swords that turn the page (all the way off the screen on the second page). Ours are
+# drawn there too, under the words at the mouse
+[[patches]]
+[patches.pattern]
+id = "germanSide-abilityRowIcons"
+target = "includes/drawFiles.lua"
+pattern = "local skillCount = 1"
+position = "after"
+payload = "skillCount = skillCount + (germanSide and germanSide.drawAbilityRow and germanSide.drawAbilityRow() or 0)"
+match_indent = true
+times = 1
+
+[[patches]]
+[patches.pattern]
+id = "germanSide-abilityRowButtons"
+target = "includes/urb_engine.lua"
+pattern = "local skillCount = 1"
+position = "after"
+payload = "skillCount = skillCount + (germanSide and germanSide.abilityRow and germanSide.abilityRow() or 0)"
+match_indent = true
+times = 1
+
+# the briefing's words for an ability that isn't back (its clocks are changed in script_warWaits.lua)
+[[patches]]
+[patches.pattern]
+id = "germanSide-waitWords"
+target = "includes/campaignBriefing.lua"
+pattern = "if s.timer>0 then status='COOLDOWN   '..UI.clock(math.ceil(s.timer))"
+position = "at"
+payload = "if s.timer>0 then status=(germanSide and germanSide.waitWords and germanSide.waitWords(s)) or 'COOLDOWN   '..UI.clock(math.ceil(s.timer))"
+match_indent = true
+times = 1
+
+[[patches]]
+[patches.pattern]
+id = "germanSide-waitHint"
+target = "includes/campaignBriefing.lua"
+pattern = "if not ready then return _G['skillText_'..id]..' is recharging. Cooldowns advance in battle.' end"
+position = "at"
+payload = "if not ready then return (germanSide and germanSide.waitHint and germanSide.waitHint(_G['skillText_'..id])) or _G['skillText_'..id]..' is recharging. Cooldowns advance in battle.' end"
+match_indent = true
+times = 1
+
 # ranks: the hover card shows your officer's own German board (germRank1-11), not the
 # game's officer picture for his level (rank + 4).
 [[patches]]
@@ -526,7 +699,7 @@ id = "germanSide-campaignGrenade"
 target = "includes/ai.lua"
 pattern = 'elseif(player.gameType == 1  and dude.faction == "allied" and dude.fragTimer <= 0 and dude.frags > 0 and randNbr(100) < (30+dude.xp/10)and distanceCheck2(dude, target) < 800) then'
 position = "at"
-payload = 'elseif((player.gameType == 1 or (germanSide and germanSide.campaignGrenade and germanSide.campaignGrenade(dude, target))) and dude.faction == "allied" and dude.fragTimer <= 0 and dude.frags > 0 and randNbr(100) < (30+dude.xp/10)and distanceCheck2(dude, target) < 800) then'
+payload = 'elseif((player.gameType == 1 or (germanSide and germanSide.campaignGrenade and germanSide.campaignGrenade(dude, target))) and dude.faction == "allied" and dude.fragTimer <= 0 and dude.frags > 0 and randNbr(100) < (30+dude.xp/10)and distanceCheck2(dude, target) < (germanSide and germanSide.grenadeReach and germanSide.grenadeReach(dude) or 800)) then'
 match_indent = true
 times = 1
 
@@ -728,6 +901,7 @@ require("includes/mods/germanSide/blitz")
 require("includes/mods/germanSide/usOfficers")
 require("includes/mods/germanSide/usMen")
 require("includes/mods/germanSide/turncoats")
+require("includes/mods/germanSide/camNets")
 require("includes/mods/germanSide/engineers")
 require("includes/mods/germanSide/usTeams")
 require("includes/mods/germanSide/radio")
@@ -746,4 +920,20 @@ require("includes/mods/germanSide/warMissions")
 require("includes/mods/germanSide/warYears")
 require("includes/mods/germanSide/deathCard")
 require("includes/mods/germanSide/warAlliance")
+require("includes/mods/germanSide/doctrineData")
+require("includes/mods/germanSide/doctrine")
+require("includes/mods/germanSide/doctrineVolks")
+require("includes/mods/germanSide/doctrineKit")
+require("includes/mods/germanSide/doctrineSS")
+require("includes/mods/germanSide/doctrineFj")
+require("includes/mods/germanSide/doctrineBrand")
+require("includes/mods/germanSide/doctrineWehr")
+require("includes/mods/germanSide/doctrineVg")
+require("includes/mods/germanSide/doctrineLuft")
+require("includes/mods/germanSide/doctrineFeld")
+require("includes/mods/germanSide/doctrineJager")
+require("includes/mods/germanSide/doctrinePage")
+require("includes/mods/germanSide/warWaits")
+require("includes/mods/germanSide/hqCalls")
+require("includes/mods/germanSide/doctrineCoop")
 '''

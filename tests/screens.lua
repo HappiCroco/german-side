@@ -5,6 +5,11 @@ return function(T)
     local STEPS, check, rested, clickOn = T.STEPS, T.check, T.rested, T.clickOn
     for _, name in ipairs({ "pick", "classic", "campaign", "battle", "skills", "globals" }) do T.ORDER[#T.ORDER + 1] = name end
     if (os.getenv("STEPS") or ""):find("upgrades") then T.ORDER[#T.ORDER + 1] = "upgrades" end
+    if (os.getenv("STEPS") or ""):find("doctrine") then T.ORDER[#T.ORDER + 1] = "doctrine" end
+    if (os.getenv("STEPS") or ""):find("volks") then T.ORDER[#T.ORDER + 1] = "volks" end
+    if (os.getenv("STEPS") or ""):find("steps") then T.ORDER[#T.ORDER + 1] = "steps" end
+    if (os.getenv("STEPS") or ""):find("shermans") then T.ORDER[#T.ORDER + 1] = "shermans" end
+    if (os.getenv("STEPS") or ""):find("hqcalls") then T.ORDER[#T.ORDER + 1] = "hqcalls" end
     if (os.getenv("STEPS") or ""):find("crews") then T.ORDER[#T.ORDER + 1] = "crews" end
     if (os.getenv("STEPS") or ""):find("trees") then T.ORDER[#T.ORDER + 1] = "trees" end
     if (os.getenv("STEPS") or ""):find("priest") then T.ORDER[#T.ORDER + 1] = "priest" end
@@ -1081,6 +1086,622 @@ return function(T)
         end
         T.seconds(9)
         T.shot("skills-salvo")
+    end
+
+    -- the doctrine's page and its button in battle, the abilities' numbers. STEPS=doctrine UNIT=ss
+    function STEPS.doctrine()
+        local G = germanSide
+        local W, P, Doc = G.war, G.warPages, G.doctrine
+        local unit = os.getenv("UNIT") or "ss"
+        if os.getenv("ASBUILT") == "1" then G.DOCTRINE.BUILT[unit] = true end -- (only to look at: how the map is once its steps are built)
+        pick("german")
+        clickOn("menu_campaign")
+        rested()
+        if P.view ~= "units" then clickOn("menu_back") rested() end
+        clickOn("gsWarUnit_" .. unit)
+        clickOn("gsWarStart")
+        rested()
+        T.move(640, 690)
+        T.shot("doctrine-tab-star")
+        clickOn("gsTab_doctrine")
+        rested()
+        check(P.view == "doctrine", "the DOCTRINE tab opens the page")
+        T.move(640, 690)
+        T.shot("doctrine-new-war")
+        player.gsWar.doctrine.earned = 32
+        local map, view = Doc.mapOf(player), P.doctrine.view
+        local function at(name) local n = map.byName[name] return 640 + (n.x - view.x) * view.zoom, 400 + (n.y - view.y) * view.zoom end
+        local function learn(name)
+            local x, y = at(name)
+            T.click(x, y)
+            rested()
+            if not check(view.pick == map.byName[name], "a click picks " .. name) then return end
+            T.click(1130, 480)
+            rested()
+            check(W.knows(name), "LEARN IT: " .. name)
+        end
+        for _, name in ipairs({ "DRILL", "GET UP!", "BANDAGES", "GOOD BOOTS", "DIG IN", "SMOKE", "SPARE MAGAZINES", "RAPID FIRE", "QUICK ORDERS", "RUNNER", "SCOUT REPORT", "BIG PLANS",
+            "KEEP LOW", "BARBED WIRE", "TOURNIQUETS", "SCHNAPPS" }) do learn(name) end
+        T.move(640, 690)
+        T.shot("doctrine-learned")
+        view.x, view.y, view.zoom, view.pick = 0, 24, 0.8, nil
+        T.frames(3)
+        T.shot("doctrine-closer")
+        view.x, view.y, view.zoom, view.pick = 0, 0, 0.24, nil
+        T.frames(3)
+        T.shot("doctrine-all-of-it")
+        view.x, view.y, view.zoom = 0, 30, 0.8
+        T.click(at("SPREAD OUT"))
+        rested()
+        T.shot("doctrine-card-open")
+        view.zoom = 0.9
+        for side, name in pairs({ left = 180, up = 270, right = 0, down = 90 }) do -- (a look at each branch)
+            local n = map.branch[name][4]
+            view.x, view.y = n.x, n.y
+            view.pick = side == "left" and map.branch[name][7] or side == "up" and map.branch[name][4] or nil
+            T.frames(3)
+            T.shot("doctrine-branch-" .. side)
+        end
+        view.x, view.y, view.pick = 0, 0, nil
+        if map.byName["COVER ME"] then -- (the SS)
+            T.click(at("COVER ME"))
+            rested()
+            T.move(640, 690)
+            T.shot("doctrine-own-card")
+        end
+        -- a real drag: 300 px to the right
+        local x0 = view.x
+        T.move(500, 600)
+        T.press()
+        for k = 1, 6 do T.move(500 + k * 50, 600) end
+        T.release()
+        rested()
+        check(math.abs(x0 - view.x - 300 / view.zoom) < 12, ("dragged: %.0f of %.0f"):format(x0 - view.x, 300 / view.zoom))
+        T.shot("doctrine-dragged")
+        clickOn("gsTab_campaign")
+        rested()
+        check(P.view == "war", "back to the missions")
+        T.move(640, 690)
+        T.shot("doctrine-missions")
+        -- abilities: one used, on the career page, in the briefing and in battle
+        local ids = { 33, 5, 8, 22 }
+        for i = 1, 12 do player.skill[i] = { id = ids[i] or 0, name = ids[i] and "x" or "", rarity = ids[i] and i or 0, timer = 0, use = 0 } end
+        T.frames(2)
+        player.skill[2].timer = 1800
+        T.frames(2)
+        clickOn("gsTab_career")
+        rested()
+        T.move(1020, 190)
+        T.shot("doctrine-career")
+        clickOn("gsTab_campaign")
+        rested()
+        clickOn("gsWarTake_1")
+        rested()
+        T.move(150, 590)
+        T.shot("doctrine-briefing")
+        clickOn("menu_go")
+        T.untilTrue("the mission", 20, function() return player.gameState == 0 end)
+        T.seconds(3)
+        for k = 1, 6 do local s = player.deployedTroops[k] s.x, s.targetx, s.y, s.targety = 420 + k % 2 * 40, 420 + k % 2 * 40, 130 + k * 75, 130 + k * 75 end
+        T.move(640, 300)
+        T.frames(10)
+        T.shot("doctrine-battle-abilities")
+        local bar = P.doctrine.bar
+        local function turn() T.click(bar.swords[1], bar.swords[2]) T.frames(8) end
+        T.move(1110, 690) -- (the first ability, one place left of the crossed swords)
+        T.frames(8)
+        check(mouseOverText ~= "" and mouseOverText ~= "Doctrine", "an ability under the mouse: " .. mouseOverText)
+        T.move(bar.swords[1], bar.swords[2])
+        T.frames(8)
+        check(mouseOverText == "Doctrine", "the crossed swords: " .. tostring(mouseOverText))
+        T.shot("doctrine-battle-swords")
+        turn()
+        check(bar.open, "a click turns the page")
+        T.move(bar.spot(3))
+        T.frames(8)
+        T.shot("doctrine-battle-actions")
+        local function use(name)
+            if not bar.open then turn() end
+            for i, n in ipairs(bar.actions()) do
+                if n.name == name then T.click(bar.spot(i)) end
+            end
+            T.frames(6)
+        end
+        local m = W.mission()
+        local before = {}
+        for k = 1, 6 do before[k] = player.deployedTroops[k].targetx end
+        use("DIG IN")
+        check(m.used["DIG IN"] == 1, "DIG IN")
+        use("SMOKE")
+        check(m.used["SMOKE"] == 1, "SMOKE")
+        local moved = false
+        for k = 1, 6 do if math.abs(player.deployedTroops[k].targetx - before[k]) > 60 then moved = true end end
+        check(not moved, "a click on an action sends nobody off")
+        T.seconds(2)
+        T.move(640, 640)
+        T.shot("doctrine-battle-smoke")
+        use("RUNNER")
+        check(mousePrompt == 9, "RUNNER asks for a spot")
+        T.move(900, 300)
+        T.frames(5)
+        T.shot("doctrine-battle-runner")
+        T.click(900, 300)
+        T.frames(8)
+        check(m.used["RUNNER"] == 1, "and the click there is his order")
+        use("BARBED WIRE")
+        check(mousePrompt == 9 and Doc.aiming() == "BARBED WIRE", "BARBED WIRE asks for a spot")
+        T.move(760, 320)
+        T.frames(5)
+        T.shot("doctrine-battle-wire")
+        T.click(760, 320)
+        T.frames(20)
+        check(m.used["BARBED WIRE"] == 1, "and lies there")
+        T.move(400, 640)
+        T.frames(8)
+        T.shot("doctrine-battle-wire-lies")
+        for i, n in ipairs(bar.actions()) do if n.name == "DIG IN" then T.move(bar.spot(i)) end end
+        T.frames(8)
+        T.shot("doctrine-battle-used")
+        turn()
+        check(not bar.open, "and back to the abilities")
+        T.move(640, 300)
+        T.frames(8)
+        T.shot("doctrine-battle-back")
+        T.seconds(20)
+        T.shot("doctrine-battle-barrage")
+        check(#P.doctrine.missing == 0, "a picture for every step: " .. table.concat(P.doctrine.missing, ", "))
+    end
+
+    -- what the Volkssturm's own steps put on the field (script_doctrineVolks.lua). STEPS=volks
+    function STEPS.volks()
+        local G = germanSide
+        local W, P, Doc = G.war, G.warPages, G.doctrine
+        pick("german")
+        clickOn("menu_campaign")
+        rested()
+        if P.view ~= "units" then clickOn("menu_back") rested() end
+        clickOn("gsWarUnit_volks")
+        clickOn("gsWarStart")
+        rested()
+        local book = player.gsWar.doctrine
+        for _, name in ipairs({ "FORTRESS TOWN", "KITCHEN TABLES", "NAILS", "GARDEN WALLS", "GUNS OF 1918", "MR. SCHMIDT", "WAIT FOR IT", "MINES", "THE WHOLE TOWN", "MOVING HOUSE", "SOUP" }) do book.has[name] = true end
+        player.gsWar.offers[1] = W.offer("hunt", player.gsWar)
+        clickOn("gsWarTake_1")
+        rested()
+        for i = 1, 3 do player.bc[i] = { id = 21 } end
+        clickOn("menu_go")
+        T.untilTrue("the mission", 20, function() return player.gameState == 0 end)
+        T.seconds(2)
+        local m, bar = W.mission(), P.doctrine.bar
+        check(m.ownTent and #bar.actions() == 5, "five actions: " .. #bar.actions())
+        local function look(x) player.masterScreenx, player.screenx = x, x T.frames(6) end
+        local function use(name)
+            if not bar.open then T.click(bar.swords[1], bar.swords[2]) T.frames(8) end
+            for i, n in ipairs(bar.actions()) do if n.name == name then T.click(bar.spot(i)) end end
+            T.frames(6)
+        end
+        T.move(640, 300)
+        look(1400)
+        T.shot("volks-tent")
+        look(2000)
+        T.shot("volks-village")
+        use("NAILS")
+        T.click(700, 330)
+        T.frames(10)
+        check(m.used["NAILS"] == 1 and #m.nails == 1, "the nails lie there")
+        use("KITCHEN TABLES")
+        T.click(850, 420)
+        T.frames(10)
+        check(m.used["KITCHEN TABLES"] == 1, "a barricade")
+        use("MINES")
+        T.click(1000, 300)
+        T.frames(10)
+        check(m.used["MINES"] == 1, "the mines")
+        use("WAIT FOR IT")
+        check(m.wait, "nobody fires")
+        for i, n in ipairs(bar.actions()) do if n.name == "WAIT FOR IT" then T.move(bar.spot(i)) end end
+        T.frames(8)
+        T.shot("volks-built")
+        use("WAIT FOR IT")
+        check(not m.wait, "and they do again")
+        look(2700)
+        T.move(640, 300)
+        T.frames(6)
+        T.shot("volks-fortress")
+        look(700)
+        use("MOVING HOUSE")
+        T.click(500, 300)
+        T.frames(12)
+        check(m.used["MOVING HOUSE"] == 1, "the tent moved")
+        T.move(640, 600)
+        T.frames(8)
+        T.shot("volks-tent-moved")
+    end
+
+    -- what the units' own steps put on the field (script_doctrineSS.lua and the others). STEPS=steps UNIT=ss|fj|brand|wehr|vg|luft|jager|feld
+    function STEPS.steps()
+        local G, unit = germanSide, os.getenv("UNIT") or "ss"
+        local W, P, Doc, K = G.war, G.warPages, G.doctrine, G.doctrineKit
+        pick("german")
+        clickOn("menu_campaign")
+        rested()
+        if P.view ~= "units" then clickOn("menu_back") rested() end
+        clickOn("gsWarUnit_" .. unit)
+        clickOn("gsWarStart")
+        rested()
+        local book, bar, m = player.gsWar.doctrine, P.doctrine.bar, nil
+        local function troops() return player.deployedTroops end
+        local function look(x) player.masterScreenx, player.screenx = x, x T.frames(6) end
+        local function go(kind, ...)
+            book.has = {}
+            for _, name in ipairs({ ... }) do book.has[name] = true end
+            player.gsWar.offers[1] = W.offer(kind, player.gsWar)
+            clickOn("gsWarTake_1")
+            rested()
+            for i = 1, 3 do player.bc[i] = { id = 21 } end
+            clickOn("menu_go")
+            T.untilTrue("the mission", 20, function() return player.gameState == 0 end)
+            T.seconds(1)
+            m = W.mission()
+            bar.open = false
+        end
+        local function use(name)
+            if not bar.open then T.click(bar.swords[1], bar.swords[2]) T.frames(8) end
+            for i, n in ipairs(bar.actions()) do if n.name == name then T.click(bar.spot(i)) end end
+            T.frames(6)
+        end
+        local function squad(x, y, step) for i = 1, 6 do local d = troops()[i] d.x, d.y = x + (i % 2) * 40, y + i * (step or 60) d.targetx, d.targety = d.x, d.y end end
+        local function quiet() for _, d in ipairs(troops()) do d.detectRange = 0 end end
+        T.move(640, 200)
+        if unit == "ss" then
+            for i, spec in ipairs({ "rifle", "gunner", "medic", "officer", "rifle", "engy" }) do troops()[i].spec = spec end
+            go("bunker", "PATROL REPORT", "TURNED ROUND", "MG 42", "MG NEST", "COVER ME", "GRENADES FIRST", "BUNKER CRACKERS", "THROUGH THE GAP", "FLAMETHROWER", "PANZERSCHRECK")
+            quiet()
+            check(m.tape and #bar.actions() == 5, "tape, and five actions: " .. #bar.actions())
+            squad(4080, 60, 85)
+            look(3950)
+            T.shot("ss-tape")
+            local list = K.bunkers()
+            squad(4650, 60, 85)
+            look(4350)
+            use("COVER ME")
+            T.move(list[1].x - player.screenx, list[1].y - player.screeny)
+            T.frames(6)
+            T.shot("ss-cover-me")
+            T.click(list[1].x - player.screenx, list[1].y - player.screeny)
+            T.frames(8)
+            check(m.used["COVER ME"] == 1, "COVER ME: " .. tostring(m.used["COVER ME"]))
+            use("GRENADES FIRST")
+            T.click(5000 - player.screenx, 330)
+            T.seconds(1.2)
+            T.shot("ss-grenades")
+            check(m.used["GRENADES FIRST"] == 1, "GRENADES FIRST")
+            T.seconds(4)
+            T.shot("ss-grenades-land")
+            for i = #troops(), 1, -1 do if troops()[i].faction == "axis" and not K.inside(list[2], troops()[i]) then table.remove(troops(), i) end end
+            quiet()
+            squad(4980, 60, 85)
+            look(4700)
+            local d = troops()[1]
+            d.x, d.y = list[1].x, list[1].y
+            d.targetx, d.targety = d.x, d.y
+            T.seconds(2)
+            T.shot("ss-turned-round")
+            d = troops()[6]
+            d.x, d.y = list[2].x - 80, list[2].y
+            d.targetx, d.targety = d.x, d.y
+            use("BUNKER CRACKERS")
+            check(#m.charges == 1, "the charge burns")
+            T.seconds(3.3)
+            T.shot("ss-charge")
+            T.seconds(4)
+            T.shot("ss-charge-after")
+            check(#K.bunkers() == 1, "one bunker is left: " .. #K.bunkers())
+            squad(3400, 60, 85)
+            look(3000)
+            T.seconds(12)
+            T.shot("ss-nest")
+            check(m.nests == 1, "sandbags in front of the gunner: " .. tostring(m.nests))
+        elseif unit == "wehr" then
+            for i, spec in ipairs({ "rifle", "gunner", "medic", "officer", "scout", "comms" }) do troops()[i].spec = spec end
+            go("blitz", "MORE OF US", "TWO TANKS", "TANK RIDERS", "SMOKE SHELLS", "WALKING FIRE", "FLARE", "EVERYBODY CALLS", "TANK, HERE!", "FOLLOW ME!", "KEEP UP")
+            look(0)
+            T.shot("wehr-company")
+            use("SMOKE SHELLS")
+            T.click(900, 330)
+            T.seconds(2)
+            T.shot("wehr-smoke")
+            check(m.used["SMOKE SHELLS"] == 1, "SMOKE SHELLS")
+            use("WALKING FIRE")
+            T.seconds(9)
+            look(math.max(0, troops()[1].x - 100))
+            T.shot("wehr-walking-fire")
+            use("TANK, HERE!")
+            T.click(760, 500)
+            check(m.drive, "the tank drives")
+            use("EVERYBODY CALLS")
+            T.click(700, 300)
+            T.seconds(6)
+            T.shot("wehr-strafe")
+        elseif unit == "vg" then
+            for i, spec in ipairs({ "rifle", "gunner", "medic", "officer", "rifle", "comms" }) do troops()[i].spec = spec end
+            go("rearguard", "PAK FRONT", "GUNS FOR EVERYONE", "SANDBAGS", "GUN, THERE!", "HEADS DOWN!", "NUMBERS", "ONE FOR EACH", "HURRAH!")
+            look(1000)
+            T.shot("vg-pak")
+            use("SANDBAGS")
+            T.click(760, 250)
+            T.seconds(1)
+            check(m.used["SANDBAGS"] == 1, "SANDBAGS")
+            use("GUN, THERE!")
+            T.click(1050, 330)
+            T.seconds(2.4)
+            T.shot("vg-gun-there")
+            check(m.used["GUN, THERE!"] == 1, "GUN, THERE!")
+        elseif unit == "luft" then
+            for i, spec in ipairs({ "rifle", "gunner", "medic", "officer", "rifle", "comms" }) do troops()[i].spec = spec end
+            go("rearguard", "THE 88", "TWO GUNS", "GUN PIT", "BARRELS DOWN", "MARKER", "TOP COVER", "LIE LOW")
+            look(1000)
+            T.shot("luft-88s")
+            local n = 0
+            for _, v in ipairs(player.deployedVehicles) do if v.tag == "pak88" and v.faction == "allied" then n = n + 1 end end
+            check(n == 2, "two 88s: " .. n)
+            use("MARKER")
+            T.click(1050, 330)
+            T.seconds(1)
+            check(m.used["MARKER"] == 1, "MARKER")
+            T.seconds(7.5)
+            T.shot("luft-marker")
+        elseif unit == "jager" then
+            for i, spec in ipairs({ "rifle", "gunner", "medic", "officer", "sniper", "scout" }) do troops()[i].spec = spec end
+            go("ambush", "FELLED TREE", "HEDGE", "TRIP WIRE", "MINED ROAD", "NOT YET", "TREE POST", "FOXHOLES", "TRAFFIC JAM", "RICH PICKINGS", "THAT ONE")
+            look(1500)
+            use("FELLED TREE")
+            T.click(1000, 360)
+            T.seconds(0.6)
+            check(m.used["FELLED TREE"] == 1 and #m.logs == 1, "FELLED TREE")
+            use("TRIP WIRE")
+            T.click(860, 360)
+            T.seconds(0.6)
+            check(#m.wires == 3, "TRIP WIRE")
+            use("HEDGE")
+            T.click(560, 250)
+            T.seconds(0.6)
+            squad(1700, 60, 85)
+            local v = 0
+            for _, h in ipairs(player.forest) do if h.gsPlanted then v = v + 1 end end
+            check(v == 3, "HEDGE: " .. v)
+            T.seconds(1)
+            T.shot("jager-tree-wire-hedge")
+            use("NOT YET")
+            T.untilTrue("the convoy", 60, function() return m.sent >= 3 end)
+            T.untilTrue("a lorry burns on the mine", 90, function() return (m.stopped or 0) >= 1 end)
+            look(2900)
+            T.seconds(1)
+            T.shot("jager-mined-road")
+            check(m.jam, "TRAFFIC JAM")
+        elseif unit == "feld" then
+            for i, spec in ipairs({ "rifle", "gunner", "medic", "officer", "rifle", "light" }) do troops()[i].spec = spec end
+            go("road", "SANDBAGS", "PARKED ACROSS", "OWN CAR", "BIGGER CAR", "HANDS UP!", "WHITE FLAG", "SURRENDER!", "BEHIND ME!", "THIS WAY!", "HALT!", "SHOULDER TO SHOULDER")
+            look(2000)
+            T.seconds(1)
+            T.shot("feld-roadblock")
+            local seen = {}
+            for _, v in ipairs(player.deployedVehicles) do if v.gsCar then seen[v.tag] = (seen[v.tag] or 0) + 1 end end
+            check(seen.halfTrack == 1 and seen.m20 == 1, "the halftrack and the armoured car")
+            quiet()
+            local x = troops()[1].x
+            for k = 1, 5 do
+                spawnAxisTroops(x + 230 + k * 20, 150 + k * 80, "frontal")
+                local d = troops()[#troops()]
+                d.x, d.y, d.targetx, d.targety, d.detectRange, d.gsWarMan, d.maxHealth, d.health = x + 230 + k * 20, 150 + k * 80, x + 230 + k * 20, 150 + k * 80, 0, true, 100, k < 4 and 40 or 100
+            end
+            T.seconds(1)
+            T.shot("feld-before-surrender")
+            use("SURRENDER!")
+            T.frames(12)
+            T.shot("feld-surrender")
+            check((m.prisoners or 0) >= 3, "SURRENDER!: " .. tostring(m.prisoners))
+        elseif unit == "fj" then
+            go("breakout", "WEAPONS CRATE", "SECOND PLANE", "JUMP ANYWHERE", "GLIDER", "OLD PARACHUTES", "WHISTLE")
+            quiet()
+            T.seconds(1)
+            T.shot("fj-crate-falls")
+            T.seconds(5)
+            T.shot("fj-crate")
+            use("SECOND PLANE")
+            T.click(800, 300)
+            T.seconds(2)
+            T.shot("fj-second-plane")
+            T.seconds(5)
+            T.shot("fj-second-plane-landed")
+            check(m.used["SECOND PLANE"] == 1, "SECOND PLANE")
+            use("JUMP ANYWHERE")
+            look(1200)
+            T.click(640, 330)
+            check(m.air, "in the air")
+            T.seconds(5)
+            T.shot("fj-jump")
+            T.seconds(6)
+            T.shot("fj-jump-landed")
+            check(not m.air and troops()[1].x > 1500, "landed at " .. math.floor(troops()[1].x))
+        else
+            for i, spec in ipairs({ "rifle", "gunner", "medic", "officer", "rifle", "engy" }) do troops()[i].spec = spec end
+            go("bunker", "INSIDE JOB", "STOLEN MAP", "SOFT BOOTS", "ALL AT ONCE", "ONE GUARD LESS", "SMOKE TOO", "THUNDER", "WHAT WAS THAT?", "FALSE ORDERS")
+            quiet()
+            squad(4350, 60, 85)
+            look(4300)
+            T.shot("brand-inside-job")
+            use("SOFT BOOTS")
+            check(m.hush, "they hold their fire")
+            for i, n in ipairs(bar.actions()) do if n.name == "SOFT BOOTS" then T.move(bar.spot(i)) end end
+            T.frames(8)
+            T.shot("brand-soft-boots")
+            use("SOFT BOOTS")
+            check(not m.hush, "and shoot again")
+            use("SMOKE TOO")
+            T.click(500, 330)
+            T.seconds(2)
+            T.shot("brand-smoke")
+            squad(4500, 60, 85)
+            use("ALL AT ONCE")
+            T.click(5000 - player.screenx, 330)
+            T.seconds(5)
+            T.shot("brand-all-at-once")
+            check(m.used["ALL AT ONCE"] == 1, "ALL AT ONCE")
+            local tent = K.tents()[1]
+            for i = #troops(), 1, -1 do if troops()[i].faction == "axis" and math.abs(troops()[i].x - tent.x) < 700 then table.remove(troops(), i) end end
+            squad(tent.x - 200, 60, 85)
+            local d = troops()[1]
+            d.x, d.y = tent.x, tent.y
+            d.targetx, d.targety = d.x, d.y
+            look(tent.x - 640)
+            use("FALSE ORDERS")
+            T.click(1150, 330)
+            check(m.used["FALSE ORDERS"] == 1, "FALSE ORDERS")
+            look(tent.x + 100)
+            T.seconds(20)
+            T.shot("brand-b17")
+        end
+        check(#P.doctrine.missing == 0, "a picture for every step: " .. table.concat(P.doctrine.missing, ", "))
+    end
+
+    -- the two Shermans of a Blitz drive in from the end of the field (script_war.lua W.shermans). STEPS=shermans
+    function STEPS.shermans()
+        local G = germanSide
+        local W, P = G.war, G.warPages
+        pick("german")
+        clickOn("menu_campaign")
+        rested()
+        if P.view ~= "units" then clickOn("menu_back") rested() end
+        clickOn("gsWarUnit_wehr")
+        clickOn("gsWarStart")
+        rested()
+        player.gsWar.offers[1] = W.offer("blitz", player.gsWar)
+        clickOn("gsWarTake_1")
+        rested()
+        T.shot("blitz-briefing")
+        clickOn("menu_go")
+        T.untilTrue("the mission", 20, function() return player.gameState == 0 end)
+        T.seconds(2)
+        -- (your squad and tanks most of the way through already, with the last Americans before them gone)
+        local at = player.endLine - 1300
+        for k = #player.deployedTroops, 1, -1 do
+            local d = player.deployedTroops[k]
+            if d.faction == "axis" and d.x < at + 900 then table.remove(player.deployedTroops, k)
+            elseif d.faction == "allied" then d.x, d.targetx = at - (k % 3) * 60, at - (k % 3) * 60 end
+        end
+        for k = 1, 5 do -- (a tank drives up to 200 px behind the foremost American, the game's rule; these stand there and don't fire)
+            spawnAxisTroops(at + 500, 60 + k * 110, "")
+            local e = player.deployedTroops[#player.deployedTroops]
+            e.maxHealth, e.health, e.targetx, e.targety, e.gsStay = 5000, 5000, e.x, e.y, true
+            e.weapon.ammo, e.actionTimer = 0, 60
+        end
+        local function theirs()
+            local list = {}
+            for _, v in ipairs(player.deployedVehicles) do if v.faction == "axis" and v.tag == "panzer4" then list[#list + 1] = v end end
+            return list
+        end
+        T.untilTrue("both Shermans", 12, function() return #theirs() == 2 end)
+        T.seconds(3)
+        local tanks = theirs()
+        check(#tanks == 2, "both are still there three seconds later: " .. #tanks)
+        local from = tanks[1] and tanks[1].x or 0
+        player.masterScreenx, player.screenx = at - 150, at - 150
+        T.seconds(8)
+        T.shot("shermans-coming")
+        check(tanks[1] and tanks[1].x < from - 100, "and driving in: from " .. math.floor(from) .. " to " .. math.floor(tanks[1] and tanks[1].x or 0))
+        T.seconds(6)
+        T.shot("shermans-here")
+    end
+
+    -- calling from an HQ tent: right click it, left click a call, left click the spot. STEPS=hqcalls UNIT=volks
+    function STEPS.hqcalls()
+        local G = germanSide
+        local W, P, HQ = G.war, G.warPages, G.hqCalls
+        pick("german")
+        clickOn("menu_campaign")
+        rested()
+        if P.view ~= "units" then clickOn("menu_back") rested() end
+        clickOn("gsWarUnit_" .. (os.getenv("UNIT") or "volks"))
+        clickOn("gsWarStart")
+        rested()
+        player.gsWar.offers[1] = W.offer(os.getenv("KIND") or "breakout", player.gsWar)
+        clickOn("gsWarTake_1")
+        rested()
+        T.move(640, 690)
+        T.shot("hq-briefing" .. (os.getenv("KIND") and "-" .. os.getenv("KIND") or ""))
+        if os.getenv("KIND") then return end -- (only its words)
+        clickOn("menu_go")
+        T.untilTrue("the mission", 20, function() return player.gameState == 0 end)
+        T.seconds(2)
+        local tent
+        local us = HQ.american() -- (the SS and the Brandenburgers: theirs is far out, and guarded)
+        for _, b in ipairs(player.buildings) do if b.name == "tent" and HQ.at(b.x, b.y) and (not us or b.x > 2000) then tent = tent or b end end
+        if not check(tent, "an HQ tent") then return end
+        if us then
+            for k = #player.deployedTroops, 1, -1 do
+                local e = player.deployedTroops[k]
+                if e.faction == "axis" and math.abs(e.x - tent.x) < 900 then table.remove(player.deployedTroops, k) end
+            end
+            for k = 1, 6 do local s = player.deployedTroops[k] s.x, s.targetx, s.y, s.targety = tent.x - 250, tent.x - 250, 100 + k * 80, 100 + k * 80 end
+            for k = 1, 8 do
+                spawnAxisTroops(tent.x + 560 + k % 4 * 30, 240 + k * 22, "")
+                local e = player.deployedTroops[#player.deployedTroops]
+                e.targetx, e.targety, e.gsStay = e.x, e.y, true
+                e.weapon.ammo, e.actionTimer = 0, 60 -- (to look at: they stand there)
+            end
+        end
+        player.masterScreenx, player.screenx = math.max(0, tent.x - 500), math.max(0, tent.x - 500)
+        T.frames(5)
+        local function sx() return tent.x - player.screenx end
+        local function right(x, y) T.move(x, y) love.mousepressed(x, y, 2, false, 1) T.frames(1) love.mousereleased(x, y, 2, false, 1) T.frames(5) end
+        T.move(sx(), tent.y + 48)
+        T.frames(5)
+        T.shot("hq-hover")
+        right(sx(), tent.y + 48)
+        check(HQ.open == tent, "a right click opens the list")
+        T.move(640, 640)
+        T.frames(5)
+        T.shot("hq-list-nobody")
+        right(sx(), tent.y + 48)
+        check(not HQ.open, "another one closes it")
+        local d = player.deployedTroops[2]
+        d.x, d.targetx, d.y, d.targety = tent.x, tent.x, tent.y - 10, tent.y - 10
+        T.seconds(2)
+        T.shot("hq-man-inside")
+        right(sx(), tent.y + 48)
+        local rx, ry, rw, rh = HQ.row(3)
+        T.move(rx + rw / 2, ry + rh / 2)
+        T.frames(5)
+        T.shot("hq-list")
+        check(mouseOverText:find(HQ.list()[3].name:sub(1, 3):lower(), 1, true) or mouseOverText:lower():find(HQ.list()[3].name:lower(), 1, true),
+            "its words at the mouse: " .. tostring(mouseOverText))
+        local was = {}
+        for k = 1, 6 do was[k] = player.deployedTroops[k].targetx end
+        T.click(rx + rw / 2, ry + rh / 2)
+        T.frames(5)
+        check(mousePrompt == HQ.list()[3].prompt and not HQ.open, HQ.list()[3].name .. " asks for a spot")
+        T.move(1100, 330)
+        T.frames(5)
+        T.shot("hq-where")
+        T.click(1100, 330)
+        T.frames(5)
+        for k = 1, 6 do check(math.abs(player.deployedTroops[k].targetx - was[k]) < 60, "nobody walks off: " .. k) end
+        T.untilTrue("the call gets through", 60, function() return HQ.wait(3) > 0 end)
+        T.shot("hq-through")
+        right(sx(), tent.y + 48)
+        T.move(640, 640)
+        T.frames(5)
+        T.shot("hq-list-waiting")
+        if us then -- (the P-38 over them)
+            T.untilTrue("the plane", 20, function() for _, p in ipairs(player.planes) do if p.sprite == "me262Sprite" and p.x < tent.x + 700 then return true end end end)
+            T.shot("hq-us-plane")
+            T.seconds(1.2)
+            T.shot("hq-us-rockets")
+            return
+        end
+        T.seconds(14)
+        T.shot("hq-barrage")
     end
 
     -- a man's own column in a battle, after STEPS=campaign: the unit's roles without holes, then his upgrades and

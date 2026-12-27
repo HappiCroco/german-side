@@ -18,7 +18,9 @@ local G = germanSide
 
 G.MEN = { second = 60 }
 G.MEDIC = { from = 10, chance = 40, see = 700, yours = 150, reach = 30, tend = 5, heals = 0.6, behind = 200, near = 600, saves = 35 }
-G.MORTARMAN = { from = 15, chance = 30, place = 750, slack = 200 }
+-- oneIn: each rifleman who arrives (owner, 2026-12-27: "like 1 in 1,000 because he is pretty oppressive ... 3 potential
+-- moments of insta-killing a soldier"; until then 30% a wave, so one was nearly always there)
+G.MORTARMAN = { from = 15, oneIn = 1000, place = 750, slack = 200 }
 G.RADIO_OP = { place = 900, slack = 250, reach = 1350, first = 3, gap = 12, call = 4, most = 3, again = 2 }
 
 local function on()
@@ -83,6 +85,16 @@ end
 
 local function take(list) return #list > 0 and table.remove(list, randNbr(#list)) or nil end
 
+-- The game hands a mortarman his next shell a while after he fired (urb_engine.lua ~28606), and crashes if he is no longer on
+-- the field by then: its convertedId says -1 for that, and it checks for -99.
+local vanillaMortarAmmo = giveMortarAmmo
+if type(vanillaMortarAmmo) == "function" then
+    function giveMortarAmmo(id, amount)
+        if not player.deployedTroops[convertedId(id)] then return end
+        return vanillaMortarAmmo(id, amount)
+    end
+end
+
 local function spawnOne()
     if type(spawnAxisTroops) ~= "function" then return nil end
     for _ = 1, 5 do -- (the game makes 1 man in 100 an officer, now and then something else)
@@ -122,11 +134,17 @@ function G.sendSpecialists(men, calls)
     if player.gsRadioUp and not radioman() then player.gsRadioUp, player.gsRadioDown = nil, wave end
     if (tonumber(player.gsRadioDown) or 0) > wave then player.gsRadioDown = nil end -- (a new match)
     local sent = { radio = G.giveCalls(calls or 0, men) }
-    for _, j in ipairs({ { "medic", G.MEDIC, G.makeMedic }, { "mortar", G.MORTARMAN, G.makeMortarman } }) do
-        local most = wave >= G.MEN.second and 2 or 1
-        if wave >= j[2].from and #men >= 3 and #G.roleMen(j[1]) < most and randNbr(100) <= j[2].chance then
-            sent[j[1]] = take(men)
-            j[3](sent[j[1]])
+    local most = wave >= G.MEN.second and 2 or 1
+    if wave >= G.MEDIC.from and #men >= 3 and #G.roleMen("medic") < most and randNbr(100) <= G.MEDIC.chance then
+        sent.medic = take(men)
+        G.makeMedic(sent.medic)
+    end
+    if wave >= G.MORTARMAN.from then
+        for i = #men, 1, -1 do
+            if #G.roleMen("mortar") < most and randNbr(G.MORTARMAN.oneIn) == 1 then
+                sent.mortar = table.remove(men, i)
+                G.makeMortarman(sent.mortar)
+            end
         end
     end
     return sent

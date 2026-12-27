@@ -65,8 +65,9 @@ G.FLAK = {
 }
 
 local function on()
-    if not (G.active and G.active() and type(player) == "table" and player.gameType == 1 and player.mnb2SubGame ~= 8
-        and type(player.deployedVehicles) == "table") then return false end
+    -- (in a German war only with the Luftwaffe's FLAK UMBRELLA: script_doctrineLuft.lua)
+    if not (G.active and G.active() and type(player) == "table" and type(player.deployedVehicles) == "table" and (player.gameType == 1 and player.mnb2SubGame ~= 8
+        or player.gameType == 0 and player.gameState == 0 and G.war and G.war.knows and G.war.knows("FLAK UMBRELLA"))) then return false end
     local coop = rawget(_G, "mnbCoop")
     return not (type(coop) == "table" and type(coop.battle) == "table" and coop.battle.viewing)
 end

@@ -2,7 +2,7 @@
 -- germanSide: the German campaign's command abilities (owner, 2026-12-23: "allow for stuff that makes
 -- sense in german campaign")
 -- The game's 35 (skillText_, playerSkillText_, playerSkillIcon<n>; performPlayerSkill<n>, urb_engine.lua ~244)
--- keep their numbers, tiers and timers, so a career's choices stay. Most already do a German thing here once
+-- keep their numbers and tiers, so a career's choices stay (how long they wait: script_warWaits.lua). Most already do a German thing here once
 -- the vehicles, planes and men are dressed (script_vehicles.lua and on): those only needed their words and
 -- pictures. Five do something else:
 --   11 Flanking          -> men of your unit come in behind the nearest Americans (owner: "why not make Flanking
@@ -27,11 +27,14 @@ G.WAR_SKILLS = {
     { 7, "Supply Drop", "A Ju 52 drops supplies onto your positions. The crate will contain 1 item +1 per rarity tier.", "gsSupply" },
     { 8, "Storch", "A Fieseler Storch flies over and reveals all enemies. They remain revealed for 20 sec +5 per rarity tier.", "storch" },
     { 9, "sFH 18", "A heavy field howitzer fires a single round. After 15 seconds (-3 per tier) of triangulation, it lands exactly where designated.", "precision" },
-    { 11, "Flanking", "4 men of your unit, +1 per rarity above bronze, come in from the edge of the field behind the nearest Americans and fight their way to you. -1 min to the timer per rarity tier." },
-    { 12, "Kriegsakademie", "Replace all three promotion offers without spending a credit. Each tier gives you one reroll. After the last roll, the ability recharges in 60 minutes of combat.", "gsAkademie" },
+    { 10, "Tactical Advantage", "Reroll all three battle conditions before your first attempt on a map. Each tier gives you one roll. After the last one it has to come back." },
+    { 11, "Flanking", "4 men of your unit, +1 per rarity above bronze, come in from the edge of the field behind the nearest Americans and fight their way to you. 1 less to wait for every 2 tiers above bronze." },
+    { 12, "Kriegsakademie", "Replace all three promotion offers without spending a credit. Each tier gives you one reroll. After the last one it has to come back.", "gsAkademie" },
     { 13, "Abwehr", "A man of the Abwehr supplies details on the enemy's hidden men, mines and caches. For every tier he will reveal 1 additional item." },
+    { 14, "Smoke Screen", "Call in a smoke barrage from your artillery: 8 smoke shells on your marker, +2 per rarity tier." },
     { 15, "Nebelwerfer Salvo", "12 screaming rockets over a wide area around your marker, +2 per rarity tier.", "nebelSalvo" },
     { 17, "Pak 38", "A Pak 38 and its crew are waiting for your signal. They come to your line and stay on position 5 min (+1 per rarity tier).", "pak38" },
+    { 18, "Air Burst", "6 shells, +2 per rarity tier, burst in the air and wound every enemy in sight of them who has no roof over his head." },
     { 19, "Sturmausbildung", "Gives a Gewehr 43 and +5 combat skill and max health points (+1 per rarity tier). He keeps a better gun if he has one. He will also be impervious to morale loss in front of the squad.", "jaeger" },
     { 20, "Swap a Soldier","Remove a soldier from your squad, to be replaced by a new one with half his experience. Can be respecialized. (Gain +5% experience per rarity tier.)", "gsTransfer" },
     { 21, "Opel Blitz", "An ambulance that heals any soldiers under 50 hp very fast. Will leave the battlefield if under attack. Will stick around for 3 min + 1 min per tier.", "opel" },

@@ -41,7 +41,16 @@ function love.load()
     player = { gameType = 1, gsSide = "german", mnb2SubGame = 0, currentWave = 30, deployedTroops = {}, delayedAction = {},
         noEnemyTanks = 0 }
 
-    -- the count: every man of yours alive, under a cam net or not; no vehicles, no Americans
+    -- what the count brings grows in over the waves
+    local ramp = {}
+    for _, wave in ipairs({ 1, 5, 20, 40, 60, 200 }) do
+        player.currentWave = wave
+        ramp[#ramp + 1] = G.extraForCrowd(30)
+    end
+    check(table.concat(ramp, ",") == "1,1,2,4,5,5", "30 seen by wave 1, 5, 20, 40, 60, 200: " .. table.concat(ramp, ","))
+    player.currentWave = 60 -- (the rest is all of it)
+
+    -- the count: every man of yours alive, half under a cam net; no vehicles, no Americans
     player.deployedTroops = {
         { faction = "allied", playerControlled = 1, health = 50, x = 100, y = 100 },
         { faction = "allied", playerControlled = 1, health = 50, x = 400, y = 400 }, -- under the net
@@ -50,7 +59,7 @@ function love.load()
     }
     player.deployedVehicles = { { faction = "allied", health = 200, driver = 1, gunner = 1, x = 300, y = 300 } }
     player.buildings = { { name = "camNet", x = 410, y = 400 } }
-    check(G.strength() == 2, "your men count under a cam net too, vehicles don't: " .. G.strength())
+    check(G.strength() == 1.5, "a man under a cam net counts half, vehicles not at all: " .. G.strength())
     local function strengthOf(group, n)
         player.deployedTroops = {}
         for i = 1, n do player.deployedTroops[i] = { faction = "allied", playerControlled = 1, health = 50, gsGroup = group } end
@@ -71,6 +80,7 @@ function love.load()
     player.currentWave = 1
     check(G.knownArmy(volksArmy) and #player.gsArmySeen == 1, "a new match: they know nothing yet")
     player.gsArmySeen, player.currentWave = nil, 30
+    G.ramp = function() return 1 end -- (the rest is about all of it, at whatever wave)
     player.buildings, player.deployedVehicles, player.deployedTroops = nil, nil, {}
     G.strength = function() return seen end -- (the rest of the test sets the count by hand)
 

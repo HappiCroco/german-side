@@ -353,21 +353,26 @@ function love.load()
     check(spy2 and spy2.coopSide == "R", "co-op: the intelligence officer is never copied")
     mnbCoop = nil
 
-    -- the first one: always between waves 12 and 15
-    local when, real = {}, {}
+    -- none is certain: with no roll coming up, none comes, and the early waves rarely have one
+    local came, real, roll = 0, {}, G.blitzRoll
     for _, b in ipairs(G.AMERICAN_BLITZES) do real[b] = b.run b.run = function() end end
+    G.blitzRoll = function() return false end
+    for wave = 1, 60 do
+        player.currentWave = wave
+        came = came + G.americanBlitzes(0)
+    end
+    check(came == 0, "no roll, no blitz: " .. came)
+    G.blitzRoll = roll
+    local matches = 0
     for _ = 1, 400 do
-        player.currentWave = 5
-        G.americanBlitzes(0)
-        for wave = 12, 20 do
-            player.currentWave = wave
-            if G.americanBlitzes(0) > 0 then when[wave] = (when[wave] or 0) + 1 break end
+        for wave = 12, 15 do
+            player.currentWave, player.logicalWaveCounter = wave, wave
+            if G.americanBlitzes(0) > 0 then matches = matches + 1 break end
         end
     end
     for b, r in pairs(real) do b.run = r end
-    local early = (when[12] or 0) + (when[13] or 0) + (when[14] or 0) + (when[15] or 0)
-    print(("the first blitz: wave 12 %d, 13 %d, 14 %d, 15 %d of 400 matches"):format(when[12] or 0, when[13] or 0, when[14] or 0, when[15] or 0))
-    check(early == 400 and (when[12] or 0) > 60 and (when[15] or 0) > 60, "between waves 12 and 15, any of them")
+    print(("a blitz by wave 15 in %d of 400 matches"):format(matches))
+    check(matches < 60, "by chance alone")
 
     print(("usOfficersGame: %d passed, %s"):format(passed, ok and "0 failed" or "FAILED"))
     os.exit(ok and 0 or 1)

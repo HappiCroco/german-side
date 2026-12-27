@@ -432,6 +432,8 @@ end
 -- A mortar needs no line of sight in the game: an attacker with one shells the nearest man of yours, seen or not, so a man in a hedge
 -- was killed from 700 px off by a mortarman nobody could see (owner, 2026-12-26: "my Kraus just got directly hit by explosion"; the
 -- same day: "if I don't see them, they shouldn't be able to see me, right?"). He looks for somebody they do see instead; nobody: he waits.
+-- Never at a man under a cam net, seen or not (owner, the same day: a net should counter "the infantry mortars"; script_camNets.lua): with
+-- nobody else to shell he uses his rifle on one he sees.
 G.MORTAR_AT = { near = 400, far = 1280 } -- px: the game's own for him
 function G.mortarTarget(dude)
     local best, gap
@@ -439,7 +441,7 @@ function G.mortarTarget(dude)
         if ours(d) and (d.dead or 0) == 0 and (tonumber(d.health) or 0) > 10 then
             local far = math.sqrt((d.x - dude.x) ^ 2 + (d.y - dude.y) ^ 2)
             if far > G.MORTAR_AT.near and far < G.MORTAR_AT.far and (not gap or far < gap) and not G.noRocketAt(dude, d)
-                and ((tonumber(d.flagged) or 0) > 0 or los2(dude, d)) then best, gap = d, far end
+                and not (G.netHides and G.netHides(d)) and ((tonumber(d.flagged) or 0) > 0 or los2(dude, d)) then best, gap = d, far end
         end
     end
     return best
@@ -450,11 +452,19 @@ function combatDecision(dude, target, ...)
     if not (G.active and G.active() and ours(target) and type(dude) == "table" and dude.faction == "axis") then
         return vanillaCombatDecision(dude, target, ...)
     end
-    if (tonumber(dude.mortar) or 0) > 0 and G.noRocketAt(dude, target) and not los2(dude, target) then
-        target = G.mortarTarget(dude)
-        if not target then
-            dude.actionTimer = math.max(tonumber(dude.actionTimer) or 0, 1)
-            return
+    local shells = nil
+    if (tonumber(dude.mortar) or 0) > 0 then
+        local netted = G.netHides and (dude.x - target.x) ^ 2 + (dude.y - target.y) ^ 2 > G.MORTAR_AT.near ^ 2 and G.netHides(target)
+        if netted or (G.noRocketAt(dude, target) and not los2(dude, target)) then
+            local other = G.mortarTarget(dude)
+            if other then
+                target = other
+            elseif netted and los2(dude, target) then
+                shells, dude.mortar = dude.mortar, 0
+            else
+                dude.actionTimer = math.max(tonumber(dude.actionTimer) or 0, 1)
+                return
+            end
         end
     end
     local held
@@ -475,6 +485,7 @@ function combatDecision(dude, target, ...)
     local results = { vanillaCombatDecision(dude, target, ...) }
     if asOpen then target.inTree = 1 end
     for name, n in pairs(held or {}) do dude[name] = n end
+    if shells then dude.mortar = shells end
     return unpack(results)
 end
 

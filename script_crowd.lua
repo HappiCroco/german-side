@@ -8,11 +8,13 @@
 -- Americans count your men and get stronger the more there are. No rolls, no events between
 -- waves (owner, 2026-12-16: "the more units the US soldiers see, the stronger it becomes.
 -- That's all"; random fire missions brought vehicles three times in a row).
--- Every man counts, by his worth (G.WORTH), under a cam net or not (owner, 2026-12-18: "It's scale to the amount of men,
--- no matter if they are under camnets or not"; the game's own crowd control counts the same
--- way, realSquadSizer), but not vehicles (owner: the Feldgendarmerie's are for pushing to the
--- front). A cam net still hides a man from the calls below. Each wave, by your men at that
--- moment above CROWD.from:
+-- Every man counts, by his worth (G.WORTH), and under a cam net by half of it (owner, 2026-12-27: "Camnet should make the head
+-- count be cut in half. So SS inside of Camnet ... counts as if it was a Wehrmacht in the open"; until then a net changed
+-- nothing here), but not vehicles (owner: the Feldgendarmerie's are for pushing to the
+-- front). A cam net also hides a man from the calls below, and keeps them off him (script_camNets.lua).
+-- What the count brings grows in over the waves (G.RAMP; owner, same day: "for earlier waves, the spam is way too hard ... it
+-- scales way too fast with how many units the player spawns"): the extra men, the commandos and the calls came in full from
+-- wave 1, on a wave of one man. Each wave, by your men at that moment above CROWD.from:
 -- 1. Bigger waves: one more American per CROWD.perExtra men (at most CROWD.maxExtra; CROWD.share of
 --    that since 2026-12-25). One rifleman in four is Big Red One (owner, 2026-12-18: so you see which Americans
 --    your big army brought): the game's own Big Red One riflemen, the sergeant model (script_costume.lua
@@ -237,15 +239,38 @@ local function frontLine()
 end
 G.ownFrontLine = frontLine
 
+local function nets()
+    local list = {}
+    for _, b in ipairs(player.buildings or {}) do
+        if b.name == "camNet" and type(b.x) == "number" then list[#list + 1] = b end
+    end
+    return list
+end
+
+-- within 100 px of a cam net, as the game's squadSizer counts
+local function netted(d, list)
+    if type(d.x) ~= "number" or type(d.y) ~= "number" then return false end
+    for _, n in ipairs(list) do
+        if (n.x - d.x) ^ 2 + ((tonumber(n.y) or 0) - d.y) ^ 2 < 100 ^ 2 then return true end
+    end
+    return false
+end
+
+G.NET_COUNT = 0.5 -- what a man under a cam net counts for, next to one in the open
+
 -- your army: men, the share (0-1) of Volkssturm and of elite men in it, elite men, crewed
 -- vehicles, and the tanks among them
 function G.army()
     local A = G.ANSWER
     local men, volks, elite, tanks, vehicles = 0, 0, 0, 0, 0
+    local seenElite, list = 0, nets() -- (the commandos come for the elite they count: half under a net)
     for _, d in ipairs(player.deployedTroops) do
         if d.faction == "allied" and d.playerControlled == 1 and (tonumber(d.health) or 0) > 0 then
             men = men + 1
-            if d.gsGroup == "volks" then volks = volks + 1 elseif A.elite[d.gsGroup] then elite = elite + 1 end
+            if d.gsGroup == "volks" then volks = volks + 1 elseif A.elite[d.gsGroup] then
+                elite = elite + 1
+                seenElite = seenElite + (netted(d, list) and G.NET_COUNT or 1)
+            end
         end
     end
     for _, v in ipairs(player.deployedVehicles or {}) do
@@ -256,7 +281,7 @@ function G.army()
         end
     end
     local all = math.max(1, men)
-    return { men = men, volks = volks / all, elite = elite / all, eliteMen = elite, tanks = tanks,
+    return { men = men, volks = volks / all, elite = elite / all, eliteMen = seenElite, tanks = tanks,
         vehicles = vehicles }
 end
 
@@ -276,16 +301,24 @@ function G.knownArmy(army)
     return known
 end
 
--- the strength of your men alive, cam net or not, in Wehrmacht men (G.WORTH; the starting men and the
--- Sarge count as one each)
+-- the strength of your men alive in Wehrmacht men (G.WORTH; the starting men and the Sarge count as one each), half
+-- under a cam net
 function G.strength()
-    local n = 0
+    local n, list = 0, nets()
     for _, d in ipairs(player.deployedTroops) do
         if d.faction == "allied" and d.playerControlled == 1 and (tonumber(d.health) or 0) > 0 then
-            n = n + (G.WORTH[d.gsGroup] or 1)
+            n = n + (G.WORTH[d.gsGroup] or 1) * (netted(d, list) and G.NET_COUNT or 1)
         end
     end
     return n
+end
+
+-- How much of what your army brings has arrived by this wave: `least` up to wave `from`, then evenly up to all of it at `full`.
+G.RAMP = { least = 0.2, from = 5, full = 60 }
+function G.ramp()
+    local R, wave = G.RAMP, tonumber(player.currentWave)
+    if not wave then return 1 end
+    return math.max(R.least, math.min(1, R.least + (1 - R.least) * (wave - R.from) / (R.full - R.from)))
 end
 
 -- Co-op Classic (the mnb_coop mod) allows the whole team a bigger crowd: its size rule starts
@@ -309,7 +342,8 @@ end
 function G.extraForCrowd(seen)
     local C = G.CROWD
     if seen <= C.from then return 0 end
-    return math.max(1, math.floor(math.min(C.maxExtra, math.ceil((seen - C.from) / C.perExtra)) * C.share + 0.5))
+    local all = math.max(1, math.floor(math.min(C.maxExtra, math.ceil((seen - C.from) / C.perExtra)) * C.share + 0.5))
+    return math.floor(all * G.ramp() + 0.5)
 end
 
 -- full morale, and not a 1-in-200 elite on top
@@ -649,14 +683,14 @@ function G.waveSupport(seen, army, now)
     local done = { vehicle = 0, commandos = 0, bazookas = 0, calls = {} }
     -- by what you field, at any army size
     done.bazookas = G.spawnBazookas(G.bazookasWanted(now) - G.bazookasHere())
-    local team = math.min(C.commandoMax, math.floor(army.eliteMen / G.crowdScale() / C.commandoPer + 0.01))
+    local team = math.min(C.commandoMax, math.floor(army.eliteMen / G.crowdScale() / C.commandoPer * G.ramp() + 0.01))
     if team > 0 and due("gsCrowdCommandos", C.commandoEvery) then done.commandos = G.spawnCommandos(team) end
     if seen <= C.from then return done end
     local calls = math.min(C.callMax, math.floor((seen - C.from) / C.callPer))
     if calls > 0 then
         local used = {}
         for _ = 1, calls do
-            if randNbr(100) <= C.callChance then
+            if randNbr(100) <= C.callChance * G.ramp() then
                 if G.giveCalls then -- (their radio operator makes them, one after the other: script_usMen.lua)
                     G.callsWanted = (G.callsWanted or 0) + 1
                 else

@@ -8,9 +8,10 @@
 --   .register(addButton, prefix)        .draw(pick, mine, kept) the UNIT tab
 --   .drawFace(card, x, y, size)         a soldier's card in the ready room
 --   .war(p)                             his war: day, front, offers, over     .wait(p) three others
---   .result(p, kind, won)               a mission over: his front moves       .mission(kind) its name, nil for no such
+--   .result(p, kind, won, level)        a mission over: his front moves       .mission(kind) its name, nil for no such
 --   .cleanOffer(o)                      one from the network                  .brief(o, players) for the ready room
 --   .drawFront(p), .drawWar(p, opts), .cardButton(i)                          the page
+--   .doctrineSheet(p), .cleanDoctrine(t), .outcomes(kind, won), .homeward(soldier), .drawDoctrine(p) ...   script_doctrineCoop.lua
 --   .NOT_HERE                         battle conditions the co-op doesn't roll in a German war
 -- Every man carries his unit (gsGroup): his looks, guns and roles go by it, whoever commands him.
 -- =========================================================
@@ -130,23 +131,25 @@ end
 
 local function newDay(war) war.offers, war.unit, war.kept, war.bc = nil, nil, nil, nil end
 
--- three others, for a day and some ground
-function C.wait(p)
+-- three others, for a day and some ground. giving: it is a step given back that costs the day (script_doctrine.lua Doc.giveBack)
+function C.wait(p, giving)
     local war = C.war(p)
     if war.over then return false end
-    war.day, war.front = war.day + 1, math.min(W.END - 1, war.front + W.WAIT)
+    if giving or not W.knows("NO HURRY", p) then war.day, war.front = war.day + 1, math.min(W.END - 1, war.front + W.WAIT) end -- (the Jäger's doctrine)
     newDay(war)
     C.war(p)
     return true
 end
 
--- a mission over, on the war of one who was there. Returns what to tell him.
-function C.result(p, kind, won)
+-- a mission over, on the war of one who was there. level: its difficulty (older co-op versions don't say). Returns what
+-- to tell him. outcome: what the host worked out for him, with his doctrine and all that happened (script_doctrineCoop.lua Co.outcomes)
+function C.result(p, kind, won, level, outcome)
     if not playable(kind) then return nil end
     local war = C.war(p)
     if war.over then return nil end
     local before = war.front
-    W.endDay(war, kind, won)
+    W.pay(p, tonumber(level) or 2, won)
+    if type(outcome) == "table" then G.doctrine.co.apply(war, won, outcome) else W.endDay(war, kind, won) end
     newDay(war)
     C.war(p)
     if war.over then return "The Americans are in Berlin. The war is lost" end
@@ -217,7 +220,10 @@ function C.setMission(op, hq)
     end
     m.coop, m.hq = true, hq
     player.gsSpecial = m
+    local co = G.doctrine.co
+    co.begin(m) -- (everybody's doctrine)
     W.setField(m)
+    co.start()
     -- (each window at its own men: the host's may be looking at the pilot)
     m.look = {}
     for _, d in ipairs(W.squad()) do
@@ -260,8 +266,10 @@ local function onFoot(m, foes)
 end
 
 function C.setDrop(op)
-    local D, m = C.DROP, C.scaled(op, op.players)
+    local D, m, co = C.DROP, C.scaled(op, op.players), G.doctrine.co
     m.coop, m.clock = true, 0
+    player.gsSpecial = m
+    co.begin(m) -- (everybody's doctrine)
     for i = #player.deployedVehicles, 1, -1 do
         if player.deployedVehicles[i].faction == "axis" then table.remove(player.deployedVehicles, i) end
     end
@@ -277,13 +285,17 @@ function C.setDrop(op)
         foes[#foes + 1] = player.deployedTroops[#player.deployedTroops]
     end
     for _, d in ipairs(foes) do W.harden(d, W.LEVELS[m.level]) end
-    for _ = 1, D.friends do W.friend("fj", 100, 300) end
+    local more, near, wide = W.knows("WHOLE BATTALION") and G.FJ_STEPS.more or 0, W.DROP.near, W.DROP.wide -- (as script_doctrineFj.lua does it in a war alone)
+    for _ = 1, D.friends + more do W.friend("fj", 100, 300) end
     W.dropZone(m, foes, D.length)
-    player.gsSpecial = m
     player.endLine = 99999 -- (nobody wins this one at the far end)
     local walkers
     walkers, m.look = onFoot(m, #foes)
-    W.jump(m, walkers)
+    if W.knows("CLOSE TOGETHER") then W.DROP.near, W.DROP.wide = G.FJ_STEPS.drop.near, G.FJ_STEPS.drop.wide end
+    local ok, err = pcall(W.jump, m, walkers)
+    W.DROP.near, W.DROP.wide = near, wide
+    if not ok then error(err, 0) end
+    co.start()
     if m.look and m.look[1] then player.masterScreenx, player.screenx = m.look[1], m.look[1] end -- (mnb_coop does it for the others)
     anounceStuff(walkers and "Fallschirmjäger, hold the zone! The others, break through to them!" or "Clear the drop zone!")
 end
@@ -317,7 +329,7 @@ function menu_goButton(...)
     if op and op.type ~= "drop" then player.endLine = W.TYPES[op.type].len end
     local results = { vanillaGo(...) }
     if fresh and type(player) == "table" and player.gameState == 0 and coopBattle() then
-        player.gsSpecial = nil
+        player.gsSpecial, player.gsSeats = nil, nil
         local ok, here = pcall(field, op)
         if not ok then print("[germanSide] the units' field: " .. tostring(here)) end
         if op then

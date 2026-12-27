@@ -29,6 +29,7 @@ end
 W.UNIT.volks.spec, W.UNIT.jager.spec = { "hunt" }, { "ambush" }
 W.UNIT.feld.spec, W.UNIT.luft.spec = { "road" }, { "pilot" }
 
+local function knows(name) return W.knows ~= nil and W.knows(name) end -- (the doctrine: script_doctrine.lua, loaded later)
 local function living(d) return d.dead ~= 1 and (d.health or 0) > 10 end
 local function mine(d) return d.faction == "allied" and d.playerControlled == 1 end
 local function byId(list, id) for _, d in ipairs(list) do if d.id == id then return d end end end
@@ -109,8 +110,14 @@ W.OWN.hunt = {
     end,
     second = function(m)
         local H, all = W.HUNT, tanksOf(m)
-        if m.sent < all and m.clock >= H.first + m.sent * H.gap then
-            local y = 130 + randNbr(460)
+        local due, V = H.first + m.sent * H.gap, G.VOLKS_STEPS
+        if m.sent < all and V and m.clock == due - V.warn and W.knows("SOMEBODY SAW THEM") then -- (script_doctrineVolks.lua)
+            m.nextY = 130 + randNbr(460)
+            anounceStuff("The next tank comes in " .. V.warn .. " seconds, " .. V.where(m.nextY) .. "!")
+        end
+        if m.sent < all and m.clock >= due then
+            local y = m.nextY or 130 + randNbr(460)
+            m.nextY = nil
             m.sent = m.sent + 1
             m.tanks[m.sent] = vehicle(spawnPanzer, H.from, y).id
             local men = math.max(2, math.floor(W.count(m) / all + 0.5))
@@ -133,7 +140,7 @@ W.OWN.hunt = {
         if m.clock % H.cellar == 0 then
             local given = false
             for _, d in ipairs(W.squad()) do
-                if living(d) and d.lootFaust == 0 and d.x > 2000 and d.x < 3200 then d.lootFaust, given = 1, true end
+                if living(d) and d.lootFaust == 0 and d.x > 2000 and d.x < 3200 then d.lootFaust, given = W.knows and W.knows("FULL CELLARS") and 2 or 1, true end
             end
             if given then anounceStuff("There were more Panzerfausts in the cellar!") end
         end
@@ -210,7 +217,7 @@ W.OWN.road = {
         W.clear(2150, 2900)
         G.buildRoad(2560)
         for _, y in ipairs({ 110, 250, 470, 610 }) do createSandBagWall(2480, y) end
-        m.saved, m.waves, m.runners = 0, 0, {}
+        m.saved, m.waves, m.runners, m.overtime, m.extra = 0, 0, {}, nil, 0
         anounceStuff("Let " .. W.ROAD.need .. " of our men through!")
     end,
     second = function(m)
@@ -222,6 +229,7 @@ W.OWN.road = {
                 W.friend(W.FRIENDS[randNbr(#W.FRIENDS)], R.from + randNbr(150), y + k * 50)
                 local d = player.deployedTroops[#player.deployedTroops]
                 d.gsWarMan, d.health = false, 45 + randNbr(35) -- (not one of the men beside you: W.friendsFollow)
+                if knows("WARM COATS") then d.maxHealth, d.health = 200, d.health * 2 end -- (script_doctrineFeld.lua, as the other two below)
                 m.runners[#m.runners + 1] = d.id
             end
         end
@@ -232,7 +240,8 @@ W.OWN.road = {
             elseif d.x < line - 150 then
                 table.remove(m.runners, i)
                 m.saved = m.saved + 1
-                if randNbr(100) <= R.stay then
+                if m.overtime then m.extra = (m.extra or 0) + 1 end
+                if randNbr(100) <= R.stay * (knows("YOU, STAY HERE") and 2 or 1) then
                     d.gsWarMan, d.health = true, d.maxHealth
                     floatyText(d, "I'm staying!")
                 else
@@ -259,8 +268,15 @@ W.OWN.road = {
         end
         if m.clock % 10 == 0 then chase({ x = line + 150, y = 360 }, 50) end
         player.immobility = -240 -- (standing still is the order)
-        if m.saved >= R.need then
-            anounceStuff("They are through! Well done")
+        -- EVERY LAST MAN: a minute more, unless hardly anybody of yours is left to hold it
+        if m.saved >= R.need and not m.overtime and knows("EVERY LAST MAN") then
+            m.overtime = m.clock + G.FELD_STEPS.minute
+            anounceStuff("15 are through! One minute more, every man counts")
+        end
+        local up = 0
+        for _, d in ipairs(W.squad()) do if living(d) then up = up + 1 end end
+        if m.saved >= R.need and (not m.overtime or m.clock >= m.overtime or up < 3) then
+            anounceStuff((m.extra or 0) > 0 and m.extra .. " more are through! Well done" or "They are through! Well done")
             W.win(m)
         end
     end,
@@ -319,7 +335,7 @@ W.OWN.pilot = {
             end
             m.near = foe < P.reach and m.near + 1 or 0
             if m.near == 1 then anounceStuff("They have found the pilot!") end
-            if m.near >= P.taken then return W.fail(m, "They have taken the pilot") end
+            if m.near >= P.taken * (W.knows and W.knows("HE HOLDS OUT") and 2 or 1) then return W.fail(m, "They have taken the pilot") end
             if away < P.reach then
                 m.found, d.stealth = true, 0
                 d.maxHealth, d.health = 120, 120

@@ -437,11 +437,12 @@ function G.hurry(d)
 end
 
 -- A wounded man of yours left lying near him (plans/us-side.md, step 4): he goes to him and asks where the others are, and for
--- ASK.seconds the Americans know of every man of yours round there, under a cam net or not (G.crowdTarget asks G.givenAway).
+-- ASK.seconds the Americans know of every man of yours round there, in a hedge too (G.crowdTarget asks G.givenAway), but not
+-- under a cam net (script_camNets.lua).
 G.ASK = { see = 650, guard = 300, reach = 40, time = 6, range = 500, seconds = 30 }
 local asking = setmetatable({}, { __mode = "k" }) -- intelligence officer -> { man, t }
 local given = nil -- { x, y, t }
-function G.givenAway(d) return given ~= nil and far(d, given) < G.ASK.range end
+function G.givenAway(d) return given ~= nil and far(d, given) < G.ASK.range and not (G.netHides and G.netHides(d)) end
 
 local function leftBehind(d, spy)
     if not (d.faction == "allied" and d.playerControlled == 1 and d.dead == 0 and (tonumber(d.health) or 0) > 0

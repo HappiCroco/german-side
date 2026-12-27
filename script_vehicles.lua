@@ -363,9 +363,10 @@ local TEXTS = {
     mnb2Bomb = "Send two Goliaths to the spot. They blow up on the enemy [3tp]",
     mnb2AirSuperiority = "A Ju 52 drops 2 Panzerfausts by your radio man [1tp]",
     skillText_23 = "Me 262",
-    playerSkillText_23 = "Me 262: Call in a jet fighter to do a rocket run on a target. The plane will fire 5 rockets + 1 per rarity tier.",
+    -- (command abilities are the campaign's alone; what they cost: script_doctrineData.lua WAIT)
+    playerSkillText_23 = "Me 262: Call in a jet fighter to do a rocket run on a target. The plane will fire 5 rockets + 1 per rarity tier. Costs 6.",
     skillText_24 = "Stuka",
-    playerSkillText_24 = "Stuka: Call in a Stuka to saturate an area with its guns. + 3 rounds per rarity tier.",
+    playerSkillText_24 = "Stuka: Call in a Stuka to saturate an area with its guns. + 3 rounds per rarity tier. Costs 6.",
     -- the command menu's Ranger training (owner, 2026-12-17): Sturmausbildung; the gun only
     -- replaces the plain rifle (script_weapons.lua G.TRAINING_SWAPS)
     mnb2Ranger = "Sturmausbildung: +5 cbt, +5 max hp, a Kar98k for the plain rifle [4tp]",
@@ -387,9 +388,9 @@ local TEXTS = {
     mnb2LetsGo = "Vorwärts!, all equipment timers are reset (frags, Panzerschreck) [1tp]",
     spiritTxt = "Click a soldier to fill him with Kampfgeist!",
     skillText_2 = "Kampfgeist",
-    playerSkillText_2 = "Kampfgeist: Fill a soldier with fighting spirit, restoring him to maximum health and morale instantly. -1 min to the timer per rarity tier.",
+    playerSkillText_2 = "Kampfgeist: Fill a soldier with fighting spirit, restoring him to maximum health and morale instantly. 1 less to wait for every 2 tiers above bronze. Costs 3.",
     skillText_16 = "Vorwärts!!",
-    playerSkillText_16 = "Vorwärts!!: The 352nd has held this coast since the spring and nobody works harder. This ability will reset the skill timers of all soldiers to 0.",
+    playerSkillText_16 = "Vorwärts!!: The 352nd has held this coast since the spring and nobody works harder. This ability will reset the skill timers of all soldiers to 0. Costs 3.",
     specTxt_commando = "Brandenburgers, the Abwehr's commandos. With 20 extra HP, they exhibit enhanced durability. Fearless in the face of danger, they never panic. Their training in hand-to-hand combat and infiltration allows them to operate stealthily behind enemy lines. They are best suited to raid enemy positions, making them a formidable asset to any mission.",
     -- the Americans, not the Germans
     mnb2Taunt = "Taunt the Americans, you've been warned.",

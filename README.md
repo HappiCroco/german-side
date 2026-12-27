@@ -15,11 +15,29 @@ ambush on a convoy, the Feldgendarmerie a roadblock, the Luftwaffe a downed pilo
 Brandenburgers and Fallschirmjäger a line of bunkers, an American HQ or a paradrop into the middle of them. Winning holds the front or pushes it back, losing moves it
 toward Berlin. A hard mission won counts as two patrols for your men's medals, a very hard one as three. You can ask for
 three others, for a day and some ground.
+**The doctrine:** missions you win bring points, more for harder ones. On the DOCTRINE tab you spend them on a map of steps:
+bonuses that always work, and actions like digging in, smoke or a barrage. In battle, click the crossed swords beside your
+command abilities and the actions take their place; the dots under one are how often it still works in this mission. You
+can't learn them all in one war, and the more you learn, the more Americans come. The green circle in the middle has 32
+steps for every unit; the red ring round it holds each unit's own 36: the Volkssturm (nails,
+barricades, a tent that moves, a gun of 1918, more neighbours), the SS (charges, a flamethrower, a Panzerschreck, bunkers that
+change hands), the Fallschirmjäger (jump into any mission, a second plane, men who get up again), the Brandenburgers (hold
+your fire and nobody sees you, knives, their plans, a B-17 on its own men), the Wehrmacht (a bigger company, more tanks that you
+send where you want them, barrages that walk in front of your men), the Volksgrenadiers (assault rifles for everybody, new men in
+place of the dead, a Pak 38 at the start) and the Luftwaffe (planes that come round twice, a Stuka on your marker, a Flak 38 or an
+88 at the start), the Jäger (hidden in trees, picked shots, mines on the road) and the Feldgendarmerie (prisoners who pay,
+their own car, men who stay).
+**HQ tents:** right click one for its calls (strafe, bomb, artillery, smoke, a Storch), then click where it should land. It
+takes one of your men inside and no Americans around it. For the units without a radio man this is how they get support.
+The SS and the Brandenburgers use the radio of an American HQ: the Americans' own fighter, P-47, P-38, artillery and
+mortars fire on the spot you click, or they report where all of them are.
+Command abilities have no clock in this campaign: a used one shows a number, and every mission takes some of it off, a
+hard one won the most.
 Every man you lose gets a German death card: his photo, his dates, and the officer's letter to his family. The SS only
 send a notice, and the Brandenburgers' letters are censored.
 In a war that goes on long enough, the SS or the Brandenburgers may become everyone's problem, the Americans' too. In co-op
-(Mud and Blood Co-op 1.14 or newer) the lobby has the same switch and a UNIT tab: everyone picks his own unit and
-has his own front. The host takes one of his three missions, and its end moves the front of everyone who was there. In a
+(Mud and Blood Co-op 1.18 or newer) the lobby has the same switch, a UNIT tab and a DOCTRINE tab: everyone picks his own
+unit, has his own front and his own doctrine. The host takes one of his three missions, and its end moves the front of everyone who was there. In a
 paradrop the Fallschirmjäger jump into the middle of the Americans, and everyone else comes on foot from behind and breaks
 through to them.
 
@@ -72,6 +90,10 @@ through to them.
   a man inside can't be seen and can't see out; trees and bushes fade over your own men), and houses and ruins of the game's own (a shovel man and a toolbox man, or a
   pioneer), each with its own drawn icon. The manor is your staff HQ: officers inside count two ranks higher.
   Nothing can be built right beside a road.
+- **Cam nets:** while a net stands, the radio operator's strikes, the mortarmen and your own fire turned on you by the
+  intelligence officer never hit the men under it, and no intel gives them away or turns them. Everything else still can: gunfire,
+  grenades, bazookas, tanks, the strikes an American calls with a flare or smoke he throws, and a Maverick blitz. A blast close
+  by tears the net down. A man under it counts for half in how many Americans come.
 - **Guns:** your men carry German guns and the gun menu sells them, at about half the game's prices (an MG 42 is 4).
   *Sturmausbildung* (the game's Ranger training) gives a man +5 combat and health, and a Kar98k in place of the plain
   rifle; a man with a better gun keeps it.
@@ -82,8 +104,9 @@ through to them.
 - **Ribbons:** the Classic ribbons become German decorations, with their own pictures, and the German side has
   two of its own for your officers. How to earn them is yours to find out.
 - **The attackers** are Americans, with six specialist uniforms, US guns, bazookas, vehicles and planes. Their M10 and
-  Greyhound are open on top: you can shoot the crew. They answer a big army, cam nets or not: more men of the 29th, some
-  of the Big Red One (Garands, grease guns, Stens and Thompsons, better shots, they rarely break and pin your men down), vehicles, and fire support where your men stand thickest (a cam net hides men from it; listen for the planes). And they answer what you field: machine
+  Greyhound are open on top: you can shoot the crew. They answer a big army, a little in the first waves and fully from
+  wave 60: more men of the 29th, some
+  of the Big Red One (Garands, grease guns, Stens and Thompsons, better shots, they rarely break and pin your men down), vehicles, and fire support where your men stand thickest (listen for the planes). And they answer what you field: machine
   gunners against Volkssturm, Rangers and British commandos against the SS, bazookas against tanks. Rangers never
   break, nor do commandos and the rare 29th assault man, rarer still the Big Red One's. One bullet in five does nothing to a paratrooper. Your elite troops' fire scares them more than the
   Volkssturm's. The French Resistance fight properly.
@@ -91,7 +114,7 @@ through to them.
   run, and has them all shoot at your best man. He leads the men nearest to him, more the higher his rank (6 for a Second Lieutenant). Kill him and it's over at once. From wave 30 an intelligence officer
   (tan coat, olive cap) may stand behind them and turn your own artillery and planes on you: kill him, or reach him and
   he gives himself up, for 5 TP.
-- **Men worth shooting first:** a medic (red cross) gets wounded men back on their feet, a mortarman shells you from far back (not men hidden in a hedge or bush),
+- **Men worth shooting first:** a medic (red cross) gets wounded men back on their feet, a rare mortarman shells you from far back (not men hidden in a hedge or bush),
   and the planes and shells against a big army come through a radio operator: kill him and they stop until another one
   comes. From wave 15 their riflemen come in teams: down the side your men can't see into, one half
   shooting while the other runs, and a beaten team falls back.
@@ -100,7 +123,7 @@ through to them.
   and a look at every American. From wave 50, if you call planes a lot, its officer can call American air superiority: for about
   a minute your planes turn back (you get the TP back), except the Me 262, which is too fast. Your Flak halves that.
 - **They attack with force:** their own blitzes (Rangers, paratroopers, a Sherman platoon, M10s, cavalry recon,
-  truck-borne GIs, a Maverick blitz of five strafing runs and more) come about twice as often as the game's, but never before wave 12, and the first one by wave 15. Their Scouts lay a smoke wall as they come in.
+  truck-borne GIs, a Maverick blitz of five strafing runs and more) come about twice as often as the game's, but never before wave 12, and none is certain. Their Scouts lay a smoke wall as they come in.
   A carrier of actionable intel who sees your men bunched up turns them into partisans. From wave 10 their combat
   engineers come too: under smoke, by their leading men, they put up a barricade and then a wooden bunker where
   your fire has hurt them most, and hold it. A shell or grenade blows them apart.
@@ -108,7 +131,7 @@ through to them.
 
 ## Co-op
 
-With [Mud and Blood Co-op](https://github.com/HappiCroco/mnb-coop) 1.17.0 or newer, a host on the Wehrmacht side
+With [Mud and Blood Co-op](https://github.com/HappiCroco/mnb-coop) 1.18.0 or newer, a host on the Wehrmacht side
 plays the German side with teammates: everyone sees the Germans and the Americans, and each player buys squads from
 the German bar with their own TP. Every player needs this mod, in the same version.
 

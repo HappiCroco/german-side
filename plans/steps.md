@@ -915,6 +915,55 @@ engine.
   take, and American air superiority out of it, which the Me 262 ignores (script_usHq.lua; the jet is the owner's idea). What came out
   different, and how much harder it is: plans/us-side.md. Tests: tests/usSideGame, tests/usSideFights (measures; SOAK plays real waves),
   tests/screens.lua STEPS=usside, mnb-coop's screentest/pairUsSide.lua; pictures: SET=jobs lovec tools/elitePreview.
+- 2026-12-26 (after 0.24.0, not released): cam nets are worth their 5 TP (owner: "camnets are really useless", "Imagine if I didn't lose
+  a guy because I didn't use camnets, but I used it and a guy died because of the randomness"). The 6-man count they are for is off
+  here, and they only kept a man from being the one a call is aimed at: 60 barrages on a man standing beside a net put down 41 of
+  the men under it and tore it down 21 times. While a net stands now (script_camNets.lua): no strike of the radio operator lands on it
+  or hurts the men under it, nor your own fire when the intelligence officer turns it on you; no mortarman aims or hits there
+  (script_build.lua); nobody under it is given away or turned by intel (script_usOfficers.lua, script_turncoats.lua). Left as they are:
+  what an American calls with a flare or smoke he throws (owner: "Flare and smokes are fine. Actually, it makes sense"), the Maverick
+  blitz, and that men under a net count for the size of the waves (owner, 2026-12-18). A man in the open beside a net is hit less
+  often than before too, since what would land on the net goes elsewhere. Tests: tests/camNetGame (each strike with and
+  without), tests/turncoatsGame, tests/usSideGame. Not tried in a real match or in co-op.
+- 2026-12-26 (after 0.24.0, not released): the campaign's doctrine, first part, and command abilities with a number instead of a clock
+  (plans/doctrine.md, "Building it", step 1; owner: "Go ahead then do the steps 1 and 2"). A DOCTRINE tab with the map of the unit, points for
+  missions won, the 16 steps every unit has, a DOCTRINE button in battle (script_doctrineData.lua words and prices, script_doctrine.lua rules,
+  script_doctrinePage.lua pictures); the units' own steps are on the map as NOT BUILT YET. A used ability waits until missions won and
+  lost have taken its number down (script_warWaits.lua), in co-op too. RUNNER is a barrage of its own: in a campaign only a radio man had
+  call buttons. Tests: tests/doctrineGame, tests/warGame, tests/screens.lua STEPS=doctrine UNIT=ss.
+- 2026-12-26 (after 0.24.0, not released): calling support from an HQ tent works in the campaign (script_hqCalls.lua). The owner asked how it
+  does "if the only way to call in like airstreams ... is from the siggy's ability": it didn't, so six units had no support at all. Their design:
+  right click the tent for a list, left click a call, then the spot. Strafe, bomb and artillery wait as long as the radio man's, smoke 3
+  minutes, the Storch 5. A man of yours has to be inside and no American within 450 px; a try gets through at least half the time (the game takes
+  his experience in percent). A man under the mouse keeps his own right click. Not in co-op yet. Tests: tests/hqCallsGame, tests/screens.lua
+  STEPS=hqcalls UNIT=volks.
+- 2026-12-26 (after 0.24.0, not released): the SS and the Brandenburgers call the Americans' own support from an American tent (`G.HQ_CALLS.american`;
+  owner: "you also have the US tents, which should allow you to call in US support onto the [enemy] position. That's a Brandenburger thing. And
+  maybe a SS thing, for sure"): strafe, P-47 bombs, P-38 rockets, artillery, mortars, and a report that shows every American for a minute. The strikes
+  are the ones our Classic Americans use, aimed. Measured on ten Americans at the spot: 6 to 10 of them wounded or dead, 2 to 3 without a call; no
+  blast of theirs near your men 900 px away (`ONLY=<call>` and `ONLY=none` in tests/hqCallsGame). Other units call German support from any tent. No
+  price yet: the plan had the Americans notice after three (plans/german-campaign.md). Screen: STEPS=hqcalls UNIT=ss.
+- 2026-12-26 (after 0.24.0, not released): the Shermans of the Blitz and the Counterattack come (a player: "the americans didn't receive their 2
+  shermans", twice). They never had, since 0.23.0 and in co-op too: the game makes a tank at x 12750 and takes away what stands 500 px past the end
+  line, and these fields end at 10000. Now they drive in from the end of the field, at 90 and 210 seconds or once your squad has a quarter and half
+  of it (`W.shermans`, script_war.lua). Both missions are harder than anybody has played them. The same rule still eats part of the vehicles in the
+  game's own counterattacks on the short fields. Tests: tests/warTanksGame, tests/screens.lua STEPS=shermans.
+- 2026-12-26 (after 0.24.0, not released): the doctrine's evening (plans/doctrine.md has all of it): three shared steps changed for sense (GUN DRILL, SPREAD OUT,
+  PANZERFAUST), the map as a green circle for every unit with a red ring round it for the unit's own, 16 more shared steps (32 now), and in battle no
+  panel any more: crossed swords turn the row of command abilities to a second page with the actions, dots for how often each still works.
+  Tests: tests/doctrineGame, tests/screens.lua STEPS=doctrine.
+- 2026-12-26 (after 0.24.0, not released): the Volkssturm's own 36 steps (script_doctrineVolks.lua; plans/doctrine.md says what came out different). Fixed on
+  the way: after a lost mission the next one had its battle conditions, and the Volkssturm's replacements, on top of the last one's (`bcReset` in
+  menu_goButton, script_war.lua; solo only, since 0.23.0). Tests: tests/volksStepsGame, tests/screens.lua STEPS=volks UNIT=volks.
+- 2026-12-26 (after 0.24.0, not released): the own steps of the SS, the Fallschirmjäger and the Brandenburgers, 108 (script_doctrineSS.lua, -Fj, -Brand,
+  script_doctrineKit.lua; plans/doctrine.md says which got other words and why). Fixed on the way: for the Volkssturm's steps a Jeep was a tank. Tests:
+  tests/ssStepsGame, fjStepsGame, brandStepsGame (all on tests/stepsKit.lua), tests/screens.lua STEPS=steps UNIT=ss|fj|brand.
+- 2026-12-26 (after 0.24.0, not released): the own steps of the Wehrmacht, the Volksgrenadiers and the Luftwaffe, 108 (script_doctrineWehr.lua, -Vg, -Luft), and the
+  Wehrmacht's trait made real. Fixed on the way: running faster did nothing in a campaign (GOOD BOOTS, THROUGH THE GAP, TWO GROUPS), and a turret tank
+  of yours never fired at a vehicle east of it, a bug of the game, put right in a German war only (plans/doctrine.md, "Found on the way"). Tests:
+  tests/wehrStepsGame, vgStepsGame, luftStepsGame, tests/screens.lua STEPS=steps UNIT=wehr|vg|luft.
+- 2026-12-26 (after 0.24.0, not released): the launcher's conflict with the co-op's Radio Drill (ours replaced its line in ai.lua, now adds one of its own), and
+  its five notices about the same keys (in the co-op mod: key tables). qm.exe validate with the four mods: 78 of 78 patches, no conflict.
 
 ## Later
 - US-style enemy waves and support (the "brains" where the feel needs them).

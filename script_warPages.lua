@@ -65,7 +65,8 @@ end
 -- ---------------------------------------------------------------- the tabs
 -- While a German war is on, its pages are one place: the game's own Squad, Career and Options under the
 -- same bar as the missions, as the co-op's Multiplayer pages are (owner, 2026-12-24).
-local TABS = { { "campaign", "CAMPAIGN", { [6] = true } }, { "squad", "SQUAD", { [3] = true } },
+-- (DOCTRINE is a view of the campaign page: script_doctrinePage.lua)
+local TABS = { { "campaign", "CAMPAIGN", { [6] = true } }, { "doctrine", "DOCTRINE", {} }, { "squad", "SQUAD", { [3] = true } },
     { "career", "CAREER", { [2] = true, [7] = true } }, { "options", "OPTIONS", { [8] = true } } }
 
 local function tabbed()
@@ -78,6 +79,7 @@ local function tabRects()
     for i, t in ipairs(TABS) do
         local w = font(20):getWidth(t[2]) + 40
         out[i] = { id = t[1], label = t[2], on = t[3][menuPage], x = x, w = w }
+        if menuPage == 6 and P.view == "doctrine" then out[i].on = t[1] == "doctrine" end
         x = x + w
     end
     return out
@@ -89,7 +91,11 @@ local function abilityWaits() return (tonumber(player.skillCredit) or 0) > 0 and
 function P.tab(id)
     changeName = 0 -- (a soldier's name being typed stays as it was)
     if id == "campaign" then
+        if menuPage ~= 6 then menu_campaignButton() elseif P.view == "doctrine" then P.open() end
+    elseif id == "doctrine" then
         if menuPage ~= 6 then menu_campaignButton() end
+        P.doctrine.open()
+        show("doctrine")
     else
         _G["menu_" .. id .. "Button"]()
     end
@@ -123,6 +129,7 @@ local function portrait(i, unit)
     pictures[unit.id] = ok and img or false
     return pictures[unit.id]
 end
+function P.portrait(id) for i, u in ipairs(W.UNITS) do if u.id == id then return portrait(i, u) end end end
 
 -- that unit's war, open or packed away; nil if it has none
 local function warOf(id)
@@ -210,7 +217,7 @@ local function drawTabs()
             UI.rect(t.x, 73, t.w, 4, UI.brass)
         end
         text(t.label, t.x, 25, t.w, font(20), (t.on or inside(t.x, 0, t.w, 77)) and white or UI.muted, "center")
-        if t.id == "career" and abilityWaits() then UI.star(t.x + t.w - 11, 22, 8, UI.brass) end
+        if t.id == "career" and abilityWaits() or t.id == "doctrine" and P.doctrine.waits() then UI.star(t.x + t.w - 11, 22, 8, UI.brass) end
     end
     if menuPage ~= 8 then warHeader() end -- (Options has two buttons of its own there)
 end
@@ -369,8 +376,19 @@ local function warPage()
         UI.button(503, 400, 274, 46, "START A NEW WAR", "red")
         return
     end
-    P.cards(war.offers, 102, 548)
-    text("A day passes and they gain some ground.", 560, 683, 392, font(16, true), UI.cream, "right")
+    local list = {}
+    for i, m in ipairs(war.offers) do list[i] = W.answered(m) end -- (as they will be fought)
+    P.cards(list, 102, 548, function(level) -- (what a win pays: script_doctrine.lua)
+        local n = G.doctrine.pays(player, level, true)
+        return ", " .. n .. (n == 1 and " POINT" or " POINTS")
+    end)
+    local plans = W.knows("BIG PLANS") and type(war.next) == "table"
+    text("A day passes and they gain some ground.", 560, plans and 690 or 683, 392, font(16, true), UI.cream, "right")
+    if plans then
+        local names = {}
+        for i, m in ipairs(war.next) do names[i] = W.TYPES[m.type].name .. " (" .. W.LEVELS[m.level].name .. ")" end
+        text("TOMORROW: " .. table.concat(names, ", "), 262, 667, 690, font(16), UI.brass, "right")
+    end
     UI.button(968, 673, 274, 39, "ASK FOR OTHERS")
 end
 
@@ -388,7 +406,7 @@ local function briefing()
             and "With you: " .. t.friends .. " " .. W.FRIEND_NAMES[m.friend] .. ". They fight on their own" .. (m.type == "drop"
                 and " and come down all over the field. Your squad lands together on the marked zone."
                 or m.type == "blitz" and " and go forward by themselves, but not without you." or " and stay near your squad.")
-            or "You are alone out there.") .. "\n\nIf you turn back or lose the squad, the front moves toward Berlin.")
+            or "You are alone out there.") .. (G.hqCalls and G.hqCalls.brief(W.unitOf()) and " " .. G.hqCalls.brief(W.unitOf()) or "") .. "\n\nIf you turn back or lose the squad, the front moves toward Berlin.")
         put("ui_brief_size_desc" .. zone, americans(m, true))
         put("ui_brief_quality_desc" .. zone, W.LEVELS[m.level].name)
     end
@@ -406,6 +424,7 @@ end
 
 function Campaign.buttons(...)
     if not ours() or P.view == "brief" then return plainButtons(...) end
+    if P.view == "doctrine" then return P.doctrine.buttons(register) end
     register(38, 673, 208, 39, "menu_back")
     if P.view == "units" then
         for i, u in ipairs(W.UNITS) do
@@ -426,13 +445,15 @@ end
 
 function Campaign.draw(...)
     if not ours() then return plainDraw(...) end
-    if P.view == "units" then unitsPage() elseif P.view == "war" then warPage() else briefing() end
+    if P.view == "units" then unitsPage() elseif P.view == "war" then warPage() elseif P.view == "doctrine" then P.doctrine.draw() else briefing() end
 end
 
 function Campaign.activate(id, ...)
     if not ours() then return plainActivate(id, ...) end
     -- (a double click must not press what the next page has in the same place)
     if love.timer.getTime() - P.since < 0.35 then return false end
+    if id == "gsDoctrine_map" then return P.doctrine.click(love.mouse.getPosition()) end
+    if id == "menu_back" and P.view == "doctrine" then return P.open() end
     local unit = id:match("^gsWarUnit_(%a+)$")
     if unit then
         P.pick = unit

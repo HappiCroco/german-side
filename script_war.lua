@@ -61,11 +61,11 @@ W.UNITS = {
         men = "Tougher, poorer shots", support = "Radio", roles = roles("comms", "scout"), -- (his flares guide the bombs)
         skill = -3, change = { health = 15, holdFast = true, guns = { chance = 100, "mp40", "m38", "g43", "stg44" } } },
     { id = "brand", name = "BRANDENBURGER", line = "Commandos. Grenades never run out.",
-        men = "The best shots", support = "Only from a US HQ", hq = "us", spec = { "command", "bunker" }, roles = roles("engy", "intel", "commando"),
+        men = "The best shots", support = "US guns, from a US HQ", hq = "us", spec = { "command", "bunker" }, roles = roles("engy", "intel", "commando"), -- (script_hqCalls.lua)
         skill = 15, change = { health = 15, morale = 25, pinResist = 50, endlessFrags = true,
             guns = { chance = 100, "mp40", "mp40", "m38", "stg44" } } },
     { id = "ss", name = "SS", line = "Strong men, sent where it is worst.",
-        men = "Very tough, good shots", support = "Only from a US HQ", hq = "us", spec = { "bunker", "command" }, roles = roles("engy"), -- (for the bunkers)
+        men = "Very tough, good shots", support = "US guns, from a US HQ", hq = "us", spec = { "bunker", "command" }, roles = roles("engy"), -- (for the bunkers)
         skill = 10, change = { health = 45, morale = 25, pinResist = 25,
             guns = { chance = 100, "mp40", "g43", "stg44", "stg44" } } },
 }
@@ -75,9 +75,14 @@ for _, u in ipairs(W.UNITS) do
     if u.change then u.change.id = u.id end
 end
 
-function W.unitOf(p) return W.UNIT[(p or player).gsUnit or "wehr"] or W.UNIT.wehr end
+-- W.ctx: in a co-op battle, whose turn it is right now: { seat, unit, m } (script_doctrineCoop.lua). His unit, his mission, and player.gsWar is his
+function W.unitOf(p)
+    if W.ctx and (p == nil or p == player) then return W.ctx.unit end
+    return W.UNIT[(p or player).gsUnit or "wehr"] or W.UNIT.wehr
+end
 
 local function on(p)
+    if W.ctx and (p == nil or p == player) then return true end
     return G.inGermanCampaign(p) and not (G.coopProfileOpen and G.coopProfileOpen())
 end
 W.on = on
@@ -336,8 +341,13 @@ function W.three(war)
     return offers
 end
 
+-- Tomorrow's three are made today (war.next: BIG PLANS shows them, script_doctrine.lua); where they are fought goes by the
+-- front of their own day.
 function W.makeOffers()
-    player.gsWar.offers = W.three(player.gsWar)
+    local war = player.gsWar
+    local offers = type(war.next) == "table" and #war.next == 3 and war.next or W.three(war)
+    for _, m in ipairs(offers) do m.map = pickMap(war.front) end
+    war.offers, war.next = offers, W.three(war)
     rollConditions()
 end
 
@@ -354,12 +364,23 @@ function W.begin()
     if not player.gsWar.offers and not player.gsWar.over then W.makeOffers() end
 end
 
-function W.mission() return on() and type(player.gsWar) == "table" and player.gsWar.mission or nil end
+function W.mission()
+    if W.ctx then return W.ctx.m end
+    return on() and type(player.gsWar) == "table" and player.gsWar.mission or nil end
+
+-- a mission as it will be fought, for its card: with the Americans' answer to your doctrine (script_doctrine.lua; base: without)
+function W.answered(offer)
+    local m = {}
+    for k, v in pairs(offer) do m[k] = v end
+    m.us = (m.base or m.us) + (G.doctrine and G.doctrine.answer(player) or 0)
+    return m
+end
 
 function W.take(i)
     local war = player.gsWar
     if player.ui_gameStarted == 1 or not (war and war.offers and war.offers[i]) then return false end
     war.mission = war.offers[i]
+    war.mission.us, war.mission.base = W.answered(war.mission).us, war.mission.base or war.mission.us
     war.mission.casualty = tonumber(player.casualty) or 0
     player.gainz, player.dayz = war.mission.map, war.mission.map -- (never "ahead" or "behind")
     player.ui_mapReset, player.ui_tries = 1, 0
@@ -395,8 +416,15 @@ function W.endDay(war, kind, won)
     end
 end
 
+-- what a mission of that difficulty pays whoever was there: his doctrine's points, his command abilities' numbers
+function W.pay(p, level, won)
+    if G.doctrine then G.doctrine.paid(p, level, won) end
+    if G.waits then G.waits.over(p, level, won) end
+end
+
 local function resolve(won)
     local war = player.gsWar
+    W.pay(player, war.mission.level, won)
     W.endDay(war, war.mission.type, won)
     player.gainz, player.dayz = war.front, war.front
     player.ui_mapReset, player.ui_gameStarted, player.ui_tries, player.flanking = 1, 0, 0, 0
@@ -763,7 +791,7 @@ end
 function W.setField(m)
     local t, unit, level = W.TYPES[m.type], W.unitOf(), W.LEVELS[m.level]
     local L = player.endLine
-    m.clock, m.waves, m.inside, m.done = 0, 0, 0, false
+    m.clock, m.waves, m.inside, m.shermans, m.done = 0, 0, 0, 0, false
 
     -- the Americans: as many as the card says
     local own = W.OWN[m.type] -- (script_warMissions.lua)
@@ -814,6 +842,7 @@ function W.setField(m)
         createNewBunker2(line + 260, 180, "a")
         createNewBunker2(line + 260, 540, "a")
         local gap = 120 + randNbr(480) -- the weak point
+        m.line, m.gap = line, gap -- (the doctrine's tape through it: script_doctrineKit.lua)
         for y = 60, 660, 100 do
             if math.abs(y - gap) > 90 then
                 createEntanglement(1, line - 500, y)
@@ -873,7 +902,7 @@ function W.setField(m)
         W.jump(m)
         anounceStuff("Clear the drop zone!")
     end
-    if t.minutes then anounceStuff("Hold the trench for " .. t.minutes .. " minutes!")
+    if t.minutes then anounceStuff("Hold the trench for " .. W.minutes(m) .. " minutes!")
     elseif m.type == "command" then anounceStuff("Take the American HQ!") end
 end
 
@@ -882,6 +911,9 @@ function menu_goButton(...)
     local m = W.mission()
     local fresh = m and player.ui_gameStarted ~= 1
     if fresh then
+        -- (the three conditions stay, their effects start from nothing: the game takes those off after a mission won only, so after a lost one the
+        -- next had them twice, and the Volkssturm 8 replacements; found 2026-12-26)
+        bcReset()
         player.ui_mapReset, player.flanking = 1, 0
         player.endLine = W.TYPES[m.type].len
     end
@@ -974,6 +1006,31 @@ function W.pushOn(clock)
     end
 end
 
+-- The Americans' own tanks where the card promises them: the first in a Counterattack, both in a Blitz. Each comes at its second,
+-- or as soon as your squad has that share of the field behind it (a quick squad is through a Blitz in 3 and a half minutes).
+-- They drive in from the end of this field. The game makes them at x 12750 for its own field of 12600 and takes away
+-- whatever stands 500 px past the end line (vehicleCleanup), so on our 10000 they were gone at once (a player's report, 2026-12-26).
+W.SHERMANS = { { at = 90, ground = 0.25 }, { at = 210, ground = 0.5 } }
+function W.shermans(m, count)
+    local n = (m.shermans or 0) + 1
+    local due, front = n <= count and W.SHERMANS[n], 0
+    if not due then return end
+    for _, d in ipairs(player.deployedTroops) do
+        if mine(d) and living(d) then front = math.max(front, d.x) end
+    end
+    if m.clock < due.at and front < player.endLine * due.ground then return end
+    m.shermans = n
+    local before = #player.deployedVehicles
+    spawnPanzer() -- (theirs: a Sherman)
+    if #player.deployedVehicles == before then return end
+    local v = player.deployedVehicles[#player.deployedVehicles]
+    v.x = player.endLine + 300
+    v.targetx, v.operationalTimer = v.x, 1200 -- (it stays for the whole push, as yours do)
+end
+
+-- how long a trench has to be held (the Luftwaffe's doctrine: RELIEVED EARLY)
+function W.minutes(m) return W.TYPES[m.type].minutes - (W.knows and W.knows("RELIEVED EARLY") and 2 or 0) end
+
 function W.second(m)
     local t, level = W.TYPES[m.type], W.LEVELS[m.level]
     m.clock = m.clock + 1
@@ -993,7 +1050,7 @@ function W.second(m)
     end
     if t.minutes then
         player.immobility = -240 -- (standing still is the order: no counterattack for it on top)
-        local total = t.minutes * 60
+        local total = W.minutes(m) * 60
         local all = W.count(m)
         local waves = math.ceil(all / 4)
         local due = 30 + m.waves * (total - 110) / math.max(1, waves - 1)
@@ -1029,23 +1086,24 @@ function W.second(m)
             m.gone = true
             anounceStuff("Their HQ is blown up! Clear the place and hold it")
         end
+        local quick = W.knows and W.knows("QUICK HANDS") -- (the SS's and the Brandenburgers' doctrine)
         for _, d in ipairs(player.deployedTroops) do
             if living(d) and d.health > 10 then
-                if d.faction == "axis" and math.abs(d.x - m.tent) < 500 then guards = guards + 1
+                if d.faction == "axis" and math.abs(d.x - m.tent) < (quick and 250 or 500) then guards = guards + 1
                 elseif mine(d) and math.abs(d.x - m.tent) < 200 and (m.gone or inHQTent(d)) then inside = true end
             end
         end
         m.inside = inside and guards == 0 and m.inside + 1 or 0
         if m.inside == 1 then anounceStuff(m.gone and "Hold this place!" or "Hold the tent!") end
-        if m.inside >= 10 then
+        if m.inside >= (quick and 5 or 10) then
             anounceStuff(m.gone and "The HQ is no more!" or "The HQ is ours!")
             win(m)
         end
     elseif m.type == "drop" then
         player.immobility = -240 -- (the fight is here: no counterattack from the game's far end)
         if W.dropSecond(m) then win(m) end
-    elseif t.tanks and (m.clock == 90 or t.guns and m.clock == 210) then
-        spawnPanzer() -- (theirs: a Sherman)
+    elseif t.tanks then
+        W.shermans(m, t.guns and 2 or 1)
     end
     if t.more and t.more[m.clock] then
         for i = 1, t.more[m.clock] do friend(m.friend, 40 + randNbr(80), 60 + i * 110) end

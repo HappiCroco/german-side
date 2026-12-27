@@ -13,7 +13,7 @@
 -- cam net), so he can sit behind a tree while the others spot. He waits for TURNCOAT.cluster
 -- of your men bunched within TURNCOAT.radius of a seen man; after TURNCOAT.patience s holding
 -- it he spends it on the best spot he has, even a single man (ties: your most experienced).
--- Every man of yours in the circle but the officers and the Sarge goes over: he keeps his gun,
+-- Every man of yours in the circle but the officers, the Sarge and who is under a cam net goes over: he keeps his gun,
 -- gets an Osttruppen name and fights for the Americans as a partisan (tag "volks": the
 -- Resistance militia's look, "French Resistance" on his card, and the game's Volkssturm ways on
 -- that side: he scavenges loot, and 1 in 20 who dies brings four more).
@@ -45,16 +45,21 @@ local function near(a, x, y, r)
     return dx * dx + dy * dy < r * r
 end
 
--- a man of yours the intel can turn: not an officer, not the Sarge (the game spares officers)
-function G.turnable(d)
-    return alive(d) and d.faction == "allied" and d.spec ~= "officer" and d.tag ~= "officer" and d.tag ~= "sarge"
+local function underNet(d)
+    for _, b in ipairs(player.buildings or {}) do
+        if b.name == "camNet" and type(b.x) == "number" and near(d, b.x, b.y, G.TURNCOAT.netRadius) then return true end
+    end
+    return false
 end
 
--- does any American see man d? (under a cam net nobody does)
-function G.seenByEnemy(d, nets)
-    for _, b in ipairs(nets) do
-        if near(d, b.x, b.y, G.TURNCOAT.netRadius) then return false end
-    end
+-- a man of yours the intel can turn: not an officer, not the Sarge (the game spares officers), nor one under a cam net
+-- (owner, 2026-12-26: the net "should also be a counter to the actionable intel"; until then one beside a man they saw went too)
+function G.turnable(d)
+    return alive(d) and d.faction == "allied" and d.spec ~= "officer" and d.tag ~= "officer" and d.tag ~= "sarge" and not underNet(d)
+end
+
+-- does any American see man d?
+function G.seenByEnemy(d)
     for _, e in ipairs(player.deployedTroops) do
         if e.faction == "axis" and alive(e) and near(e, d.x, d.y, tonumber(e.detectRange) or G.TURNCOAT.sight)
             and (type(los2) ~= "function" or los2(e, d)) then
@@ -68,10 +73,6 @@ end
 -- of him (ties: the most experienced). Returns x, y, how many it turns.
 function G.bunchedSpot()
     local T = G.TURNCOAT
-    local nets = {}
-    for _, b in ipairs(player.buildings or {}) do
-        if b.name == "camNet" and type(b.x) == "number" then nets[#nets + 1] = b end
-    end
     local men = {}
     for _, d in ipairs(player.deployedTroops) do
         if G.turnable(d) then men[#men + 1] = d end
@@ -86,7 +87,7 @@ function G.bunchedSpot()
     end
     table.sort(spots, function(p, q) if p.n ~= q.n then return p.n > q.n end return p.xp > q.xp end)
     for _, s in ipairs(spots) do -- best first; the first one the Americans see
-        if G.seenByEnemy(s.man, nets) then return s.man.x, s.man.y, s.n end
+        if G.seenByEnemy(s.man) then return s.man.x, s.man.y, s.n end
     end
     return nil, nil, 0
 end

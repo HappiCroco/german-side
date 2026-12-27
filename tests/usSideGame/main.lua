@@ -161,7 +161,22 @@ function love.load()
         extraMen = extraMen + #player.deployedTroops - n
     end
     say(("in 60 waves: %d medics, %d mortarmen, %d radio operators, %d men more"):format(jobs.medic, jobs.mortar, jobs.radio, extraMen))
-    check(jobs.medic > 12 and jobs.medic < 36 and jobs.mortar > 8 and jobs.mortar < 30 and jobs.radio == 60 and extraMen == 0, "about as often as planned")
+    check(jobs.medic > 12 and jobs.medic < 36 and jobs.mortar <= 3 and jobs.radio == 60 and extraMen == 0, "about as often as planned")
+    -- a shell for a mortarman who is gone: nothing (the game's own crashed)
+    check(pcall(giveMortarAmmo, 987654321, 3), "a shell for a man who is gone does nothing")
+    -- the mortarman: one rifleman in a thousand
+    local rolled, got = randNbr, 0
+    for _ = 1, 20000 do
+        for i = #player.deployedTroops, 1, -1 do if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end end
+        if G.sendSpecialists({ gi(1900, 100) }, 0).mortar then got = got + 1 end
+    end
+    say("mortarmen among 20000 riflemen: " .. got)
+    check(got >= 8 and got <= 40, "one in a thousand: " .. got)
+    for i = #player.deployedTroops, 1, -1 do if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end end
+    local four = { gi(1900, 100), gi(1900, 200), gi(1900, 300), gi(1900, 400) } -- (made with real dice)
+    function randNbr(n) return n == G.MORTARMAN.oneIn and 1 or rolled(n) end
+    check(G.sendSpecialists(four, 0).mortar ~= nil and #G.roleMen("mortar") == 1, "one at a time")
+    randNbr = rolled
     player.currentWave = 9
     for i = 1, 40 do
         local sent = G.sendSpecialists({ gi(1900, 100), gi(1900, 200), gi(1900, 300) }, 0)
@@ -374,7 +389,9 @@ function love.load()
     check(G.crowdTarget() == left or G.crowdTarget() == nil, "your men under the net aren't seen")
     run(40, function() holdFire() if not left.gsAsked then left.health = 6 end return left.gsAsked end)
     check(left.gsAsked, "he goes to a wounded man of yours who was left behind")
-    check(G.givenAway(mine[3]) and G.crowdTarget() ~= nil, "and knows where the others are, net or not")
+    check(not G.givenAway(mine[3]) and (mine[3].flagged or 0) < 25 and G.crowdTarget() ~= mine[3], "but the net keeps the others hidden from him")
+    player.buildings = {}
+    check(G.givenAway(mine[3]) and G.crowdTarget() ~= nil, "torn down, he knows where they are")
     run(31, holdFire)
     check(not G.givenAway(mine[3]), "for half a minute")
 

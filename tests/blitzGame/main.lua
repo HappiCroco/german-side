@@ -220,7 +220,7 @@ function love.load()
         lastQuiet = player.currentWave
     end
     randNbr = realRoll
-    check(firstBlitz == 12 and lastQuiet == 11,"the first blitz of a match: wave " .. tostring(firstBlitz))
+    check(firstBlitz == 12 and lastQuiet == 11,"with every roll coming up, from wave 12: " .. tostring(firstBlitz))
 
     -- real waves at wave 300: blitzes come, none of the game's German ones
     player.currentWave, player.logicalWaveCounter = 300, 300

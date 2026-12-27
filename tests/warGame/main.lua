@@ -257,6 +257,7 @@ function love.load()
         if pilot then pilot.health = m.found and 5000 or pilot.health walk(m.found and 640 or pilot.x) end -- (some seeds shot him on the way)
         if pilot and not m.found then for i = 1, 6 do player.deployedTroops[i].y, player.deployedTroops[i].targety = pilot.y, pilot.y end end
         if m.found then seen.found = true end
+        if m.found and pilot then pilot.pinned = 0 end -- (nobody shoots back for him here: with 5000 health he stayed down for good)
     end, 300)
     check(page == 4 and front == 55 and seen.found, "the pilot brought home: the front at " .. tostring(front))
     page, front = fight("luft", "pilot", function() end, 300)

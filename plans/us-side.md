@@ -86,6 +86,9 @@ enough to upkeep the strength of the US" (owner). Anything that keeps Americans 
 - **Your own officers gave no orders at all since step 1.** Their list (reinforcements, steadying, all-round defence: script_ranks.lua)
   was called G.ORDERS, and script_usOfficers.lua put the American one over it. It is G.OWN_ORDERS now, and tests/orders lets
   60 men fall beside an officer in the full game and counts all three. The match was played without them.
+- **Cam nets are the answer to the men behind the line** (the same day, after 0.24.0, not released yet; owner: "camnets are really useless"):
+  the radio operator, the mortarman, the intelligence officer and the actionable intel can't get at men under a net while it
+  stands (script_camNets.lua, steps.md's last entry). This changes step 4: the officer's questions no longer give netted men away.
 - **Help for the player, the owner's own ideas:** groups line up in a trench, "Stellung beziehen!" and "Waffenausgabe" (steps.md 34).
 - **Not done, on purpose:** the owner found it "a lot of changes" and the mod "really harder". No cap on whom an officer leads (30 men
   in that match) and none on the crowd, which grows with every SS man (2.2 each) however many Americans are still alive. Offered.
@@ -149,7 +152,7 @@ gamble on a man you can't be sure of isn't what you buy a unit for.
 | Who | What changes |
 |---|---|
 | **The crowd** | 15% fewer (17 extra men at most, not 20). Three out of four are 29th, one is Big Red One, with Garands, grease guns, Stens and better aim. |
-| **Blitzes** | 15% fewer men, but every infantry blitz comes with an officer. The first one is certain between waves 12 and 15. |
+| **Blitzes** | 15% fewer men, but every infantry blitz comes with an officer. None is certain (until 2026-12-27 the first came between waves 12 and 15). |
 | **Officers** | More of them: one often comes with a big army's extra men, two at a time at most (more in a blitz). Three orders of our own in place of the game's five random ones, below. |
 | **Rangers** | They no longer turn your artillery. ("Rangers lead the way", steadier men round a Ranger, is gone since 2026-12-26: above.) |
 | **Paratroopers** | The campaign's airborne save: one bullet in five that should hit does nothing, "All The Way!!" (our odds; the campaign's are 10%, and 10 more for each war won). Not shells, not tanks. Not your Fallschirmjäger. |
@@ -199,7 +202,7 @@ radio operator and two MPs stay in it.
 - No new one for 10 waves after that.
 - The engineers also build a mortar pit for the mortarman and a cam net for the headquarters.
 - The intelligence officer questions wounded men of yours left near him: then the Americans see all your men around there for
-  30 seconds, under cam nets too.
+  30 seconds, but not those under a cam net (they did until after 0.24.0).
 
 ## Step 5: the sky
 

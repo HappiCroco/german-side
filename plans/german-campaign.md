@@ -188,8 +188,11 @@ dozens of missions and grows, so Classic's +90 for the SS would never stop payin
 
 **The game already does half of this.** A man can call support if he is a signaller *or stands in an HQ tent*
 (ai.lua 6124, inHQ urb_engine.lua 43788), and the game never asks whose tent it is. The tents on campaign maps are
-that same kind of tent (createTent, mapBuild.lua 5248). So today, if a tent happens to be on the map, walking into it
-works. What's missing is that most maps have no tent (often a 20% chance), nobody guards it, and nothing tells you.
+that same kind of tent (createTent, mapBuild.lua 5248). What's missing is that most maps have no tent (often a 20%
+chance), nobody guards it, and nothing tells you. (Corrected 2026-12-26: this said that walking into one works today. It
+never did: the game accepts his call, but in a campaign only a radio man has buttons to start one. The owner noticed.
+Since then: right click the tent, script_hqCalls.lua. The SS and the Brandenburgers both get the Americans' own support there, on the
+Americans, by the owner's word, so the table below is only the old plan: the SS call no German support from it, and nobody notices yet.)
 
 What German Side would add:
 1. **Always one US HQ** on the map for these two formations, deep in the enemy half, marked once a man sees it.
@@ -515,7 +518,8 @@ rifle, nobody gives orders; so compare the rows, don't read them as a battle):
 | 8 Americans, one role doubled | 5.4 of 6 | 85% |
 
 - **Friends, not a bigger squad.** Four friends do more than two more men of yours. Eight win the fight for you.
-- **No doubling penalty.** The game's skillCreep (urb_engine.lua 40182): two of one role = +4 aim and +16 health for every
+- **No doubling penalty.** *(Never built: found 2026-12-26, the penalty is still on in the solo German campaign. The owner now likes it as the
+  Wehrmacht's own trait, `tools/campaignTreePreview`.)* The game's skillCreep (urb_engine.lua 40182): two of one role = +4 aim and +16 health for every
   enemy. SS and Brandenburgers have five roles for six men: they must double one.
 - **Missions with the line** (most): 12-15 Americans in groups of 3-5, not 30 strewn about; 4-6 friends near you. They hold or
   go forward with you, and are not yours to order.

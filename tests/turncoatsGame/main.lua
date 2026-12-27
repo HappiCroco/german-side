@@ -76,6 +76,18 @@ function love.load()
     player.buildings[#player.buildings + 1] = { name = "camNet", x = 625, y = 325 }
     G.updateIntelCarriers(1)
     check(carrier.actionableIntel == 1, "under a cam net: he keeps it")
+    -- half of them under it, a man they see right beside it: he goes over, the ones under the net don't
+    local net = player.buildings[#player.buildings]
+    net.x = 560 -- (hides those up to x 660, not the bait)
+    local bait = men[#men]
+    bait.x, bait.y, carrier.gsIntelHeld = 670, 325, G.TURNCOAT.patience
+    check(G.updateIntelCarriers(1) == 1 and bait.gsTurned, "a man beside the net: the intel goes on him")
+    local hidden = 0
+    for _, d in ipairs(men) do if d.gsTurned and d ~= bait then hidden = hidden + 1 end end
+    check(hidden == 0, "nobody under the net goes over with him: " .. hidden)
+    bait.faction, bait.tag, bait.gsTurned, bait.playerControlled = "allied", "grunt", nil, 1
+    place(men, 25)
+    carrier.actionableIntel = 1
     table.remove(player.buildings)
 
     -- seen by the spotter: the carrier uses it from 4400 px away
