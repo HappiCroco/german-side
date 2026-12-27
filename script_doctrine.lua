@@ -356,16 +356,11 @@ function giveXp(d, xp, ...)
     if mine(d) and type(xp) == "number" and W.knows("BATTLE HARDENED") then xp = xp * OLD end
     return vanillaGiveXp(d, xp, ...)
 end
--- DROP AND ROLL (BURN seconds alight at most), FULL CANTEENS (CALM seconds without a hit, then SIP health a second) and LISTENING POST
-local BURN, CALM, SIP, EARS = 2, 5, 2, 500
+-- DROP AND ROLL (every second alight, ROLL % that he is out; "out after 2 seconds" was "way too strong", the owner the same day), FULL CANTEENS (CALM seconds without a hit, then SIP health a second) and LISTENING POST
+local ROLL, CALM, SIP, EARS = 33, 5, 2, 500
 local function care(d, roll, drink)
-    if roll and (tonumber(d.onFire) or 0) > 0 and (tonumber(d.health) or 0) > 0 then
-        d.gsBurn = (tonumber(d.gsBurn) or 0) + 1
-        if d.gsBurn >= BURN then
-            d.onFire, d.gsBurn, d.state, d.pinned, d.stateTimer, d.targetx, d.targety = 0, nil, "idle", 0, 0, d.x, d.y
-        end
-    else
-        d.gsBurn = nil
+    if roll and (tonumber(d.onFire) or 0) > 0 and (tonumber(d.health) or 0) > 0 and randNbr(100) <= ROLL then
+        d.onFire, d.state, d.pinned, d.stateTimer, d.targetx, d.targety = 0, "idle", 0, 0, d.x, d.y
     end
     local health = tonumber(d.health) or 0
     d.gsCalm = health >= (tonumber(d.gsHealth) or health) and (tonumber(d.gsCalm) or 0) + 1 or 0

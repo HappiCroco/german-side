@@ -68,7 +68,7 @@ M.GENERIC = {
         { "GOOD MEDIC", "on", "Your medic heals twice as fast.", "spec_medic" },
         { "SCHNAPPS", "act", "Everybody's morale is full again.", "loot_beer:1.2", uses = 2 },
         { "LUCKY CHARM", "on", "Every man has one veterancy save more in every mission.", "perk_3", cost = 4 }, -- (as good as 2 more friends: plans/doctrine.md)
-        { "DROP AND ROLL", "on", "A man on fire throws himself down and is out after 2 seconds.", "smoke", cost = 3 } },
+        { "DROP AND ROLL", "on", "A man on fire rolls: every second, a 33% chance that he is out.", "smoke", cost = 3 } },
     { at = 45, name = "GROUND",
         { "GOOD BOOTS", "on", "Everybody runs 15% faster.", "loot_sock:1.2" },
         { "DIG IN", "act", "The squad digs foxholes where it stands.", "tobrukBuild", uses = 1 },

@@ -556,11 +556,15 @@ function love.load()
         place()
         local a = T()[2]
         -- DROP AND ROLL
-        a.onFire = 1
-        Doc.second(m)
-        check(a.onFire == 1, "still alight after 1 second")
-        Doc.second(m)
-        check(a.onFire == 0, "DROP AND ROLL: out after 2")
+        local seconds, first = 0, 0
+        for _ = 1, 300 do
+            a.onFire, a.health = 1, a.maxHealth
+            local n = 0
+            repeat n = n + 1 Doc.second(m) until a.onFire == 0 or n >= 100
+            seconds, first = seconds + n, first + (n == 1 and 1 or 0)
+        end
+        check(seconds / 300 > 2.4 and seconds / 300 < 3.7 and first / 300 > 0.24 and first / 300 < 0.43,
+            ("DROP AND ROLL: out after %.1f seconds on average, %.0f%% in the first"):format(seconds / 300, first / 3))
         -- FULL CANTEENS
         a.health = a.maxHealth - 20
         a.gsHealth, a.gsCalm = nil, 0
