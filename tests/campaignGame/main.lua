@@ -180,7 +180,9 @@ function love.load()
     check(onDisk().gsOtherCampaign.gainz == 4 and onDisk().gainz == 1, "saved, the American war where it was")
     menu_backButton()
     frames(2)
-    check(menuPage == 1, "back on the main menu")
+    check(menuPage == 6, "back on the war's pages, page " .. tostring(menuPage))
+    menuPage = 1
+    frames(2)
 
     -- ---------------------------------------------------------------- the other side and back
     check(choose("us") and player.maxWave == 42, "back to the American campaign")

@@ -102,7 +102,7 @@ function Doc.points(p)
     local book, spent = Doc.book(p), 0
     if not book then return 0, 0, 0, M.CAP end
     for _, n in ipairs(Doc.mapOf(p).nodes) do if book.has[n.name] and n.built then spent = spent + n.cost end end
-    return book.earned - spent, spent, book.earned, Doc.most(p.gsWar)
+    return math.max(0, book.earned - spent), spent, book.earned, Doc.most(p.gsWar) -- (never under 0: a step can cost more than when he learned it)
 end
 
 -- what a mission brings: LESSONS LEARNED and VOLUNTEERS among it
@@ -190,6 +190,32 @@ function Doc.giveBack(name)
     player.gsWar.doctrine.has[name] = nil
     if W.on() and not W.wait() or not W.on() and not G.coopWar.wait(player, true) then -- (the day)
         player.gsWar.doctrine.has[name] = true
+        return false, "Not now"
+    end
+    Doc.fit()
+    Doc.save()
+    return true
+end
+
+-- everything at once, for the one day (owner, 2026-12-27: "instead of having to go one by one")
+function Doc.learnedAny()
+    local book = Doc.book(player)
+    return book ~= nil and next(book.has) ~= nil
+end
+function Doc.stays() -- why not, or nil
+    if not Doc.learnedAny() then return "Nothing learned" end
+    if player.ui_gameStarted == 1 or player.gsWar.mission or player.gsWar.over then return "Not now" end
+    return nil
+end
+function Doc.reset()
+    local book = mayLearn() and Doc.book(player)
+    if not book then return false, "No war" end
+    local why = Doc.stays()
+    if why then return false, why end
+    local was = book.has
+    book.has = {}
+    if W.on() and not W.wait() or not W.on() and not G.coopWar.wait(player, true) then -- (the day)
+        player.gsWar.doctrine.has = was
         return false, "Not now"
     end
     Doc.fit()

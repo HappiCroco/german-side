@@ -1,6 +1,6 @@
 # The doctrine: a map of perks for every unit of the German campaign
 
-**Status (2026-12-27): all nine units are built, and it works in co-op. Not released.** The page, the points, the 32 general steps, the actions in
+**Status (2026-12-27): all nine units are built, and it works in co-op. Released in 0.25.0.** The page, the points, the 32 general steps, the actions in
 battle, the command abilities' numbers and every unit's own 36. Co-op: script_doctrineCoop.lua (each player's own map, on the host; the lobby's DOCTRINE tab;
 HQ tent calls), tested by mnb-coop/tests/doctrinetest (nine pairs, every action) and in the real window for one player; not by two real players.
 The owner saw the map for the SS ("holy shit, that's pretty good") and asked for the rest: "spend some time thinking on the benefits, perks, the amount of
@@ -33,10 +33,10 @@ points, the balancing".
 
   | THE WAR | COVER | SUPPLY | FIRST AID |
   |---|---|---|---|
-  | LESSONS LEARNED: 1 point for a lost mission | KEEP LOW: cover saves yours 15% more | FIELD POST: a parcel at the start (health, morale, sight, XP or speed, for good) | TOURNIQUETS: no bleeding for a minute |
+  | LESSONS LEARNED: 1 point for a lost mission | FRESH CLIP: reload in 3 seconds, not 6 | FIELD POST: a parcel at the start (health, morale, sight, XP or speed, for good) | TOURNIQUETS: no bleeding for a minute |
   | SQUAD LEADER: a third more hits near the officer | BARBED WIRE (action, 2): 3 pieces in a line | FULL POCKETS: 1 dead American in 5 leaves something | GOOD MEDIC: heals twice as fast |
   | VOLUNTEERS: 1 point more for HARD and VERY HARD | STEEL CORES: cover saves theirs 20% less | STICK GRENADES: three men, one each | SCHNAPPS (action, 2): morale full |
-  | ONE MORE TIME (3 points): every shared action once more | FRESH CLIP: reload in 3 seconds, not 6 | FIRST AID KIT: one man, gets a fallen man up | LUCKY CHARM (4 points): a veterancy save more |
+  | ONE MORE TIME (3 points): every shared action once more | KEEP LOW (the last of its four: 5 points to reach; 90% in a trench was too much for 1): cover saves yours 15% more | FIRST AID KIT: one man, gets a fallen man up | LUCKY CHARM (4 points): a veterancy save more |
 
   They thought of calling the green circle BASIC TRAINING instead of EVERY UNIT ("General tactics, basic teaching"), took it back, and then had the words
   taken off the map altogether; the list at the left and the card still say it.

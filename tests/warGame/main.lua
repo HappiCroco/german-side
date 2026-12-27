@@ -172,7 +172,8 @@ function love.load()
         end
         menu_backButton()
         frames(2)
-        check(menuPage == 1, kind .. ": back on the main menu, page " .. menuPage)
+        check(menuPage == 6 and germanSide.warPages.view == "war", kind .. ": back on the next three missions, page " .. menuPage)
+        menuPage = 1
         return result, player.gsWar.front
     end
     local function walk(x) for i = 1, 6 do local d = player.deployedTroops[i] d.x, d.targetx = x, x end end

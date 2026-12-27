@@ -1024,7 +1024,9 @@ return function(T)
         T.shot("won")
         clickOn("menu_back")
         rested()
-        check(menuPage == 1, "back on the main menu")
+        check(menuPage == 6 and germanSide.warPages.view == "war", "back on the next three missions")
+        menuPage = 1
+        rested()
         T.move(640, 600)
         T.shot("main-menu-german")
         clickOn("menu_campaign")
@@ -1121,7 +1123,7 @@ return function(T)
             check(W.knows(name), "LEARN IT: " .. name)
         end
         for _, name in ipairs({ "DRILL", "GET UP!", "BANDAGES", "GOOD BOOTS", "DIG IN", "SMOKE", "SPARE MAGAZINES", "RAPID FIRE", "QUICK ORDERS", "RUNNER", "SCOUT REPORT", "BIG PLANS",
-            "KEEP LOW", "BARBED WIRE", "TOURNIQUETS", "SCHNAPPS" }) do learn(name) end
+            "FRESH CLIP", "BARBED WIRE", "TOURNIQUETS", "SCHNAPPS" }) do learn(name) end
         T.move(640, 690)
         T.shot("doctrine-learned")
         view.x, view.y, view.zoom, view.pick = 0, 24, 0.8, nil

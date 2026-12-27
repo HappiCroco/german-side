@@ -267,6 +267,93 @@ local function withCards(plain)
 end
 drawState0, drawState1 = withCards(drawState0), withCards(drawState1)
 
+-- ---------------------------------------------------------------- the other war, from where you are
+-- Beside the button back, on the missions, the doctrine, the Squad and the Career: whose war this is, and an arrow either
+-- side to the next of the wars under way (owner, 2026-12-27). The name leads to CHOOSE YOUR UNIT, where one is started.
+local SWITCH = { prev = { 254, 673, 34, 39 }, name = { 290, 673, 200, 39 }, next = { 492, 673, 34, 39 } }
+P.SWITCH = SWITCH
+
+-- not in a co-op room: its pages have their own way back, and another war there would change the save under the room
+local function alone()
+    local coop = rawget(_G, "mnbCoop")
+    return not (type(coop) == "table" and type(coop.net) == "table" and coop.net.role ~= "offline")
+end
+
+local function switcherShown()
+    if not (tabbed() and alone()) then return false end
+    if menuPage == 6 then return P.view == "war" or P.view == "doctrine" end
+    return menuPage == 3 or menuPage == 2
+end
+
+local function wars()
+    local list = {}
+    for _, u in ipairs(W.UNITS) do if warOf(u.id) then list[#list + 1] = u.id end end
+    return list
+end
+
+local function drawSwitcher()
+    local id, alone = player.gsUnit or "wehr", #wars() < 2
+    UI.button(SWITCH.prev[1], SWITCH.prev[2], SWITCH.prev[3], SWITCH.prev[4], "<", nil, alone)
+    UI.button(SWITCH.next[1], SWITCH.next[2], SWITCH.next[3], SWITCH.next[4], ">", nil, alone)
+    local x, y, w, h = unpack(SWITCH.name)
+    UI.button(x, y, w, h, "")
+    local img, left = P.portrait(id), 6
+    if img then
+        local s = (h - 6) / img:getHeight()
+        g.setColor(1, 1, 1, 1)
+        g.draw(img, x + 4, y + 3, 0, s, s)
+        left = 10 + math.ceil(img:getWidth() * s)
+    end
+    local name, size = W.unitOf().name, 19
+    while size > 12 and font(size):getWidth(name) > w - left - 6 do size = size - 1 end
+    local f = font(size)
+    text(name, x + left, y + (h - f:getHeight()) / 2, w - left - 4, f, inside(x, y, w, h) and white or UI.cream, "center")
+end
+
+-- the war `step` places on: the same page, that unit's
+function P.turn(step)
+    local list, at = wars(), 1
+    for i, id in ipairs(list) do if id == (player.gsUnit or "wehr") then at = i end end
+    local id = list[(at - 1 + step) % #list + 1]
+    local page, view = menuPage, P.view
+    if #list < 2 or not W.choose(id) then return false end
+    P.pick = id
+    if player.ui_gameStarted ~= 1 then
+        W.begin()
+        W.leave()
+        ProfileStore.save("saveMNB3.lua", player)
+    end
+    if page == 3 then
+        menu_squadButton()
+    elseif page == 2 then
+        menu_careerButton()
+    elseif view == "doctrine" then
+        P.doctrine.open()
+        show("doctrine")
+    else
+        P.open()
+    end
+    P.since = love.timer.getTime()
+    buttons = {}
+    return true
+end
+
+local plainBack = Chrome.back
+function Chrome.back(label, ...)
+    -- (the game's own pages of a war lead back to its units, not out of it: menu_backButton below)
+    if not label and tabbed() and alone() and menuPage ~= 6 then label = "BACK TO UNITS" end
+    local results = { plainBack(label, ...) }
+    if switcherShown() then drawSwitcher() end
+    return unpack(results)
+end
+
+-- (the Options page draws its button back from its own list, not through Chrome.back)
+local plainButton = UI.button
+function UI.button(x, y, w, h, words, ...)
+    if words == "RETURN TO MNB" and menuPage == 8 and tabbed() and alone() then words = "BACK TO UNITS" end
+    return plainButton(x, y, w, h, words, ...)
+end
+
 local plainHeader = Chrome.header
 function Chrome.header(...)
     local results = { plainHeader(...) }
@@ -508,6 +595,23 @@ function menu_campaignButton(...)
     return unpack(results)
 end
 
+-- The game's button back leads to the main menu. From the war's Squad, Career and Options it leads to its units, and
+-- from a mission's report (4) or a lost squad (5) to the next three missions (owner, 2026-12-27).
+local vanillaBack = menu_backButton
+function menu_backButton(...)
+    local from = menuPage
+    local inWar = (from == 2 or from == 3 or from == 7 or from == 8) and tabbed()
+    local results = { vanillaBack(...) }
+    if menuPage ~= 1 or not alone() then return unpack(results) end
+    if inWar then
+        menu_campaignButton()
+        if menuPage == 6 then show("units") end
+    elseif (from == 4 or from == 5) and player.gameState ~= 0 and player.gameType == 0 and W.on() and W.started(player) then
+        menu_campaignButton()
+    end
+    return unpack(results)
+end
+
 -- ---------------------------------------------------------------- the main menu
 -- its strip is the front, in a German campaign
 local PLACES = { { 1, "OMAHA" }, { 85, "BREST" }, { 163, "RHINE" }, { 232, "COLOGNE" }, { 333, "BERLIN" } }
@@ -604,11 +708,30 @@ if menu and menu.buttons and menu.activate then
         elseif tabbed() then
             for _, t in ipairs(tabRects()) do register(t.x, 0, t.w, 73, "gsTab_" .. t.id) end
         end
+        if switcherShown() then
+            P.portrait(player.gsUnit or "wehr") -- (made here: inside a page's frame it would come out empty)
+            for _, id in ipairs({ "prev", "name", "next" }) do
+                local x, y, w, h = unpack(SWITCH[id])
+                register(x, y, w, h, "gsWarTurn_" .. id)
+            end
+        end
         return unpack(results)
     end
     function menu.activate(id, ...)
         local which, tab = tostring(id):match("^gsWarSide_(%a+)$"), tostring(id):match("^gsTab_(%a+)$")
-        if which then
+        local turn = tostring(id):match("^gsWarTurn_(%a+)$")
+        if turn then
+            if love.timer.getTime() - P.since < 0.25 then return end
+            if turn == "name" then
+                changeName = 0
+                if menuPage ~= 6 then menu_campaignButton() end
+                show("units")
+                P.pick = player.gsUnit or "wehr"
+            elseif not P.turn(turn == "next" and 1 or -1) then
+                return
+            end
+            return menu.selectSound()
+        elseif which then
             if P.side(which) == false then return end
             return menu.selectSound()
         elseif tab then

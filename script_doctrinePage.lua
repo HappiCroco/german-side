@@ -92,6 +92,7 @@ Page.view = view
 local VX, VY = 640, 400 -- the map's middle on the screen
 local CARD, LEARN = { 1004, 96, 260, 420 }, { 1020, 458, 228, 44 }
 local SIDE, MINI = { 16, 92, 178, 476 }, { 16, 574, 178, 92 }
+local RESET = { 532, 673, 220, 39 } -- (beside the war's switcher; a second click within 4 seconds does it)
 
 function Page.open()
     local map = Doc.mapOf(player)
@@ -111,7 +112,7 @@ local function clampView()
 end
 local function on(b, mx, my) return mx >= b[1] and mx < b[1] + b[3] and my >= b[2] and my < b[2] + b[4] end
 local function overPanel(mx, my)
-    return my < 82 or my > 668 and mx < 254 or on(SIDE, mx, my) or on(MINI, mx, my) or view.pick and on(CARD, mx, my)
+    return my < 82 or my > 668 and mx < (Page.coop and Page.coop() and 254 or 530) or on(SIDE, mx, my) or on(MINI, mx, my) or on(RESET, mx, my) and Doc.learnedAny() or view.pick and on(CARD, mx, my)
 end
 local function nodeAt(mx, my)
     for _, n in ipairs(Doc.mapOf(player).nodes) do
@@ -168,12 +169,20 @@ end
 function Page.buttons(register)
     register(38, 673, 208, 39, "menu_back")
     register(0, 82, 1280, 586, "gsDoctrine_map")
-    register(254, 668, 1026, 52, "gsDoctrine_map") -- (beside the button back)
+    local from = Page.coop and Page.coop() and 254 or 530 -- (the war's switcher stands beside the button back)
+    register(from, 668, 1280 - from, 52, "gsDoctrine_map")
 end
 
 function Page.click(mx, my)
     if hold and hold.moved then hold = nil return end
     local n = view.pick
+    if on(RESET, mx, my) and Doc.learnedAny() then
+        if Doc.stays() then return false end
+        if not (view.sure and love.timer.getTime() - view.sure < 4) then view.sure = love.timer.getTime() return true end
+        view.sure, view.pick, view.why = nil, nil, nil
+        return (Doc.reset())
+    end
+    view.sure = nil
     if n and on(LEARN, mx, my) then
         local ok, why
         if Doc.state(n) == "on" then ok, why = Doc.giveBack(n.name) else ok, why = Doc.learn(n.name) end
@@ -450,6 +459,10 @@ function Page.draw(bare) -- (bare: the co-op's tab, which has its own bar; the w
     UI.rect(1264 - wide - 20, 679, wide + 20, 28, ink, 190)
     text(words, 1254 - wide, 684, 700, font(14, true), UI.cream)
     Chrome.back(bare or "BACK TO MISSIONS")
+    if Doc.learnedAny() then
+        local sure = view.sure and love.timer.getTime() - view.sure < 4
+        UI.button(RESET[1], RESET[2], RESET[3], RESET[4], sure and "SURE? COSTS A DAY" or "RESET ALL STEPS", sure and "red" or nil, Doc.stays() ~= nil)
+    end
 end
 
 -- ---------------------------------------------------------------- in battle: the second page of the command abilities

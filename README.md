@@ -15,10 +15,13 @@ ambush on a convoy, the Feldgendarmerie a roadblock, the Luftwaffe a downed pilo
 Brandenburgers and Fallschirmjäger a line of bunkers, an American HQ or a paradrop into the middle of them. Winning holds the front or pushes it back, losing moves it
 toward Berlin. A hard mission won counts as two patrols for your men's medals, a very hard one as three. You can ask for
 three others, for a day and some ground.
+Once you have more than one war going, the arrows beside the back button (Campaign, Doctrine, Squad, Career) switch
+between them.
 **The doctrine:** missions you win bring points, more for harder ones. On the DOCTRINE tab you spend them on a map of steps:
 bonuses that always work, and actions like digging in, smoke or a barrage. In battle, click the crossed swords beside your
 command abilities and the actions take their place; the dots under one are how often it still works in this mission. You
-can't learn them all in one war, and the more you learn, the more Americans come. The green circle in the middle has 32
+can't learn them all in one war, and the more you learn, the more Americans come. RESET ALL STEPS gives every point
+back, for one day at the front. The green circle in the middle has 32
 steps for every unit; the red ring round it holds each unit's own 36: the Volkssturm (nails,
 barricades, a tent that moves, a gun of 1918, more neighbours), the SS (charges, a flamethrower, a Panzerschreck, bunkers that
 change hands), the Fallschirmjäger (jump into any mission, a second plane, men who get up again), the Brandenburgers (hold
