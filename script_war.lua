@@ -158,6 +158,13 @@ end
 local vanillaSpecClick = specClick
 function specClick(spec, ...)
     if not W.roleAllowed(spec) then return end
+    -- (a player asked for a medic and got an officer, 2026-12-27; never reproduced: the log says what was pressed, and where)
+    if love.mouse and player.gameState == 0 then
+        local mx, my = love.mouse.getPosition()
+        local unit = roleUnit()
+        print(("[germanSide] role %s for a man of %s: mouse %d,%d camera %d,%d"):format(tostring(spec), unit and unit.id or "?", mx, my,
+            tonumber(player.screenx) or 0, tonumber(player.screeny) or 0))
+    end
     return vanillaSpecClick(spec, ...)
 end
 

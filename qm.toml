@@ -61,7 +61,7 @@
 # Needs no other mod. The mod.json id is german-side (the registry wants lowercase ids);
 # the Lua global and the module names stay germanSide.
 [manifest]
-version = "0.27.0"
+version = "0.28.0"
 priority = 25
 
 [publish]

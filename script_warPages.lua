@@ -469,19 +469,42 @@ local function warPage()
         local n = G.doctrine.pays(player, level, true)
         return ", " .. n .. (n == 1 and " POINT" or " POINTS")
     end)
-    local plans = W.knows("BIG PLANS") and type(war.next) == "table"
-    text("Your men drill a day: XP. They gain ground.", 560, plans and 690 or 683, 392, font(16, true), UI.cream, "right")
-    if plans then
-        local names = {}
-        for i, m in ipairs(war.next) do names[i] = W.TYPES[m.type].name .. " (" .. W.LEVELS[m.level].name .. ")" end
-        text("TOMORROW: " .. table.concat(names, ", "), 262, 667, 690, font(16), UI.brass, "right")
-    end
+    text("Your men drill a day: XP. They gain ground.", 560, 683, 392, font(16, true), UI.cream, "right")
     UI.button(968, 673, 274, 39, "ASK FOR OTHERS")
 end
 
 -- ---------------------------------------------------------------- the briefing after it
 -- The game's own page with the mission's orders for its own (they are the 29th's), and our header.
 local plainButtons, plainDraw, plainActivate = Campaign.buttons, Campaign.draw, Campaign.activate
+
+-- BIG PLANS (script_doctrine.lua): the two conditions offered, at the foot of the orders
+local function planBox(i) return 668 + (i - 1) * 78, 414, 70, 66 end
+local function plans() return G.doctrine and G.doctrine.plans and G.doctrine.plans(W.mission()) or nil end
+local function drawPlans()
+    local two, m = plans(), W.mission()
+    if not two then return end
+    text("BIG PLANS: PICK ONE", 460, 438, 196, font(17), UI.brass, "right")
+    local over
+    for i, id in ipairs(two) do
+        local x, y, w, h = planBox(i)
+        local on, hot = m.plan == id, inside(x, y, w, h)
+        UI.rect(x, y, w, h, black)
+        local img = rawget(_G, "cond" .. id)
+        if img then
+            g.setColor(1, 1, 1, on and 1 or 0.55)
+            g.draw(img, x + 3, y + 3, 0, (w - 6) / img:getWidth(), (h - 6) / img:getHeight())
+            g.setColor(1, 1, 1, 1)
+        end
+        UI.frame(x, y, w, h, (on or hot) and UI.brass or UI.edge)
+        if on then UI.frame(x + 1, y + 1, w - 2, h - 2, UI.brass) UI.rect(x, y + h, w, 4, UI.brass) end
+        if hot then over = id end
+    end
+    if over then
+        UI.panel(300, 236, 528, 166, steel, UI.brass)
+        text(tostring(rawget(_G, "conditionTitle_" .. over) or ""), 318, 248, 492, font(22), white)
+        text(tostring(rawget(_G, "conditionText_" .. over) or ""), 318, 282, 492, font(16, true), UI.cream)
+    end
+end
 
 local function briefing()
     local m = W.mission()
@@ -505,12 +528,19 @@ local function briefing()
     if not ok then error(err, 0) end
     drawTabs() -- (again: the page wrote its own date and progress over the bar)
     if player.ui_gameStarted ~= 1 then UI.button(968, 668, 274, 46, "MOVE OUT!", "red") end
+    drawPlans()
     local back = player.ui_gameStarted == 1 and "BACK TO UNITS" or "BACK TO MISSIONS"
     Chrome.back(back)
 end
 
 function Campaign.buttons(...)
-    if not ours() or P.view == "brief" then return plainButtons(...) end
+    if not ours() then return plainButtons(...) end
+    if P.view == "brief" then
+        if player.ui_gameStarted ~= 1 and plans() then
+            for i = 1, 2 do local x, y, w, h = planBox(i) register(x, y, w, h, "gsWarPlan_" .. i) end
+        end
+        return plainButtons(...)
+    end
     if P.view == "doctrine" then return P.doctrine.buttons(register) end
     register(38, 673, 208, 39, "menu_back")
     if P.view == "units" then
@@ -541,8 +571,12 @@ function Campaign.activate(id, ...)
     if love.timer.getTime() - P.since < 0.35 then return false end
     if id == "gsDoctrine_map" then return P.doctrine.click(love.mouse.getPosition()) end
     if id == "menu_back" and P.view == "doctrine" then return P.open() end
-    local unit = id:match("^gsWarUnit_(%a+)$")
-    if unit then
+    local unit, plan = id:match("^gsWarUnit_(%a+)$"), tonumber(id:match("^gsWarPlan_(%d)$"))
+    if plan then
+        local two = plans()
+        if not two or player.ui_gameStarted == 1 then return false end
+        W.mission().plan = two[plan]
+    elseif unit then
         P.pick = unit
     elseif id == "gsWarStart" then
         if not W.choose(P.pick) then return false end

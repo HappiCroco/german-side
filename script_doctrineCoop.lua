@@ -232,6 +232,7 @@ local function frame(own, seat)
     if type(own.used) ~= "table" then return end
     G.hqCalls.take()
     Doc.aimed(own)
+    if W.knows("STEADY HANDS") then Doc.steady() end
     for _, fn in ipairs(Doc.hooks.frame) do fn(own) end
     if type(entry(seat).m.air) == "table" then W.inTheAir(own) end -- (his squad jumps: script_doctrineKit.lua K.jump)
 end
@@ -395,7 +396,7 @@ local WRAPS = {
     exploDamageCheck = function(d) return owner(d) end, blastSave = function(d) return owner(d) end, death = function(d) return owner(d) end,
     giveXp = function(d) return owner(d) end, slowedDown = function(d) return owner(d) end, soldierAI = function(d) return owner(d) end,
     zooking2 = function(d) return owner(d) end, zooking3 = function(d) return owner(d) end, destroyClosestEntanglement = function(d) return owner(d) end,
-    savedByCover = either, cqc = either,
+    savedByCover = either, cqc = either, bcDetectBonus = function(d) return owner(d) end,
     soldierHit = function(a, b) return either(troop(a), troop(b)) end, soldierMissed = function(a, b) return either(troop(a), troop(b)) end,
     soldierHit2 = function(_, i) return owner(nth(i)) end,
     weaponFiring = function(i) return owner(nth(i)) end, throwFrag = function(i) return owner(nth(i)) end, throwAtGrenade = function(i) return owner(nth(i)) end,

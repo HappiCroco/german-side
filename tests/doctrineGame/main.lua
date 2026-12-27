@@ -62,7 +62,7 @@ function love.load()
             check(k.kind ~= "act" or not k.uses or k.uses >= 1 and k.uses <= 3, u.id .. ": " .. k.name .. " " .. tostring(k.uses))
             check(k.kind == "trait" or #k.from > 0, u.id .. ": " .. k.name .. " is reached from somewhere")
         end
-        check(n == 68 and points == 179 and map.total == 179, u.id .. ": " .. n .. " steps, " .. points .. " points")
+        check(n == 76 and points == 204 and map.total == 204, u.id .. ": " .. n .. " steps, " .. points .. " points")
         local everybodys, names, close = 0, 0, 1e9
         for i, k in ipairs(map.nodes) do
             local out = math.sqrt(k.x ^ 2 + k.y ^ 2)
@@ -71,7 +71,7 @@ function love.load()
             for j = 1, i - 1 do close = math.min(close, math.sqrt((k.x - map.nodes[j].x) ^ 2 + (k.y - map.nodes[j].y) ^ 2)) end
         end
         for _ in pairs(map.byName) do names = names + 1 end
-        check(everybodys == 32 and map.root.own, u.id .. ": 32 steps are everybody's, the rest its own: " .. everybodys)
+        check(everybodys == 40 and map.root.own, u.id .. ": 40 steps are everybody's, the rest its own: " .. everybodys)
         check(names == #map.nodes, u.id .. ": no two steps have the same name")
         check(close > 95, u.id .. ": no two stand on each other: " .. math.floor(close))
         seen[u.id] = true
@@ -160,10 +160,10 @@ function love.load()
     for at in pairs(first) do for i = 1, 4 do Doc.learn(map.group[at][i].name) end end
     local n = 0
     for _, k in ipairs(map.nodes) do if k.kind ~= "trait" and W.knows(k.name) then n = n + 1 end end
-    check(n == 16 and select(2, Doc.points()) == 28, "16 of them: " .. n .. " for " .. select(2, Doc.points()))
+    check(n == 16 and select(2, Doc.points()) == 29, "16 of them: " .. n .. " for " .. select(2, Doc.points()))
     -- a war from the first day, with the step that is no more: its points are free, and a gun that couldn't jam can again
     player.gsWar.doctrine.has["CLEAN GUNS"], T()[3].weapon.gsJam, T()[3].weapon.jam = true, 8, 0
-    check(select(2, Doc.points()) == 28, "CLEAN GUNS costs nothing any more")
+    check(select(2, Doc.points()) == 29, "CLEAN GUNS costs nothing any more")
     frames(20)
     check(T()[3].weapon.jam == 8 and not T()[3].weapon.gsJam, "his gun jams as it did: " .. tostring(T()[3].weapon.jam))
     player.gsWar.doctrine.has["CLEAN GUNS"] = nil
@@ -178,7 +178,7 @@ function love.load()
     local next3 = kinds(player.gsWar.next)
     P.show("war")
     press("gsWarWait")
-    check(kinds(player.gsWar.offers) == next3 and kinds(player.gsWar.next) ~= "" and #player.gsWar.next == 3, "BIG PLANS told the truth: " .. next3)
+    check(kinds(player.gsWar.offers) == next3 and kinds(player.gsWar.next) ~= "" and #player.gsWar.next == 3, "tomorrow's missions are today's: " .. next3)
     for _, m in ipairs(player.gsWar.offers) do check(math.abs(m.map - player.gsWar.front) < 25, "at today's front: " .. m.map .. ", " .. player.gsWar.front) end
 
     -- ---------------------------------------------------------------- a mission with all of it
@@ -418,7 +418,7 @@ function love.load()
     P.show("units")
     press("gsWarUnit_wehr")
     press("gsWarStart")
-    check(W.knows("DIG IN") and select(2, Doc.points()) == 28, "back with the Wehrmacht: all still learned")
+    check(W.knows("DIG IN") and select(2, Doc.points()) == 29, "back with the Wehrmacht: all still learned")
     check(ProfileStore.save(SLOT, player), "saved")
     player = ProfileStore.load(SLOT)
     frames(20)
@@ -545,6 +545,81 @@ function love.load()
     without = false
     check(slowly > 3 and slowly < 12 and fast / slowly > 0.4 and fast / slowly < 0.62, ("FRESH CLIP: %.1f seconds, %.1f without"):format(fast, slowly))
     say(("  cover saves %.0f of 100 (%.0f), an American %.0f (%.0f); a reload %.1f s (%.1f)"):format(low, plain1, cores, plain2, fast, slowly))
+    do -- the fifth step of every group (2026-12-27)
+        local had = {}
+        for _, at in ipairs({ 0, 90, 180, 270, 45, 135, 225, 315 }) do
+            for i = 1, 5 do
+                local n = map.group[at][i]
+                if Doc.state(n) ~= "on" then player.gsWar.doctrine.has[n.name] = true had[#had + 1] = n.name end -- (no learning in a battle)
+            end
+        end
+        place()
+        local a = T()[2]
+        -- DROP AND ROLL
+        a.onFire = 1
+        Doc.second(m)
+        check(a.onFire == 1, "still alight after 1 second")
+        Doc.second(m)
+        check(a.onFire == 0, "DROP AND ROLL: out after 2")
+        -- FULL CANTEENS
+        a.health = a.maxHealth - 20
+        a.gsHealth, a.gsCalm = nil, 0
+        for _ = 1, 4 do Doc.second(m) end
+        check(a.health == a.maxHealth - 20, "FULL CANTEENS: nothing for 4 seconds, " .. a.health)
+        for _ = 1, 4 do Doc.second(m) end
+        check(a.health > a.maxHealth - 20, "then he gets better: " .. a.health .. " of " .. a.maxHealth)
+        -- NIGHT EYES, BATTLE HARDENED
+        local was, theirs = player.bcModAlliesDetect, player.bcModAxisDetect
+        player.bcModAlliesDetect, player.bcModAxisDetect = -50, -50
+        local yank = { faction = "axis", detectRange = 600 }
+        check(bcDetectBonus(a) == 0 and bcDetectBonus(yank) == -300, "NIGHT EYES: yours " .. bcDetectBonus(a) .. ", theirs " .. bcDetectBonus(yank))
+        player.bcModAlliesDetect, player.bcModAxisDetect = was, theirs
+        local xp = a.xp
+        giveXp(a, 4)
+        check(math.abs(a.xp - xp - 5) < 0.01, "BATTLE HARDENED: 4 XP is " .. (a.xp - xp))
+        -- IRON NERVES
+        Doc.second(m)
+        check(bonus(2, "pinResist") >= 40, "IRON NERVES: " .. tostring(bonus(2, "pinResist")))
+        -- LISTENING POST
+        createAxis = nil
+        local foe
+        for _, d in ipairs(T()) do if d.faction == "axis" and d.dead ~= 1 then foe = d break end end
+        if not foe then spawnAxisTroops(a.x + 300, a.y, "") foe = T()[#T()] end
+        foe.x, foe.y, foe.health, foe.dead, foe.flagged = a.x + 300, a.y, 100, 0, 0
+        Doc.second(m)
+        check(foe.flagged > 0, "LISTENING POST: marked, " .. tostring(foe.flagged))
+        -- STEADY HANDS
+        foe.x, foe.y = 1400, 300
+        local s = T()[3]
+        s.state, s.fragx, s.fragy, s.gsSteady = "bazooka1", 1500, 300, nil
+        local vehicles = player.deployedVehicles
+        player.deployedVehicles = {}
+        Doc.steady()
+        check(math.abs(s.fragx - 1430) < 1, "STEADY HANDS: from 1500 to " .. s.fragx .. " for a man at 1400")
+        Doc.steady()
+        check(math.abs(s.fragx - 1430) < 1, "once a shot")
+        s.state = "idle"
+        player.deployedVehicles = vehicles
+        foe.x, foe.targetx, foe.detectRange = 9000, 9000, 0
+        -- BIG PLANS
+        local mission = { }
+        local two = Doc.plans(mission)
+        check(two and #two == 2 and two[1] ~= two[2] and mission.plan == two[1], "BIG PLANS: two offered")
+        for _, id in ipairs(two) do for i = 1, 3 do check(player.bc[i].id ~= id, "not one that is on already: " .. id) end end
+        local real = germanSide.war.mission
+        germanSide.war.mission = function() return mission end
+        local off
+        for _, id in ipairs(Doc.PLANS) do if id ~= two[1] and id ~= two[2] then off = id end end
+        local on = false
+        for i = 1, 3 do if player.bc[i].id == off then on = true end end
+        check(checkBc(two[1]) and (on or not checkBc(off)), "the chosen one is on, no other")
+        mission.plan = two[2]
+        check(checkBc(two[2]), "the other once picked")
+        germanSide.war.mission = real
+        for i = #had, 1, -1 do player.gsWar.doctrine.has[had[i]] = nil end
+        for _, at in ipairs({ 0, 90, 180, 270 }) do for i = 1, 4 do player.gsWar.doctrine.has[map.group[at][i].name] = true end end
+        place()
+    end
     -- a man who is down: a minute without bleeding, then as ever; and on his feet again with the kit
     place()
     local fallen = T()[5]

@@ -38,6 +38,11 @@ points, the balancing".
   | VOLUNTEERS: 1 point more for HARD and VERY HARD | STEEL CORES: cover saves theirs 20% less | STICK GRENADES: three men, one each | SCHNAPPS (action, 2): morale full |
   | ONE MORE TIME (3 points): every shared action once more | KEEP LOW (the last of its four: 5 points to reach; 90% in a trench was too much for 1): cover saves yours 15% more | FIRST AID KIT: one man, gets a fallen man up | LUCKY CHARM (4 points): a veterancy save more |
 
+  **A fifth step in every group** (2026-12-27, their idea: symmetry and "more space between the perks for the player to read"; 3 points each, not measured):
+  BATTLE HARDENED, CAMOUFLAGE, FULL CANTEENS, DROP AND ROLL, NIGHT EYES, STEADY HANDS, IRON NERVES, LISTENING POST. BIG PLANS is now a 4th, good battle
+  condition picked from two on the briefing (their idea; "you're basically preparing for the battle itself"); not in co-op yet. KEEP: nothing that lets
+  ASK FOR OTHERS fish for better missions for free.
+
   They thought of calling the green circle BASIC TRAINING instead of EVERY UNIT ("General tactics, basic teaching"), took it back, and then had the words
   taken off the map altogether; the list at the left and the card still say it.
 - **The Volkssturm's 36 are built** (2026-12-26, script_doctrineVolks.lua, tests/volksStepsGame, tests/screens.lua STEPS=volks): each one tried by itself in a

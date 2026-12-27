@@ -107,8 +107,8 @@ local function radius(n) -- (from further away they shrink less than the map, un
     return (n.kind == "trait" and 36 or n.last and 31 or 25) * (z >= 0.5 and math.max(0.72, z) or math.max(0.4, z * 1.44))
 end
 local function clampView()
-    view.zoom = math.max(0.23, math.min(1.5, view.zoom))
-    view.x, view.y = math.max(-1150, math.min(1150, view.x)), math.max(-1150, math.min(1150, view.y))
+    view.zoom = math.max(0.19, math.min(1.5, view.zoom))
+    view.x, view.y = math.max(-1400, math.min(1400, view.x)), math.max(-1400, math.min(1400, view.y))
 end
 local function on(b, mx, my) return mx >= b[1] and mx < b[1] + b[3] and my >= b[2] and my < b[2] + b[4] end
 local function overPanel(mx, my)

@@ -24,11 +24,13 @@ local SLOT = "saveMNB3.lua"
 -- ---------------------------------------------------------------- the map: px from the middle at zoom 1
 -- Everybody's circle in the middle, eight groups of four, and round it the unit's own ring, four branches of eight and a step between each two (owner,
 -- 2026-12-26: "a inner green circle, which is for all the units, and then ... a red outer circle for the main unit upgrades"). A place: how far out,
--- and how many degrees beside the way its group or branch goes.
-Doc.CIRCLE, Doc.RING = 600, 1240 -- where the one ends, and the other
-local GROUP = { { 186, 0 }, { 362, -12 }, { 362, 12 }, { 508, 0 } }
-local BRANCH = { { 715, -9 }, { 715, 9 }, { 870, -14 }, { 870, 0 }, { 870, 14 }, { 1020, 0 }, { 1145, -9 }, { 1145, 9 } }
-local BRIDGE = 850
+-- and how many degrees beside the way its group or branch goes. (Wider since 2026-12-27, with a fifth step in every group: "open up
+-- the space so that there's more space between the perks for the player to read". The fifth is the group's tip, straight on, and what
+-- goes on from the group goes on from it: set to the side it left the lines crossing, "that looks a bit ugly".)
+Doc.CIRCLE, Doc.RING = 830, 1490 -- where the one ends, and the other
+local GROUP = { { 215, 0 }, { 420, -12 }, { 420, 12 }, { 585, 0 }, { 755, 0 } }
+local BRANCH = { { 965, -9 }, { 965, 9 }, { 1120, -14 }, { 1120, 0 }, { 1120, 14 }, { 1270, 0 }, { 1395, -9 }, { 1395, 9 } }
+local BRIDGE = 1100
 local function spot(degrees, d) return math.cos(math.rad(degrees)) * d, math.sin(math.rad(degrees)) * d end
 local maps = {}
 function Doc.map(id)
@@ -51,14 +53,14 @@ function Doc.map(id)
     for _, gr in ipairs(M.GENERIC) do
         local n = {}
         for i, p in ipairs(GROUP) do n[i] = put(gr[i], M.COST.group[i], gr.at + p[2], p[1], false, M.BUILT.generic) end
-        grow(n[1], map.root) grow(n[2], n[1]) grow(n[3], n[1]) grow(n[4], n[2], n[3])
+        grow(n[1], map.root) grow(n[2], n[1]) grow(n[3], n[1]) grow(n[4], n[2], n[3]) grow(n[5], n[4])
         group[gr.at] = n
-        map.groups[#map.groups + 1] = { gr.name, spot(gr.at, gr.at == 90 and 450 or 410) } -- (90: under the names of the two)
+        map.groups[#map.groups + 1] = { gr.name, spot(gr.at, gr.at == 90 and 520 or 490) } -- (90: under the names of the two)
     end
     for b, at in ipairs({ 180, 270, 0, 90 }) do
         local br, n = unit[b], {}
         for i, p in ipairs(BRANCH) do n[i] = put(br[i + 1], M.COST.branch[i], at + p[2], p[1], true, built) end
-        grow(n[1], group[at][2], group[at][4]) grow(n[2], group[at][3], group[at][4])
+        grow(n[1], group[at][2], group[at][5]) grow(n[2], group[at][3], group[at][5])
         grow(n[3], n[1]) grow(n[4], n[1], n[2]) grow(n[5], n[2]) grow(n[6], n[3], n[4], n[5]) grow(n[7], n[6]) grow(n[8], n[6])
         n[7].other, n[8].other, n[7].last, n[8].last = n[8], n[7], true, true
         map.branch[at] = n
@@ -67,7 +69,7 @@ function Doc.map(id)
     end
     for i, at in ipairs({ 225, 315, 45, 135 }) do
         local n = put(unit[4 + i], M.COST.bridge, at, BRIDGE, true, built)
-        grow(n, group[at][4], map.branch[(at - 45) % 360][5], map.branch[(at + 45) % 360][3])
+        grow(n, group[at][5], map.branch[(at - 45) % 360][5], map.branch[(at + 45) % 360][3])
     end
     maps[id] = map
     return map
@@ -339,6 +341,98 @@ function infantryUpdate(dt, ...)
     return unpack(results, 2)
 end
 
+-- ---------------------------------------------------------------- the fifth step of every group (owner, 2026-12-27)
+-- NIGHT EYES: what night and rain take off how far a man sees (bcDetectBonus, asked at every look for a target)
+local vanillaSight = bcDetectBonus
+function bcDetectBonus(d, ...)
+    local bonus = vanillaSight(d, ...)
+    if (tonumber(bonus) or 0) < 0 and mine(d) and W.knows("NIGHT EYES") then return 0 end
+    return bonus
+end
+-- BATTLE HARDENED (the Volksgrenadiers have an OLD HANDS of their own)
+local OLD = 1.25
+local vanillaGiveXp = giveXp
+function giveXp(d, xp, ...)
+    if mine(d) and type(xp) == "number" and W.knows("BATTLE HARDENED") then xp = xp * OLD end
+    return vanillaGiveXp(d, xp, ...)
+end
+-- DROP AND ROLL (BURN seconds alight at most), FULL CANTEENS (CALM seconds without a hit, then SIP health a second) and LISTENING POST
+local BURN, CALM, SIP, EARS = 2, 5, 2, 500
+local function care(d, roll, drink)
+    if roll and (tonumber(d.onFire) or 0) > 0 and (tonumber(d.health) or 0) > 0 then
+        d.gsBurn = (tonumber(d.gsBurn) or 0) + 1
+        if d.gsBurn >= BURN then
+            d.onFire, d.gsBurn, d.state, d.pinned, d.stateTimer, d.targetx, d.targety = 0, nil, "idle", 0, 0, d.x, d.y
+        end
+    else
+        d.gsBurn = nil
+    end
+    local health = tonumber(d.health) or 0
+    d.gsCalm = health >= (tonumber(d.gsHealth) or health) and (tonumber(d.gsCalm) or 0) + 1 or 0
+    if drink and health > 10 and d.gsCalm >= CALM and health < (tonumber(d.maxHealth) or 100) then
+        health = math.min(d.maxHealth, health + SIP)
+        d.health = health
+    end
+    d.gsHealth = health
+end
+local function listen(men)
+    for _, a in ipairs(player.deployedTroops) do
+        if a.faction == "axis" and a.dead ~= 1 and (tonumber(a.health) or 0) > 10 then
+            for _, d in ipairs(men) do
+                if (a.x - d.x) ^ 2 + (a.y - d.y) ^ 2 < EARS ^ 2 then
+                    if hasBuffByTag("stealth", a) or hasBuffByTag("camo", a) then unstealth(a) end
+                    a.flagged = math.max(tonumber(a.flagged) or 0, 3)
+                    break
+                end
+            end
+        end
+    end
+end
+-- STEADY HANDS: the game picks where the rocket goes when he takes aim and it flies there a moment later (state "bazooka1",
+-- fragx/fragy): pulled STEADY of the way to the nearest vehicle or man of theirs within reach of that spot
+local STEADY, REACH = 0.7, 220
+local function steady()
+    for _, d in ipairs(player.deployedTroops) do
+        if mine(d) then
+            if d.state ~= "bazooka1" then d.gsSteady = nil
+            elseif not d.gsSteady and d.fragx then
+                d.gsSteady = true
+                local best, near = nil, REACH ^ 2
+                for _, list in ipairs({ player.deployedVehicles, player.deployedTroops }) do
+                    for _, o in ipairs(list) do
+                        local far = (o.x - d.fragx) ^ 2 + (o.y - d.fragy) ^ 2
+                        if o.faction == "axis" and (tonumber(o.health) or 0) > 10 and far < near then best, near = o, far end
+                    end
+                    if best then break end -- (a vehicle before a man)
+                end
+                if best then d.fragx, d.fragy = d.fragx + (best.x - d.fragx) * STEADY, d.fragy + (best.y - d.fragy) * STEADY end
+            end
+        end
+    end
+end
+Doc.steady = steady
+-- BIG PLANS: a 4th battle condition that helps, one of two offered on the briefing. The game's own (its pictures, words and
+-- effects): its questions "is this condition on?" answer yes for the chosen one too.
+Doc.PLANS = { 3, 10, 14, 16, 21, 22, 29, 33, 36, 40, 41, 46 }
+function Doc.plans(m) -- the two offered, made once a mission; nil without the step
+    if not (m and W.knows("BIG PLANS")) then return nil end
+    if type(m.plans) ~= "table" then
+        local taken, pool = {}, {}
+        for i = 1, 3 do if type(player.bc[i]) == "table" then taken[player.bc[i].id] = true end end
+        for _, id in ipairs(Doc.PLANS) do if not taken[id] then pool[#pool + 1] = id end end
+        local first = table.remove(pool, randNbr(#pool))
+        m.plans = { first, table.remove(pool, randNbr(#pool)) }
+        m.plan = first
+    end
+    return m.plans
+end
+local vanillaCheckBc = checkBc
+function checkBc(id, ...)
+    if vanillaCheckBc(id, ...) then return true end
+    local m = type(player) == "table" and player.gameType == 0 and W.on() and W.mission()
+    return m and m.plan == id and W.knows("BIG PLANS") or false
+end
+
 -- TOURNIQUETS: who goes down doesn't bleed (the game's noBleed, which every new hit on him ends) until TIED seconds are over
 local TIED = 60
 local function tie(d, knows)
@@ -396,6 +490,10 @@ local function buff(d, rapid, led, m)
     local want = { moveBonus = W.knows("GOOD BOOTS") and 15 or 0, skillBonus = led and LEAD or 0, healBonus = d.spec == "medic" and W.knows("GOOD MEDIC") and 100 or 0,
         bulkBonus = W.knows("SPARE MAGAZINES") and (rapid and 75 or 50) or rapid and 50 or 0, burstBonus = rapid and 50 or 0, stealth = 0,
         pinResist = 0, damageResist = 0, detectBonus = 0, hawkEye = 0 } -- (hawkEye 1: he sees through leaves)
+    if W.knows("IRON NERVES") then want.pinResist = want.pinResist + 40 end
+    if W.knows("CAMOUFLAGE") and math.abs((d.targetx or d.x) - d.x) < 5 and math.abs((d.targety or d.y) - d.y) < 5 and underCover(d) then
+        want.stealth = want.stealth + 30
+    end
     for _, fn in ipairs(hooks.bonus) do fn(d, want, m) end
     want.skillBonus, want.bulkBonus = math.min(want.skillBonus, Doc.asPercent(d, MOST.skill)), math.min(want.bulkBonus, MOST.bulk)
     want.stealth, want.hidden = want.hidden and 100 or math.min(want.stealth, MOST.stealth), nil
@@ -484,8 +582,10 @@ function Doc.second(m)
     Doc.fit()
     if not m.scouted and W.knows("SCOUT REPORT") then scout(m) end
     pockets(m, W.knows("FULL POCKETS"))
-    local tourniquets = W.knows("TOURNIQUETS")
+    if W.knows("LISTENING POST") then listen(standing()) end
+    local tourniquets, roll, drink = W.knows("TOURNIQUETS"), W.knows("DROP AND ROLL"), W.knows("FULL CANTEENS")
     for _, d in ipairs(squad()) do
+        care(d, roll, drink)
         tie(d, tourniquets)
         -- (the game's first aid kit gives a fallen man his health, but only its medics get him up again: ai.lua ~6587)
         if d.state == "dead" and (tonumber(d.health) or 0) > 10 then d.state, d.pinned = "idle", 0 end
@@ -688,6 +788,7 @@ function love.update(dt, ...)
     local m = type(player) == "table" and player.gameState == 0 and W.on() and W.mission()
     if m and m.used then
         Doc.aimed(m)
+        if W.knows("STEADY HANDS") then steady() end
         for _, fn in ipairs(hooks.frame) do fn(m) end
     end
     local results = { vanillaUpdate(dt, ...) }

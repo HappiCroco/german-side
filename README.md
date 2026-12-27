@@ -23,8 +23,8 @@ between them.
 bonuses that always work, and actions like digging in, smoke or a barrage. In battle, click the crossed swords beside your
 command abilities and the actions take their place; the dots under one are how often it still works in this mission. You
 can't learn them all in one war, and the more you learn, the more Americans come. RESET ALL STEPS gives every point
-back, for one day at the front. The green circle in the middle has 32
-steps for every unit; the red ring round it holds each unit's own 36: the Volkssturm (nails,
+back, for one day at the front. The green circle in the middle has 40
+steps for every unit (BIG PLANS, a 4th battle condition you pick on the briefing, is not in co-op yet); the red ring round it holds each unit's own 36: the Volkssturm (nails,
 barricades, a tent that moves, a gun of 1918, more neighbours), the SS (charges, a flamethrower, a Panzerschreck, bunkers that
 change hands), the Fallschirmjäger (jump into any mission, a second plane, men who get up again), the Brandenburgers (hold
 your fire and nobody sees you, knives, their plans, a B-17 on its own men), the Wehrmacht (a bigger company, more tanks that you
