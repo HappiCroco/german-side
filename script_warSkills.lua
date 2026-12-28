@@ -29,7 +29,7 @@ G.WAR_SKILLS = {
     { 9, "sFH 18", "A heavy field howitzer fires a single round. After 15 seconds (-3 per tier) of triangulation, it lands exactly where designated.", "precision" },
     { 10, "Tactical Advantage", "Reroll all three battle conditions before your first attempt on a map. Each tier gives you one roll. After the last one it has to come back." },
     { 11, "Flanking", "4 men of your unit, +1 per rarity above bronze, come in from the edge of the field behind the nearest Americans and fight their way to you. 1 less to wait for every 2 tiers above bronze." },
-    { 12, "Kriegsakademie", "Replace all three promotion offers without spending a credit. Each tier gives you one reroll. After the last one it has to come back.", "gsAkademie" },
+    { 12, "Kriegsakademie", "Not for battle. At a promotion, it rerolls the three command abilities you are offered (button at the top right there). Each tier gives you one reroll. After the last one it has to come back.", "gsAkademie" },
     { 13, "Abwehr", "A man of the Abwehr supplies details on the enemy's hidden men, mines and caches. For every tier he will reveal 1 additional item." },
     { 14, "Smoke Screen", "Call in a smoke barrage from your artillery: 8 smoke shells on your marker, +2 per rarity tier." },
     { 15, "Nebelwerfer Salvo", "12 screaming rockets over a wide area around your marker, +2 per rarity tier.", "nebelSalvo" },

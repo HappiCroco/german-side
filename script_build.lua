@@ -271,7 +271,7 @@ local TRENCH_WIDTH = 220
 
 function G.nearRoad(x, clear)
     for _, road in ipairs(player.road or {}) do
-        if type(road) == "table" and type(road.x) == "number" and math.abs(x - road.x) < (clear or G.ROAD_CLEAR) then return true end
+        if type(road) == "table" and type(road.x) == "number" and not road.gsAlong and math.abs(x - road.x) < (clear or G.ROAD_CLEAR) then return true end
     end
     return false
 end
@@ -317,6 +317,22 @@ function G.buildRoad(x)
         end
     end
     return road
+end
+
+-- the same road turned a quarter: along the field, in the middle of it (a Tank Hunt's street, script_warMissions.lua). A picture at size 11 is 1338 px long,
+-- wider than the screen: with one of them in the middle of what you look at, no seam shows.
+-- gsAlong: what asks for a road by its x alone (building beside it) leaves it out
+function G.buildStreet(middle, before, after)
+    for k = -before, after do
+        local x = middle + k * 1320
+        local road = { name = "dirtRoad", x = x, y = 360, size = 11, rotation = math.rad(90), cheeseID = randNbr(9999999999), gsBuilt = true, gsAlong = true }
+        player.road[#player.road + 1] = road
+        addGround(x - 660, 315, 1320, 90).cheeseID = road.cheeseID
+        for _ = 1, 30 do
+            player.deco[#player.deco + 1] = { name = "roadPebble" .. randNbr(3), x = x + randNbr(1320) - 660, y = 280 + randNbr(160),
+                size = 10, rotation = math.rad(randNbr(360)), imunity = 1 }
+        end
+    end
 end
 
 function G.buildTrench(x)

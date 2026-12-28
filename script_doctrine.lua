@@ -77,14 +77,30 @@ end
 function Doc.mapOf(p) return Doc.map(W.unitOf(p).id) end
 
 -- ---------------------------------------------------------------- the points
-function Doc.most(war) return math.min(M.MOST, M.CAP + math.floor(math.max(0, (tonumber(war.day) or 1) - 1) / 10)) end
+-- all that can be learned on a map: of the last two of a branch, one
+function Doc.whole(map)
+    local n = map.total
+    for _, k in ipairs(map.nodes) do if k.other then n = n - k.cost / 2 end end
+    return n
+end
+function Doc.most(war, rank)
+    local held = math.max(0, (tonumber(war.day) or 1) - 1)
+    return math.min(Doc.whole(Doc.map("wehr")), M.CAP + math.floor(held * M.BY_DAY) + M.BY_RANK * (math.max(1, math.min(13, tonumber(rank) or 1)) - 1))
+end
 
 -- a war's own book. One from before there was a doctrine gets what its days would have brought, 2 points each
 function Doc.book(p)
     local war = type(p) == "table" and p.gsWar
     if type(war) ~= "table" then return nil end
     if type(war.doctrine) ~= "table" or type(war.doctrine.has) ~= "table" then
-        war.doctrine = { earned = math.min(Doc.most(war), M.START + 2 * math.max(0, (tonumber(war.day) or 1) - 1)), has = {} }
+        war.doctrine = { earned = math.min(Doc.most(war, p.rank), M.START + 2 * math.max(0, (tonumber(war.day) or 1) - 1)), has = {}, raised = true }
+    end
+    -- once: a war that stood at the old limit (until 2026-12-28) had thrown away what it won since. It gets a point for every day it has held
+    if not war.doctrine.raised then
+        local held = math.max(0, (tonumber(war.day) or 1) - 1)
+        local earned = tonumber(war.doctrine.earned) or 0
+        if earned >= math.min(60, 40 + math.floor(held / 10)) - 1 then war.doctrine.earned = math.max(earned, math.min(Doc.most(war, p.rank), M.START + held)) end
+        war.doctrine.raised = true
     end
     -- (in co-op one war is fought with whatever unit he joins: the points are the war's, what they bought is each unit's own)
     local book, id = war.doctrine, W.unitOf(p).id
@@ -104,7 +120,7 @@ function Doc.points(p)
     local book, spent = Doc.book(p), 0
     if not book then return 0, 0, 0, M.CAP end
     for _, n in ipairs(Doc.mapOf(p).nodes) do if book.has[n.name] and n.built then spent = spent + n.cost end end
-    return math.max(0, book.earned - spent), spent, book.earned, Doc.most(p.gsWar) -- (never under 0: a step can cost more than when he learned it)
+    return math.max(0, book.earned - spent), spent, book.earned, Doc.most(p.gsWar, p.rank) -- (never under 0: a step can cost more than when he learned it)
 end
 
 -- what a mission brings: LESSONS LEARNED and VOLUNTEERS among it
@@ -117,12 +133,15 @@ function Doc.paid(p, level, won)
     local book = Doc.book(p)
     if not book then return 0 end
     local before = book.earned
-    book.earned = math.max(before, math.min(Doc.most(p.gsWar), before + Doc.pays(p, level, won)))
+    book.earned = math.max(before, math.min(Doc.most(p.gsWar, p.rank), before + Doc.pays(p, level, won)))
     return book.earned - before
 end
 
 -- the Americans' answer: how many more of them a mission has for what is spent
-function Doc.answer(p) return math.floor(select(2, Doc.points(p)) / M.ANSWER) end
+function Doc.answer(p)
+    local _, spent = Doc.points(p)
+    return math.floor(math.min(60, spent) / M.ANSWER) + math.floor(math.max(0, spent - 60) / M.LATER)
+end
 
 -- ---------------------------------------------------------------- learning
 local function has(p, n) local book = Doc.book(p) return n.kind == "trait" or book ~= nil and book.has[n.name] == true and n.built == true end

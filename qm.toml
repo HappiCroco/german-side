@@ -425,6 +425,13 @@ source = "script_conditions.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/conditions"
 
+# who the Americans of a mission are: the 29th or the Big Red One, Rangers, machine gunners
+[[patches]]
+[patches.module]
+source = "script_warForces.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/warForces"
+
 [[patches]]
 [patches.module]
 source = "script_warPages.lua"
@@ -585,6 +592,34 @@ source = "script_doctrineCoop.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/doctrineCoop"
 
+# the last stand in Berlin, what the war's cuff titles do, a command ability given back
+[[patches]]
+[patches.module]
+source = "script_warBerlin.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/warBerlin"
+
+# an American HQ in a mission: one man at the radio, a few calls that answer something (the game's: a jeep every time)
+[[patches]]
+[patches.module]
+source = "script_warPost.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/warPost"
+
+# what a long war brings into a mission: vehicles, a drop, Scouts, MPs, and your Panzerfausts
+[[patches]]
+[patches.module]
+source = "script_warLong.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/warLong"
+
+# the guns a man of the war can be promoted to: paths that only go up
+[[patches]]
+[patches.module]
+source = "script_warGuns.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/warGuns"
+
 # and the chance that a try gets through: the game takes the man's experience, 0 for a new one. Added on a line of its own: the
 # co-op mod's Radio Drill hangs on "local chances = soldier.xp" (replaced here at first: a conflict in the launcher, 2026-12-26)
 [[patches]]
@@ -649,6 +684,27 @@ target = "includes/campaignBriefing.lua"
 pattern = "if not ready then return _G['skillText_'..id]..' is recharging. Cooldowns advance in battle.' end"
 position = "at"
 payload = "if not ready then return (germanSide and germanSide.waitHint and germanSide.waitHint(_G['skillText_'..id])) or _G['skillText_'..id]..' is recharging. Cooldowns advance in battle.' end"
+match_indent = true
+times = 1
+
+# the promotion page's reroll by its own name: Westpointer, or the Kriegsakademie of a German campaign
+[[patches]]
+[patches.pattern]
+id = "germanSide-akademieName"
+target = "includes/campaignBriefing.lua"
+pattern = "text('WESTPOINTER',914,112,160,font(20),UI.brass)"
+position = "at"
+payload = "text((_G['skillText_12'] or 'WESTPOINTER'):upper(),914,112,175,font(20),UI.brass)"
+match_indent = true
+times = 1
+
+[[patches]]
+[patches.pattern]
+id = "germanSide-akademieHint"
+target = "includes/campaignBriefing.lua"
+pattern = "return 'Westpointer replaces all three offers. You keep your promotion credit.'"
+position = "at"
+payload = "return (_G['skillText_12'] or 'Westpointer')..' replaces all three offers. You keep your promotion credit.'"
 match_indent = true
 times = 1
 
@@ -911,6 +967,7 @@ require("includes/mods/germanSide/positions")
 require("includes/mods/germanSide/orders")
 require("includes/mods/germanSide/war")
 require("includes/mods/germanSide/conditions")
+require("includes/mods/germanSide/warForces")
 require("includes/mods/germanSide/warPages")
 require("includes/mods/germanSide/coopWar")
 require("includes/mods/germanSide/warRibbons")
@@ -936,4 +993,8 @@ require("includes/mods/germanSide/doctrinePage")
 require("includes/mods/germanSide/warWaits")
 require("includes/mods/germanSide/hqCalls")
 require("includes/mods/germanSide/doctrineCoop")
+require("includes/mods/germanSide/warBerlin")
+require("includes/mods/germanSide/warPost")
+require("includes/mods/germanSide/warLong")
+require("includes/mods/germanSide/warGuns")
 '''

@@ -1,6 +1,6 @@
 -- =========================================================
 -- germanSide: four units' own missions (owner, 2026-12-23: "special missions for every thing" and "go ahead")
---   hunt   TANK HUNT, Volkssturm: Shermans come into a village; Panzerfausts, and more in the cellar
+--   hunt   TANK HUNT, Volkssturm: Shermans drive through a village that looks empty; Panzerfausts, and more in the cellar
 --   ambush AMBUSH, Jäger: a convoy crosses the field; nobody may get through, one lorry at most
 --   road   ROADBLOCK, Feldgendarmerie: beaten men come back past you, some stay; hold until enough are through
 --   pilot  DOWNED PILOT, Luftwaffe: reach him before the Americans do, and bring him back
@@ -13,8 +13,8 @@ local W = G.war
 W.OWN = {}
 
 local TYPES = {
-    hunt = { name = "TANK HUNT", levels = { 2, 3 }, us = 8, friends = 4, friend = "volks", len = 8000, front = -8, at = 2300, waves = true,
-        win = "Push them back", what = "Shermans are coming into the village. Wait in the houses and burn them all with your Panzerfausts." },
+    hunt = { name = "TANK HUNT", levels = { 2, 3 }, us = 8, friends = 4, friend = "volks", len = 8000, front = -8, at = 2000, waves = true,
+        win = "Push them back", what = "A convoy of Shermans will drive through your village and doesn't know you are there. Stay in the houses, let them all in, then burn them. Nobody gets away." },
     ambush = { name = "AMBUSH", levels = { 2, 3 }, us = 16, friends = 0, len = 8000, front = -8, at = 1800, waves = true,
         win = "Push them back", what = "A convoy is on its way to the front. Pick your spot before it comes. If two lorries get through, you have failed." },
     road = { name = "ROADBLOCK", levels = { 2, 3 }, us = 18, friends = 2, len = 8000, front = -5, at = 2400, waves = true,
@@ -44,11 +44,15 @@ local function american(m, x, y, spec)
         d.tag = "axis"
         G.makeCommando(d, m.made == W.count(m))
     end
+    W.dress(m, d) -- (script_warForces.lua)
     return d
 end
 
 local function vehicle(spawn, x, y)
+    local gainz = player.gainz
+    player.gainz = math.max(tonumber(gainz) or 0, 100) -- (as in script_warLong.lua: early in a campaign the game sends a motorbike instead)
     spawn()
+    player.gainz = gainz
     local v = player.deployedVehicles[#player.deployedVehicles]
     v.x, v.y, v.targetx, v.targety = x, y, x, y
     v.operationalTimer = 2000 -- (it doesn't drive home)
@@ -82,71 +86,424 @@ end
 W.chase = chase
 
 -- ---------------------------------------------------------------- Volkssturm: the tank hunt
-W.HUNT = { first = 30, gap = 55, from = 5600, cellar = 40, fausts = 2 }
+-- An ambush since 2026-12-28. The owner: "make it shorter ... focused onto the town ... take the road and rotate it so that it's along the map", hedges
+-- "so that the units and the tanks are forced to move into the middle of the village and get close enough for the Panzerfausts", and "the whole
+-- point is that they don't expect us". Until then the tanks came from 3300 px off with the card's infantry, at any height, and shot on sight.
+-- They drive down the street and look for nobody (m.unaware) until W.strike: a Panzerfaust is fired, one of them is hurt, one walks into a man
+-- of yours, or the first tank has reached the far end. Your men and the neighbours are hidden and hold their fire that long.
+-- All together since later that day (one at a time before, each after the last one's fight: "the space between them is way too large ... an actual
+-- convoy": "you might kill at least 1 or 2 of the Shermans ... and the other 2 are going to start engaging along with the infantry near it").
+-- Then those stood so close that four died in a row: "the first thing needs to be all the way to the left so that the second one is in the middle and
+-- the last one is in the beginning". So three, spread over the village; the rest are a second convoy, when that fight is over, and it knows: "it's
+-- already going to become hostile because it can literally see the wreck".
+W.HUNT = { first = 18, rest = 16, burnt = 30, gap = 150, -- s: the first; the second, once the field is quiet; or so long after the last tank burnt, or came
+    from = 2950, len = 3600, out = 1660, hedge = 2620, -- px: where they come from, the field, where a tank has seen it all, the hedges
+    most = 3, apart = 380, close = 260, -- tanks in the first convoy, px from one to the next; the same in the second, which may be four
+    push = 2050, fast = 70, slow = 40, blind = 350, -- (push: how far the second one's first tank comes in one go)
+        -- px/s on the road and between the houses (the game's: 50); px that one who knows sees while he is still
+        -- outside the hedges, so that he drives in and doesn't shoot from out there
+    park = 1560, guards = 2, beside = 75, touch = 70, cellar = 30, fausts = 2,
+    blow = 15, dent = 40, -- health lost in a second that wakes them, a man's and a tank's (not a burning bush, an old wound or a hedge driven through)
+    search = { 20, 30, 45, 60, 75, 90 }, stop = { 1950, 400 }, look = 5, longest = 16, -- % by the level that a convoy stops to look into a house; where
+        -- its first tank is then (px, up to so many more), s before the two men go, s until it drives on whatever comes of it
+    eyes = 260, open = 3 } -- px from which an American notices a man of yours out in the open, after so many seconds
 -- (co-op: one more for each player past the first)
 local function more(m) return (m.players or 1) - 1 end
 local function tanksOf(m) return math.min(7, m.level + 1 + more(m)) end
--- who waits in which house: three men each (co-op brings more than six)
-local HOUSES = { { 2320, 135 }, { 2320, 540 }, { 2870, 160 }, { 2870, 530 } }
+-- (two men walk beside each tank, however many the card's dice gave: "masses of bodyguards")
+local function guardsOf() return W.HUNT.guards end
+-- the village, all of it in the first picture (x 1400-2680; your tent is at 1600, 520). Three men a house, in this order
+local HOUSES = { { "bigHouse", 2130, 128 }, { "tinyHouse", 2110, 565 }, { "bigHouse", 2390, 592 }, { "tinyHouse", 1840, 150 }, { "tinyHouse", 2420, 150 },
+    { "tinyHouse", 1860, 565 } }
+local PLACES = { { -45, 0 }, { -20, 25 }, { -55, -25 } }
+
+local function hunting()
+    if type(player) ~= "table" or player.gameState ~= 0 then return nil end
+    local m = not W.on() and player.gsSpecial or W.mission() -- (co-op, script_coopWar.lua: the mission itself, not one player's view of it)
+    return type(m) == "table" and m.type == "hunt" and m.clock and not m.done and m or nil
+end
+
+-- the next free place in a house for one of your men or the neighbours; walk: he goes there on foot
+function W.shelter(m, d, walk)
+    m = hunting() or m
+    local n = tonumber(m.housed) or 0
+    m.housed = n + 1
+    local h, p = HOUSES[math.floor(n / 3) % #HOUSES + 1], PLACES[n % 3 + 1]
+    local round = math.floor(n / (3 * #HOUSES)) * 15 -- (more than 18 of them)
+    local x, y = h[2] + p[1] + round, h[3] + p[2]
+    if not mine(d) then d.gsSpot = { x = x, y = y } end
+    if walk then d.targetx, d.targety = x, y else W.stand(d, x, y) end
+end
+
+-- the ground is made ready: nothing of the map's own on the street or in the village; your tent stays, and the trees further out
+local function emptyVillage()
+    local H, tent = W.HUNT, nil
+    for _, b in ipairs(player.buildings) do if b.name == "tent" and math.abs(b.x - 1600) < 150 then tent = b.cheeseID end end
+    W.clear(0, 1340)
+    if not tent then W.clear(1339, 1861) end
+    W.clear(1860, H.len + 1500)
+    local function drop(name, gone)
+        local kept = {}
+        for _, o in ipairs(player[name] or {}) do if not gone(o) then kept[#kept + 1] = o end end
+        player[name] = kept
+    end
+    local function inTheWay(o)
+        return type(o.x) ~= "number" or o.x > 1350 and o.x < H.hedge + 120 or o.x < H.len + 1500 and math.abs((tonumber(o.y) or 360) - 360) < 220
+    end
+    local roads = {}
+    for _, r in ipairs(player.road or {}) do if r.cheeseID then roads[r.cheeseID] = true end end
+    player.road = {}
+    drop("forest", inTheWay)
+    drop("rocks", inTheWay)
+    drop("mineField", inTheWay)
+    drop("losBlockers", function(o) return o.cheeseID == nil or o.cheeseID ~= tent end)
+    drop("deco", function(o) return tostring(o.name):find("^roadPebble") ~= nil end)
+    drop("deployedVehicles", function(o) return o.faction == "axis" end) -- (some maps have one standing about)
+    drop("groundType", function(o) return o.cheeseID ~= nil and roads[o.cheeseID] or o.name == "water" or o.water == "yes" end)
+    G.tidyBushes()
+end
+
+-- they know: everybody shoots from here on. words: what is said, if anything
+function W.strike(m, words)
+    m = hunting() or m
+    if not m.unaware then return end
+    m.unaware = false
+    m.search = nil
+    for _, list in ipairs({ player.deployedVehicles, player.deployedTroops }) do for _, o in ipairs(list) do o.gsWas, o.gsSearch, o.gsBlind, o.gsOpen = nil, nil, nil, nil end end
+    for _, v in ipairs(player.deployedVehicles) do
+        if v.gsSight then
+            v.detectRange, v.gsSight = v.gsSight, nil
+            v.speed, v.gsSpeed = v.gsSpeed or v.speed, nil
+            v.actionTimer = math.max(tonumber(v.actionTimer) or 0, 1 + randNbr(10) / 10) -- (a moment to find out from where)
+        end
+    end
+    for _, d in ipairs(player.deployedTroops) do
+        if d.faction == "axis" and living(d) and d.pinned == 0 then
+            d.targetx, d.targety = d.x, d.y
+            d.actionTimer = 0.5 + randNbr(10) / 10
+        end
+    end
+    if words then anounceStuff(words) end
+end
+
+-- every frame while they don't know: nobody on either side thinks of shooting (nothing is thought of while the actionTimer runs; they still
+-- walk, and a man of yours still fires the Panzerfaust you tell him to)
+local GUNS = { howitzer = true, m5 = true, m2hb = true, bofor = true } -- (they stand where they are)
+local plainInfantry = infantryUpdate
+function infantryUpdate(...)
+    local m = hunting()
+    if m and m.unaware then
+        for _, d in ipairs(player.deployedTroops) do
+            if living(d) and d.pinned == 0 then
+                if d.state == "aim" or d.state == "proneAim" or d.state == "fire" or d.state == "proneFire" then d.state, d.aim, d.currentROF = "idle", 0, 0 end
+                d.targetPointer, d.actionTimer = 0, math.max(tonumber(d.actionTimer) or 0, 0.4)
+            end
+        end
+        local parked = 0
+        for _, v in ipairs(player.deployedVehicles) do
+            if v.faction == "axis" then
+                if not v.gsSight then v.gsSight, v.detectRange = v.detectRange, 0 end
+                -- (in line: an idle tank picks a place of its own, and the one behind it drives round it over the grass)
+                v.idleness, v.targetx, v.targety = 0, W.HUNT.out - 200, 360
+            else
+                v.actionTimer = math.max(tonumber(v.actionTimer) or 0, 0.5)
+                -- (tanks of yours wait beside the street at your end: they drove down it and stood in the Shermans' way. One that is told to go home goes)
+                if not GUNS[v.tag] and v.dead ~= 1 and (v.health or 0) > 0 then
+                    local x = W.HUNT.park - parked * 220
+                    parked = parked + 1
+                    if (v.targetx or v.x) > x then v.targetx, v.targety = x, 160 end
+                end
+            end
+        end
+    end
+    return plainInfantry(...)
+end
+
+-- the game adds a man's stealth up anew each second
+local plainBuffs = buffUpdate
+function buffUpdate(...)
+    local results = { plainBuffs(...) }
+    local m = hunting()
+    if m and m.unaware then for _, d in ipairs(player.deployedTroops) do if d.faction == "allied" then d.stealth = 100 end end end
+    return unpack(results)
+end
+
+-- the planes a battle condition gives you come by themselves: not before it starts, they woke the convoy (one you call yourself still does)
+local plainAir = freeAir
+function freeAir(...)
+    local m = hunting()
+    if m and m.unaware then return end
+    return plainAir(...)
+end
+
+local plainZook = zooking2
+function zooking2(d, ...)
+    local m = type(d) == "table" and d.faction == "allied" and hunting()
+    if m then W.strike(m, not m.wait and "Fire!" or nil) end -- (WAIT FOR IT says it itself: script_doctrineVolks.lua)
+    return plainZook(d, ...)
+end
+
+-- The game stuns everybody in a house a rocket is fired from (up to 5 s) and hurts whoever stands behind the man. Here the houses are where you are
+-- told to wait, three men to a room: the windows are open, and neither happens
+local plainStun = buildingStun
+function buildingStun(d, ...)
+    if type(d) == "table" and d.faction == "allied" and hunting() then return end
+    return plainStun(d, ...)
+end
+local plainBackBlast = backBlasting
+function backBlasting(d, ...)
+    if type(d) == "table" and d.faction == "allied" and hunting() and insideBuilding(d) then return end
+    return plainBackBlast(d, ...)
+end
+
+-- They may find you first (owner, 2026-12-28: "if the convoy has a chance of actually like detecting the ambush more sooner in some ways").
+-- Never by dice alone, always something you see coming (they have had enough of the other kind):
+-- 1. now and then the convoy stops and two men walk over to look into a house near the first tank. An empty one, and it drives on; fire before
+--    they are there, or hope. True while it stands
+local function searching(m, H, tanks, foes, men)
+    local s = m.search
+    if type(s) ~= "table" then return false end
+    local lead
+    for _, v in pairs(tanks) do if not lead or v.x < lead.x then lead = v end end
+    if not s.from then
+        if not lead or lead.x > s.at then return false end
+        local near, two = {}, {}
+        for i, h in ipairs(HOUSES) do if math.abs(h[2] - lead.x) < 420 then near[#near + 1] = i end end
+        for _, d in ipairs(foes) do if d.pinned == 0 and math.abs(d.x - lead.x) < 400 then two[#two + 1] = d end end
+        if #near == 0 or #two == 0 then m.search = nil return false end
+        table.sort(two, function(a, b) return a.x < b.x end)
+        s.from, s.house = m.clock, near[randNbr(#near)]
+        s.blind = W.knows ~= nil and W.knows("BACK DOOR") and randNbr(2) == 1 -- (the Volkssturm's step: half the time they miss a man in a house)
+        for i = 1, math.min(2, #two) do two[i].gsSearch, two[i].gsBlind = true, s.blind or nil end
+        floatyText(two[1], "Wait. Check that house!")
+        anounceStuff("They have stopped! Two of them want to look into a house at the " .. (HOUSES[s.house][3] < 360 and "top" or "bottom"))
+        return true
+    end
+    local h, there, going = HOUSES[s.house], false, false
+    for _, d in ipairs(foes) do
+        if d.gsSearch then
+            going = true
+            if math.abs(d.x - (h[2] - 40)) < 45 and math.abs(d.y - h[3]) < 45 then there = true end
+        end
+    end
+    if there and not s.blind then
+        for _, o in ipairs(men) do
+            if math.abs(o.x - h[2]) < 130 and math.abs(o.y - h[3]) < 130 then W.strike(m, "They have found us!") return false end
+        end
+    end
+    if there or not going or m.clock >= s.from + H.longest then
+        for _, d in ipairs(foes) do d.gsSearch = nil end
+        m.search = nil
+        anounceStuff(there and "Nothing there, they think. They drive on" or "They drive on")
+        return false
+    end
+    return true
+end
+-- 2. a man of yours out in the open near one of them is noticed after a few seconds; not in a house, behind cover, in a bush, where they can't see
+--    him, or when a step of the doctrine hides him (WAIT FOR IT)
+local function noticed(H, foes)
+    local V = G.VOLKS_STEPS
+    for _, o in ipairs(W.squad()) do
+        local open = false
+        if living(o) and o.inTree ~= 1 and not (V and V.insideHouse(o)) and not underCover(o) then
+            local hidden = false
+            for _, b in ipairs(type(o.buff) == "table" and o.buff or {}) do if b.buffType == "gsDoctrine" and (b.stealth or 0) >= 100 then hidden = true end end
+            for _, d in ipairs(hidden and {} or foes) do
+                -- (los3: with los2 his own tank would be in the way)
+                if not open and d.x < H.hedge + 40 and (o.x - d.x) ^ 2 + (o.y - d.y) ^ 2 < H.eyes ^ 2 and los3(d, o) then open = true end
+            end
+        end
+        o.gsOpen = open and (tonumber(o.gsOpen) or 0) + 1 or nil
+        if o.gsOpen == 1 then floatyText(o, "Get out of sight!") end
+        if (o.gsOpen or 0) >= H.open then return true end
+    end
+    return false
+end
 
 W.OWN.hunt = {
-    us = function(m) return m.us .. ", " .. tanksOf(m) .. " Shermans" end,
+    us =function(m) return guardsOf(m) * tanksOf(m) .. ", " .. tanksOf(m) .. " Shermans" end,
     field = function(m)
-        W.clear(1900, 3300)
-        G.buildRoad(2620)
-        house("tinyHouse", 2350, 150)
-        house("bigHouse", 2360, 540)
-        house("workshop", 2900, 190)
-        house("tinyHouse", 2900, 560)
-        for i, d in ipairs(W.squad()) do
+        local H, all = W.HUNT, tanksOf(m)
+        emptyVillage()
+        player.endLine = H.len -- (the rest of the map is out of it; script_war.lua keeps it for the minimap)
+        G.buildStreet(2040, 2, 2)
+        for _, h in ipairs(HOUSES) do house(h[1], h[2], h[3]) end
+        for _, y in ipairs({ 70, 172, 548, 650 }) do G.plantBushes(H.hedge, y) end -- (the street is the only way in)
+        m.housed = 0
+        for _, d in ipairs(W.squad()) do
             if living(d) then
-                local h = HOUSES[math.floor((i - 1) / 3) + 1]
-                if h then W.stand(d, h[1] + (i % 2) * 50, h[2] + (i - 1) % 3 * 25) end
-                d.lootFaust = W.HUNT.fausts
+                W.shelter(m, d)
+                d.lootFaust = H.fausts
             end
         end
-        m.tanks, m.sent = {}, 0
-        anounceStuff("Burn " .. tanksOf(m) .. " Shermans!")
+        for _, d in ipairs(player.deployedTroops) do
+            if d.faction == "allied" and d.gsWarMan and not mine(d) and living(d) then W.shelter(m, d) end
+        end
+        m.tanks, m.at, m.sent, m.next, m.unaware = {}, {}, 0, H.first, true
+        m.made = math.max(0, W.count(m) - guardsOf(m) * all) -- (american(): the last six of the card's number may be commandos)
+        anounceStuff("Burn " .. all .. " Shermans! They don't know you are here")
     end,
     second = function(m)
-        local H, all = W.HUNT, tanksOf(m)
-        local due, V = H.first + m.sent * H.gap, G.VOLKS_STEPS
-        if m.sent < all and V and m.clock == due - V.warn and W.knows("SOMEBODY SAW THEM") then -- (script_doctrineVolks.lua)
-            m.nextY = 130 + randNbr(460)
-            anounceStuff("The next tank comes in " .. V.warn .. " seconds, " .. V.where(m.nextY) .. "!")
-        end
-        if m.sent < all and m.clock >= due then
-            local y = m.nextY or 130 + randNbr(460)
-            m.nextY = nil
-            m.sent = m.sent + 1
-            m.tanks[m.sent] = vehicle(spawnPanzer, H.from, y).id
-            local men = math.max(2, math.floor(W.count(m) / all + 0.5))
-            for k = 1, men do american(m, H.from + 150 + randNbr(80), y + (k - (men + 1) / 2) * 70) end
-            anounceStuff(m.sent == 1 and "Tanks!!" or m.sent == all and "Here comes the last one!" or "Another Sherman!")
-        end
-        local left = all - m.sent
-        for i = 1, m.sent do
-            local v = byId(player.deployedVehicles, m.tanks[i])
-            if finished(v) then
-                m.tanks[i] = 0
-            else
-                left = left + 1
-                -- (it drives into the village and through it, not at a front line it can't see)
-                if v.targetx == v.x or v.targetx > v.x then v.targetx = math.max(1700, v.x - 500) end
+        local H, all, V = W.HUNT, tanksOf(m), G.VOLKS_STEPS
+        for _, d in ipairs(W.squad()) do -- (a new man comes from next door, not from the edge of the map)
+            if living(d) and d.x < 1200 then W.stand(d, 1330, d.y) end
+            for _, b in ipairs(player.buildings) do -- (you look through the roof of a house with a man of yours in it)
+                if living(d) and b.x > H.out and b.x < H.hedge and math.abs(b.x - d.x) < 130 and math.abs(b.y - d.y) < 130 then b.fading = math.max(tonumber(b.fading) or 0, 3) end
             end
         end
+        local left, tanks, blown = all - m.sent, {}, false -- (tanks: by their number; blown: one burnt in the village since the last second)
+        for i = 1, m.sent do
+            local v = m.tanks[i] ~= 0 and byId(player.deployedVehicles, m.tanks[i])
+            if v and not finished(v) then
+                left, tanks[i], m.at[i] = left + 1, v, v.x
+            else
+                if m.tanks[i] ~= 0 then m.burnt, blown = m.clock, blown or (m.at[i] or 0) < H.hedge + 40 end
+                m.tanks[i] = 0
+            end
+        end
+        local rolling = next(tanks) ~= nil
+        local foes, men = {}, {}
+        for _, d in ipairs(player.deployedTroops) do
+            if living(d) then
+                if d.faction == "axis" then foes[#foes + 1] = d elseif d.faction == "allied" then men[#men + 1] = d end
+            end
+        end
+
+        -- the convoy, or the second one
+        if m.sent < all then
+            if not m.next then
+                local quiet = not rolling and (#foes <= 1 or m.clock >= (m.burnt or 0) + H.burnt)
+                if quiet or m.clock >= (m.came or 0) + H.gap then m.next = m.clock + H.rest end
+            end
+            if m.next and V and m.clock == m.next - V.warn and W.knows("SOMEBODY SAW THEM") then -- (script_doctrineVolks.lua)
+                anounceStuff("The " .. (m.sent == 0 and "convoy" or "second convoy") .. " comes in " .. V.warn .. " seconds!")
+            end
+            if m.next and m.clock >= m.next then
+                local second = m.sent > 0
+                local n = second and all - m.sent or math.min(H.most, all)
+                if second then W.strike(m) end -- (it sees the wrecks: if the first one never knew, this one does)
+                m.next, m.came, rolling = nil, m.clock, true
+                m.search = m.unaware and randNbr(100) <= (H.search[m.level] or 0) and { at = H.stop[1] + randNbr(H.stop[2]) } or nil
+                for place = 1, n do
+                    local x, i = H.from + (place - 1) * (second and H.close or H.apart), m.sent + 1
+                    local v = vehicle(spawnPanzer, x, 360)
+                    m.sent, m.tanks[i], tanks[i], m.at[i] = i, v.id, v, x
+                    for k = 1, guardsOf(m) do
+                        local d = american(m, x + k * 40 - 60, 360 + (k % 2 == 1 and 1 or -1) * H.beside)
+                        d.gsBeside, d.gsTank, foes[#foes + 1] = k, i, d
+                        if second then d.targetx = H.hedge - 150 - randNbr(250) end
+                    end
+                end
+                local words = n .. (n == 1 and " Sherman" or " Shermans")
+                anounceStuff(second and words .. " more! They have seen the wrecks, they know you are here" or "A convoy, " .. words .. "! Let them drive in")
+            end
+        end
+
+        local halt = m.unaware and searching(m, H, tanks, foes, men)
+        if m.unaware then
+            -- (hurt between the hedges only: a plane of the day's conditions bombs them out on the road, and that tells them nothing about the village)
+            local seen, inside = nil, H.hedge + 40
+            for _, d in ipairs(player.deployedTroops) do -- (one of them dropped dead)
+                if d.faction == "axis" and not living(d) and d.x < inside and (d.gsWas or 0) > 10 + H.blow then seen = "They are awake!" end
+            end
+            for _, d in ipairs(foes) do
+                if d.pinned == 0 then -- (they walk beside their tank, at its pace; without it they go on)
+                    local k, own = d.gsBeside or 1, tanks[d.gsTank or 0]
+                    d.targetx, d.targety = math.min(d.x, (own and own.x or H.out) + k * 40 - 60), 360 + (k % 2 == 1 and 1 or -1) * H.beside
+                    if d.gsSearch and halt then
+                        local h = HOUSES[m.search.house]
+                        if m.clock >= m.search.from + H.look then d.targetx, d.targety = h[2] - 40, h[3] else d.targetx, d.targety = d.x, d.y end
+                    end
+                end
+                if d.x < inside then
+                    d.flagged = math.max(tonumber(d.flagged) or 0, 3) -- (your men see them, though they don't aim)
+                    if d.gsWas and d.gsWas - d.health >= H.blow then seen = "They are awake!" end
+                    if d.x <= H.out then seen = seen or "They have seen us!" end
+                end
+                d.gsWas = d.health
+                for _, o in ipairs(men) do
+                    if not d.gsBlind and math.sqrt((o.x - d.x) ^ 2 + (o.y - d.y) ^ 2) < H.touch then seen = seen or d.gsSearch and "They have found us!" end
+                    if not d.gsBlind and math.sqrt((o.x - d.x) ^ 2 + (o.y - d.y) ^ 2) < H.touch then seen = seen or "They have seen us!" end
+                end
+            end
+            local before -- (the tank ahead: they keep their distance to it, or the last would close up while the first is slow between the houses)
+            for i = 1, m.sent do
+                local v = tanks[i]
+                if v then
+                    v.gsSpeed = v.gsSpeed or v.speed
+                    if not before then v.speed = v.x > inside and H.fast or H.slow
+                    else
+                        local gap = v.x - before.x - H.apart
+                        v.speed = gap > 15 and math.min(H.fast, before.speed * 1.5) or gap < -15 and before.speed * 0.6 or before.speed
+                    end
+                    before = v
+                end
+            end
+            for _, v in pairs(tanks) do
+                v.targetx, v.targety = H.out - 200, 360
+                if halt then v.temporaryStop, v.currentSpeed = 2, (tonumber(v.currentSpeed) or 0) / 4 end -- (the game lets them roll on for long)
+                if v.x < inside and v.gsWas and v.gsWas - v.health >= H.dent then seen = "They are awake!" end
+                v.gsWas = v.health
+                if v.x <= H.out then seen = seen or "They have seen us!" end
+            end
+            if blown then seen = "They are awake!" end -- (on a mine of yours)
+            if not seen and noticed(H, foes) then seen = "They have seen one of us!" end
+            if seen then W.strike(m, seen) end
+        else
+            -- (they stay on the street and in the village, one behind the other; who is still outside drives in first and then looks about)
+            local place = 0
+            for i = 1, m.sent do
+                local v = tanks[i]
+                if v then
+                    local stop = H.out + place * (left > H.most and H.close or H.apart)
+                    place, v.targety = place + 1, 360
+                    v.free360 = math.max(tonumber(v.free360) or 0, 3) -- (they look all round: the first one has your houses behind it)
+                    -- (the second convoy goes on into the middle, shooting on the way at who is near: it stopped at the hedges and was no danger)
+                    if v.x > (i > H.most and H.push + (place - 1) * H.close or H.hedge + 40) then
+                        v.gsSight, v.gsSpeed = v.gsSight or v.detectRange, v.gsSpeed or v.speed
+                        v.detectRange, v.speed, v.temporaryStop = math.min(v.gsSight, H.blind), H.fast, 0
+                    elseif v.gsSight then
+                        v.detectRange, v.speed, v.gsSight, v.gsSpeed = v.gsSight, v.gsSpeed or v.speed, nil, nil
+                    end
+                    -- (110: the game drives nobody who has less than 100 px to go, and one stood outside for good)
+                    if v.targetx > v.x - 110 or v.targetx < stop - 200 then v.targetx = v.x > stop + 100 and math.max(stop, v.x - 450) or stop + 400 end
+                end
+            end
+            if m.clock % 10 == 0 and #men > 0 then chase(men[randNbr(#men)], 50) end
+        end
+        if m.clock % 4 == 0 and (m.unaware or #foes == 0) then -- (the neighbours go back to their houses)
+            for _, d in ipairs(men) do
+                if d.gsSpot and d.pinned == 0 and W.idle(d) and math.abs(d.x - d.gsSpot.x) + math.abs(d.y - d.gsSpot.y) > 40 then d.targetx, d.targety = d.gsSpot.x, d.gsSpot.y end
+            end
+        end
+
         if left ~= m.left and m.left and left > 0 then anounceStuff(left .. (left == 1 and " Sherman left" or " Shermans left")) end
         m.left = left
         if m.clock % H.cellar == 0 then
             local given = false
             for _, d in ipairs(W.squad()) do
-                if living(d) and d.lootFaust == 0 and d.x > 2000 and d.x < 3200 then d.lootFaust, given = W.knows and W.knows("FULL CELLARS") and 2 or 1, true end
+                if living(d) and d.lootFaust == 0 and d.x > 1400 and d.x < H.hedge then d.lootFaust, given = W.knows and W.knows("FULL CELLARS") and 2 or 1, true end
             end
             if given then anounceStuff("There were more Panzerfausts in the cellar!") end
         end
+        -- (the game's own ambush of the men you left alive elsewhere has no room here; they are kept for another mission)
+        for i = #player.delayedAction, 1, -1 do if player.delayedAction[i].action == "spawnJagers" then table.remove(player.delayedAction, i) end end
         if left == 0 then
-            anounceStuff("That was the last tank!")
-            W.win(m)
+            -- (over when everybody is dead; until 2026-12-28 with the last tank, and the others ran. Owner: "the mission only ends when everyone is dead")
+            local standing = W.markLast(true)
+            if standing == 0 then
+                anounceStuff("Nobody is left. The village is ours!")
+                for i = #player.deployedTroops, 1, -1 do -- (who lies there wounded doesn't come back in another mission's ambush either)
+                    local d = player.deployedTroops[i]
+                    if d.faction == "axis" and d.dead ~= 1 then table.remove(player.deployedTroops, i) end
+                end
+                return W.win(m)
+            end
+            if standing ~= m.standing and (not m.standing or standing <= 3) then
+                anounceStuff((m.standing and "" or "That was the last tank! ") .. standing .. (standing == 1 and " American left" or " Americans left"))
+            end
+            m.standing = standing
+            if m.clock % 6 == 0 and #men > 0 then chase(men[randNbr(#men)], 100) end -- (and none of them sits out there)
         end
     end,
 }
@@ -200,6 +557,7 @@ W.OWN.ambush = {
                     for k = 1, 6 do american(m, 5600 + randNbr(150), 120 + k * 75) end
                 end
             end
+            W.markLast(true)
             if W.closeIn(m) == 0 then
                 anounceStuff("Nobody is left of the convoy!")
                 W.win(m)
@@ -209,7 +567,16 @@ W.OWN.ambush = {
 }
 
 -- ---------------------------------------------------------------- Feldgendarmerie: the roadblock
-W.ROAD = { need = 15, from = 5200, every = 14, stay = 25, wave = 32 }
+-- (every 14 and wave 32 until 2026-12-27: the men running home shot the Americans down for you, "it was a super easy mission")
+W.ROAD = { need = 15, from = 5200, every = 20, stay = 25, wave = 20 }
+
+-- A beaten man doesn't shoot, he runs: nothing is thought of while his actionTimer runs, and he still walks (as in
+-- script_doctrineVolks.lua). Not while he is pinned: that timer is also when he thinks of getting up.
+local function beaten(d)
+    if d.pinned ~= 0 then return end
+    if d.state == "aim" or d.state == "proneAim" or d.state == "fire" or d.state == "proneFire" then d.state, d.aim, d.currentROF = "idle", 0, 0 end
+    d.targetPointer, d.actionTimer = 0, math.max(tonumber(d.actionTimer) or 0, 1.5)
+end
 
 W.OWN.road = {
     us = function(m) return tostring(m.us) end,
@@ -231,6 +598,7 @@ W.OWN.road = {
                 d.gsWarMan, d.health = false, 45 + randNbr(35) -- (not one of the men beside you: W.friendsFollow)
                 if knows("WARM COATS") then d.maxHealth, d.health = 200, d.health * 2 end -- (script_doctrineFeld.lua, as the other two below)
                 m.runners[#m.runners + 1] = d.id
+                beaten(d)
             end
         end
         for i = #m.runners, 1, -1 do
@@ -250,12 +618,13 @@ W.OWN.road = {
                 if m.saved == R.need - 5 then anounceStuff("5 more!") end
             else
                 d.targetx = line - 400
+                beaten(d)
             end
         end
         for i = #player.deployedTroops, 1, -1 do -- (home, out of the picture)
             local d = player.deployedTroops[i]
             if d.gsLeaving then
-                if d.x < 60 then table.remove(player.deployedTroops, i) else d.targetx = -100 end
+                if d.x < 60 then table.remove(player.deployedTroops, i) else d.targetx = -100 beaten(d) end
             end
         end
         -- the Americans are on their heels

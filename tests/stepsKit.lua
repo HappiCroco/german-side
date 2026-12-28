@@ -98,8 +98,11 @@ function Kit.open(HERE, unit)
         local war = player.gsWar
         war.front, war.over = 60, nil
         war.offers = war.offers or {}
+        local harder = W.HARDER
+        W.HARDER = 0 -- (a harder card has more men: the numbers here are compared)
         war.offers[1] = W.offer(kind, war)
-        war.offers[1].level, war.offers[1].map = level or 2, 60
+        W.HARDER = harder
+        war.offers[1].level, war.offers[1].map, war.offers[1].forced = level or 2, 60, {} -- (forced: the plain 29th, script_warForces.lua)
         press("gsWarTake_1")
         for i = 1, 3 do player.bc[i] = { id = 1 } end
         press("menu_go")

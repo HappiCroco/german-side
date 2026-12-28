@@ -187,7 +187,7 @@ function love.load()
         local war = player.gsWar
         war.offers[1] = W.offer(kind, war)
         war.offers[1].level = level
-        war.offers[1].us = 14
+        war.offers[1].us, war.offers[1].forced = 14, {} -- (the plain 29th)
         press("gsWarTake_1")
         local m = war.mission
         for i = 1, 3 do player.bc[i] = { id = (bc or {})[i] or 1 } end
@@ -431,10 +431,28 @@ function love.load()
     frames(20)
     check(book().earned == 13 and T()[1].weapon.jam ~= 0, "a war from before, on day 6: 13 points, " .. tostring(book().earned))
     player.gsWar.day = 41
-    check(Doc.most(player.gsWar) == 44, "day 41: 44 at most")
-    Doc.book(player).earned = 43
+    local rank = player.rank
+    player.rank = 1
+    check(Doc.most(player.gsWar, 1) == 52 and Doc.most(player.gsWar, 5) == 64, "day 41: 52 at most, 64 with the fifth rank")
+    Doc.book(player).earned = 51
     Doc.paid(player, 4, true)
-    check(book().earned == 44, "and no more than that: " .. book().earned)
+    check(book().earned == 52, "and no more than that: " .. book().earned)
+    for _, u in ipairs(W.UNITS) do check(Doc.whole(Doc.map(u.id)) == 184, u.id .. ": all that can be learned costs " .. Doc.whole(Doc.map(u.id))) end
+    check(Doc.most({ day = 1 }, 1) == 40 and Doc.most({ day = 366 }, 13) == 184 and Doc.most({ day = 366 }, 9) == 173 and Doc.most({ day = 2000 }, 13) == 184,
+        "a year as a general is the whole map, " .. Doc.most({ day = 366 }, 13))
+    -- a war that stood at the old limit gets what it lost, once; one that didn't, nothing
+    player.rank = 6
+    player.gsWar.day, book().earned, book().raised = 107, 50, nil
+    check(Doc.book(player).earned == 86 and Doc.most(player.gsWar, 6) == 86, "day 107, 50 points, sixth rank: now " .. book().earned)
+    book().earned = 60
+    check(Doc.book(player).earned == 60, "once only")
+    book().earned, book().raised = 30, nil
+    check(Doc.book(player).earned == 30, "30 on day 107 stay 30")
+    local pays = Doc.points
+    Doc.points = function() return 0, 184 end
+    check(Doc.answer(player) == 10, "all of it spent: 10 Americans more, " .. Doc.answer(player))
+    Doc.points = pays
+    player.rank, player.gsWar.day = rank, 41
     player.gsWar.over = true
     check(W.again() and book().earned == 7 and next(book().has) == nil, "a new war after 40 days: 3 and 4 more, " .. tostring(book().earned))
 
@@ -444,6 +462,8 @@ function love.load()
     Doc.learn("GOOD BOOTS")
     local plainOpen = G.coopProfileOpen
     G.coopProfileOpen = function() return "campaign" end
+    local realCoop = rawget(_G, "mnbCoop")
+    mnbCoop = { campaign = { guest = true } } -- (an open co-op career without the mod doesn't exist: script_doctrineCoop.lua asks it twice a second)
     check(W.knows("GOOD BOOTS") and #Bar.actions() == 0, "in co-op, between battles: learned still, no buttons")
     p.skill[1] = { id = 33, name = "x", rarity = 1, use = 0, timer = 0 }
     frames(1)
@@ -455,7 +475,7 @@ function love.load()
     check(p.skill[1].gsWait == 5 and book().earned == before + 4, "a VERY HARD one won: " .. tostring(p.skill[1].gsWait) .. ", " .. book().earned)
     CO.result(p, "breakout", true)
     check(p.skill[1].gsWait == 3, "an older co-op doesn't say how hard: NORMAL, " .. tostring(p.skill[1].gsWait))
-    G.coopProfileOpen = plainOpen
+    G.coopProfileOpen, mnbCoop = plainOpen, realCoop
 
     -- ---------------------------------------------------------------- PANZERFAUST for men who all bring one anyway
     menuPage, player.gameState = 6, 1

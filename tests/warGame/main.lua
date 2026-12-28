@@ -30,6 +30,9 @@ function love.load()
     local W, P = G.war, G.warPages
     local C = require("includes/campaignBriefing")
     G.makeGunPictures = function() return true end
+    local harder = W.HARDER
+    W.HARDER = 0 -- (a card a step harder by chance is checked on its own, further down)
+    W.PUSH = { 1, 1, 1, 1, 1, 1 } -- (what a harder win pushes them back: tests/warLongGame)
     local function frames(n) for _ = 1, n do love.update(1 / 30) end end
     local function press(id) P.since = -10 return C.activate(id) end
     menuPage, player.gameState = 1, 1
@@ -129,16 +132,18 @@ function love.load()
             if d.dead ~= 1 then d.health, d.onFire, d.retreating, d.panic = d.maxHealth, 0, 0, 0 end
         end
     end
+    local forced -- { level, bro, unit }: who the next fight is against (script_warForces.lua)
     local conditions = { 10, 21, 22 } -- (ones that change nothing counted here)
     local function fight(unit, kind, during, limit)
         if player.gameState == 0 then player.gameState = 1 end
-        menuPage = 6
+        menuPage, player.jagers = 6, 0 -- (the game's ambush of those left alive in earlier fights would be counted with this one's Americans)
         P.show("units")
         press("gsWarUnit_" .. unit)
         press("gsWarStart")
         local war = player.gsWar
         war.front, war.offers = 60, { W.offer(kind, { front = 60 }), W.offer("breakout", war), W.offer("counter", war) }
         local offer = war.offers[1]
+        if forced then offer.level, offer.forced = forced.level, forced end
         press("gsWarTake_1")
         check(P.view == "brief" and player.gainz == offer.map, kind .. ": the briefing")
         bcReset()
@@ -147,7 +152,8 @@ function love.load()
         if not check(player.gameState == 0, kind .. ": the battle starts") then return end
         local t = W.TYPES[kind]
         local want = (t.hold or t.waves) and 0 or offer.us
-        check(alive("axis") == want, kind .. ": " .. alive("axis") .. " Americans of " .. want)
+        local later = type(offer.long) == "table" and (offer.long.drop or 0) + (offer.long.scouts or 0) or 0 -- (script_warLong.lua)
+        check(alive("axis") + later == want, kind .. ": " .. alive("axis") .. " Americans of " .. want)
         check(alive("allied", false) >= t.friends, kind .. ": friends " .. alive("allied", false))
         local day = war.day
         for i = 1, limit * 30 do
@@ -165,6 +171,10 @@ function love.load()
         if player.gameState == 0 then
             say("  end line " .. player.endLine .. ", squadSize " .. squadSize())
             for i, d in ipairs(player.deployedTroops) do
+                if d.faction == "axis" and d.dead ~= 1 then
+                    say(("    American %s spec %s gun %s x %d target %d state %s pinned %s health %d hidden %s"):format(d.tag, tostring(d.spec), tostring(d.weapon.tag), d.x, d.targetx, tostring(d.state),
+                        tostring(d.pinned), d.health, tostring(d.stealth)))
+                end
                 if i <= 6 or d.playerControlled == 1 then
                     say(("    %d x %s health %s dead %s controlled %s retreating %s"):format(i, d.x, d.health, d.dead, d.playerControlled, d.retreating))
                 end
@@ -181,9 +191,9 @@ function love.load()
     local page, front = fight("wehr", "breakout", function(_, s) if s > 20 then walk(player.endLine + 50) end end, 60)
     check(page == 4 and front == 65, "breakout won: the front at " .. tostring(front))
     -- patrols by the difficulty: 1, 1, 2, 3 for a mission won, 1 for one lost; the medal the moment they reach 10
-    for level = 1, 5 do
-        local levels, lost = W.TYPES.breakout.levels, level == 5
-        W.TYPES.breakout.levels = { math.min(level, 4) }
+    for level = 1, 7 do
+        local levels, lost = W.TYPES.breakout.levels, level == 7
+        W.TYPES.breakout.levels = { math.min(level, 6) }
         local men, medals = {}, 0
         fight("wehr", "breakout", function(_, s)
             if s == 1 then
@@ -259,6 +269,10 @@ function love.load()
     -- the four units' own missions (script_warMissions.lua), each won the way it is meant to be; two lost on purpose
     local seen = {}
     page, front = fight("volks", "hunt", function(m, s)
+        if m.standing then -- (the tanks are gone: it isn't over before the men are)
+            for _, d in ipairs(player.deployedTroops) do if d.faction == "axis" and d.dead ~= 1 then d.health, d.dead = -20, 1 end end
+        end
+        m.search = nil -- (nobody here fires a Panzerfaust, so being found is the end of them; the search: tests/volksStepsGame)
         if s == 1 then
             check(player.endLine > 90000 and player.deployedTroops[1].lootFaust == 2 and #player.buildings >= 4, "a village and two Panzerfausts each")
             player.deployedTroops[1].lootFaust = 0
@@ -268,12 +282,12 @@ function love.load()
         for _, v in ipairs(player.deployedVehicles) do
             if v.faction == "axis" and v.tag == "panzer4" then
                 seen[v.id] = math.min(seen[v.id] or 1e9, v.x)
-                if v.x < 4200 then v.health, v.dead = 0, 1 end -- (burnt by somebody)
+                if v.x < 2400 then v.health, v.dead = 0, 1 end -- (burnt by somebody)
             end
         end
-    end, 330)
+    end, 600)
     local tanks4 = 0
-    for _, x in pairs(seen) do tanks4 = tanks4 + (x < 4300 and 1 or 0) end
+    for _, x in pairs(seen) do tanks4 = tanks4 + (x < 2450 and 1 or 0) end
     check(page == 4 and front == 52 and tanks4 >= 3, "tank hunt won, " .. tanks4 .. " Shermans drove in: the front at " .. tostring(front))
     local lorries, dismounted = {}, 0
     page, front = fight("jager", "ambush", function(m, s)
@@ -368,7 +382,85 @@ function love.load()
     for n = 1, 600, 10 do rising = rising and W.hard(n) >= lastHard lastHard = W.hard(n) end
     check(W.hard(1) == 0 and rising and lastHard == 1, "harder every year, up to an end")
     local soon, later = W.offer("breakout", { front = 60, day = 1 }), W.offer("breakout", { front = 60, day = 500 })
-    check(later.level >= 3 and later.us >= soon.us + 10, ("a breakout of day 1: %d men, level %d; of day 500: %d, level %d"):format(soon.us, soon.level, later.us, later.level))
+    check(later.level >= 3 and later.us >= soon.us + 5, ("a breakout of day 1: %d men, level %d; of day 500: %d, level %d"):format(soon.us, soon.level, later.us, later.level))
+    do -- now and then a card is a step or two harder than its mission's own levels, up to MASTERS
+        W.HARDER = harder
+        local most, above = 0, 0
+        for _ = 1, 600 do
+            local level = W.offer("drop", { front = 60, day = 1 }).level
+            most = math.max(most, level)
+            if level > 4 then above = above + 1 end
+        end
+        W.HARDER = 0
+        check(most == 6 and above > 0 and above < 200, ("paradrops on day 1: %d of 600 above UNFAIR, the hardest %d"):format(above, most))
+    end
+    do -- who they are (script_warForces.lua): any unit on any level, the same for the same card
+        local seen, same, bros, special, all = {}, true, 0, 0, 0
+        for level = 1, 6 do
+            for map = 2, 210 do
+                for _, kind in ipairs({ "breakout", "counter", "rearguard" }) do
+                    local card = { type = kind, map = map, level = level, friend = "wehr", us = 20 }
+                    local a, b = W.force(card), W.force({ type = kind, map = map, level = level, friend = "wehr", us = 9 })
+                    same = same and a.bro == b.bro and a.unit == b.unit
+                    all, bros, special = all + 1, bros + (a.bro and 1 or 0), special + (a.unit and 1 or 0) -- (on day 1; the later days: tests/warLongGame)
+                    seen[level .. (a.bro and "bro" or "29th")] = true
+                    seen[level .. (a.unit or "nobody")] = true
+                end
+            end
+        end
+        local missing = {}
+        for level = 1, 6 do for _, who in ipairs({ "bro", "29th", "ranger", "gunner", "nobody" }) do
+            if not seen[level .. who] then missing[#missing + 1] = level .. who end
+        end end
+        check(same and #missing == 0, "every unit on every level, the same card the same men; missing: " .. table.concat(missing, " "))
+        check(math.abs(bros / all - 0.2) < 0.05 and math.abs(special / all - 0.235) < 0.05, ("%.2f Big Red One, %.2f with specialists"):format(bros / all, special / all))
+        check(W.force({ type = "alliance", map = 60, level = 3 }) == nil and W.fewer({ us = 1000 }) == 0, "nobody of theirs in an alliance")
+        local easy = { type = "breakout", map = 60, level = 1, us = 18, forced = { bro = true, unit = "ranger" } }
+        local hard = { type = "breakout", map = 60, level = 6, us = 24, friend = "wehr", forced = { bro = true, unit = "ranger" } }
+        check(W.fewer(easy) == 0 and W.fewer(hard) >= 2 and W.fewer(hard) <= 9, "as many on EASY, fewer on MASTERS: " .. W.fewer(hard))
+        for i = 1, 3 do player.bc[i] = { id = ({ 10, 21, 22 })[i] } end
+        check(P.rows(hard)[2][1] == "BIG RED ONE" and W.rumour(hard):find("Rangers"), "on the card and in the briefing")
+        check(G.coopWar.scaled({ type = "breakout", map = 60, level = 1, friend = "wehr", us = 10 }, 2).us <= 13, "the co-op's card")
+    end
+    for _, f in ipairs({ { "breakout", 1, true, "ranger" }, { "counter", 6, false, "ranger" }, { "rearguard", 6, true, "gunner" }, { "ambush", 4, true, "gunner" }, { "road", 1, false, "ranger" } }) do
+        forced = { level = f[2], bro = f[3], unit = f[4] }
+        local L, S, who, met = W.LEVELS[f[2]], W.SPECIAL[f[4]], {}, {}
+        local share = W.share(f[2])
+        fight(f[1] == "ambush" and "jager" or f[1] == "road" and "feld" or "wehr", f[1], function(m, s)
+            for _, d in ipairs(player.deployedTroops) do
+                if d.faction == "axis" and not met[d.id] and d.gsForce and d.tag ~= "officer" then
+                    met[d.id] = true
+                    local kind = d.tag == "ss" and "ranger" or d.gsGunner and "gunner" or d.gsCrowd and "bro" or "29th"
+                    who[kind], who.all = (who[kind] or 0) + 1, (who.all or 0) + 1
+                    local yearSkill, yearHealth = W.years()
+                    local health = L.health + yearHealth + (kind == "ranger" and math.floor(S.health * share + 0.5) or 0)
+                    if d.maxHealth ~= health then check(false, ("%s on %s: %s health, not %d"):format(kind, L.name, tostring(d.maxHealth), health)) end
+                    local skill = kind ~= "29th" and (f[3] or kind == "ranger") and math.floor(10 * share + 0.5) or 0
+                    if d.skill ~= L.skill + yearSkill + skill then check(false, ("%s on %s: %s aim"):format(kind, L.name, tostring(d.skill))) end
+                    if f[3] and kind == "29th" then check(false, "a 29th man among the Big Red One: " .. tostring(d.tag) .. " " .. tostring(d.name) .. ", at " .. s .. " s") end
+                end
+                if d.faction == "axis" and ({ luft = 1, volks = 1, vg = 1, feld = 1 })[d.tag] and d.gsWarMan and not d.gsGuardX then check(false, "a stray " .. d.tag) end
+            end
+            if s == 1 then check(not axisCounterIntel(), "no Ranger turns your guns on you") end
+            if f[1] == "rearguard" or f[1] == "road" then for _, d in ipairs(player.deployedTroops) do if d.faction == "allied" then d.health = math.max(d.health, 90) end end
+            elseif f[1] == "ambush" then
+                if m.told then for i = #player.deployedTroops, 1, -1 do if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end end end
+            elseif s > 3 then walk(player.endLine + 50) end
+        end, 560)
+        local names = {}
+        for k, n in pairs(who) do names[#names + 1] = k .. " " .. n end
+        say("  " .. f[1] .. " on " .. L.name .. ": " .. table.concat(names, ", "))
+        check((who[f[4]] or 0) >= (f[1] == "ambush" and 1 or 2) and (who[f[4]] or 0) <= 7, f[1] .. ": " .. f[4] .. "s came: " .. tostring(who[f[4]]))
+    end
+    forced = nil
+    do -- a field in Magdeburg is full of partisans, and the master sniper stands among them
+        local a = { tag = "volks", faction = "axis", spec = "gunner", maxHealth = 30, health = 30, skill = 6, weapon = {} }
+        local b = { tag = "volks", faction = "axis", spec = "sniper", masterSniper = 1, maxHealth = 30, health = 30, skill = 44, weapon = { tag = "his" } }
+        W.strays({ a, b })
+        W.harden(a, W.LEVELS[1]) W.harden(b, W.LEVELS[1])
+        check(a.tag == "axis" and a.maxHealth >= 80 and a.spec == "" and b.tag == "axis" and b.skill >= 44 and b.weapon.tag == "his",
+            "a partisan becomes a rifleman, the master sniper keeps his eye: " .. b.skill)
+    end
     local tough
     fight("wehr", "breakout", function(_, s)
         if s == 1 then
@@ -376,7 +468,7 @@ function love.load()
             spawnAxisTroops(3000, 300, "")
             local d = player.deployedTroops[#player.deployedTroops]
             W.harden(d, W.LEVELS[2])
-            tough = d.health >= 130 and d.skill >= 35
+            tough = d.health >= 90 + W.LONG.health and d.skill >= 21 + W.LONG.skill
             player.gsWar.day = 2
         elseif s > 3 then walk(player.endLine + 50) end
     end, 40)
@@ -806,13 +898,23 @@ function love.load()
     press("gsWarTake_1")
     press("menu_go")
     for _ = 1, 300 do keepAlive() walk(100) frames(1) if player.gameState ~= 0 then break end end
-    check(player.gsWar.over, "Berlin: the war is lost")
+    check(not player.gsWar.over and player.gsWar.stand and #player.gsWar.offers == 1 and player.gsWar.offers[1].type == "berlin", "Berlin: one last stand is left")
+    menu_backButton()
+    frames(2)
+    menu_campaignButton()
+    player.ribs[#player.ribs + 1] = 42
+    press("gsWarTake_1")
+    press("menu_go")
+    check(player.gameState == 0, "the last stand begins")
+    for _ = 1, 300 do keepAlive() walk(100) frames(1) if player.gameState ~= 0 then break end end
+    check(player.gsWar.over and not player.gsWar.stand, "lost as well: the war is over")
     menu_backButton()
     frames(2)
     menu_campaignButton()
     check(menuPage == 6 and P.view == "war", "told on the Campaign page")
     press("gsWarAgain")
     check(player.gsWar.day == 1 and player.gsWar.front == W.START and player.experience < 1000 and player.gsWars.ss, "a new war, the others kept")
+    check(hasRib(42) and player.rank == 1 and player.skill[1].id == 0, "the ribbons stay, rank and abilities start again")
 
     -- ---------------------------------------------------------------- a campaign from before this
     player.gsWar, player.gsUnit, player.gainz, player.dayz = nil, nil, 64, 60

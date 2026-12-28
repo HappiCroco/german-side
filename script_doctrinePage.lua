@@ -366,8 +366,9 @@ local function drawSide(map, left, spent, earned, most)
     UI.rect(x + 16, y + 278, (w - 32) * math.min(1, spent / most), 9, UI.brass)
     local more = Doc.answer(player)
     text(spent .. " spent, " .. most .. " at most", x + 8, y + 292, w - 16, font(12, true), UI.muted, "center")
-    text(more > 0 and "+" .. more .. (more == 1 and " American" or " Americans") .. " a mission" or "Hard missions pay more", x + 8, y + 311, w - 16, font(12, true),
+    text(more > 0 and "+" .. more .. (more == 1 and " American" or " Americans") .. " a mission" or "Hard missions pay more", x + 8, y + 305, w - 16, font(12, true),
         more > 0 and UI.rust or UI.muted, "center")
+    text(most < Doc.whole(map) and "Days and rank raise the most" or "That is the whole map", x + 4, y + 318, w - 8, font(11, true), UI.muted, "center")
     UI.line(x + 16, y + 334, x + w - 16, y + 334, rule)
     local function row(i, words, c) text(words, x + 44, y + 317 + i * 22, 130, font(14), c or UI.cream) return x + 26, y + 326 + i * 22 end
     local rx, ry = row(1, "ONLY YOUR UNIT", OWN.words)

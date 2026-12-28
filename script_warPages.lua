@@ -18,7 +18,7 @@ local g = love.graphics
 local font, text, inside = UI.font, UI.text, UI.inside
 local steel, white, rule = { 26, 28, 27, 246 }, { 247, 245, 238 }, { 65, 67, 60 }
 local black, wine, dim = { 8, 9, 9 }, { 99, 23, 20 }, { 92, 94, 85 }
-local LEVEL_COLOURS = { { 150, 190, 120 }, UI.brass, UI.rust, { 235, 84, 62 } }
+local LEVEL_COLOURS = { { 150, 190, 120 }, UI.brass, UI.rust, { 235, 84, 62 }, { 214, 60, 140 }, { 170, 100, 235 } }
 
 local function register(x, y, w, h, id)
     buttons[#buttons + 1] = Button.new(x, y, w, h, id, "active", true, "")
@@ -370,12 +370,13 @@ local PHOTOS = {
     drop = { { "briefing_7", 0.5 } },
     blitz = { { "briefing_19", 0.65 } },
     hunt = { { "briefing_6", 0.6 } }, ambush = { { "briefing_12", 0.5 } }, road = { { "briefing_15", 0.4 } }, pilot = { { "briefing_3", 0.4 } },
-    alliance = { { "briefing_9", 0.7 } }, turncoat = { { "briefing_16", 0.6 } },
+    berlin = { { "briefing_10", 0.4 } }, alliance = { { "briefing_9", 0.7 } }, turncoat = { { "briefing_16", 0.6 } },
 }
 local function americans(m, short)
     local t = W.TYPES[m.type]
     if W.OWN[m.type] then return W.OWN[m.type].us(m) end
-    return (t.hold and W.relieved(m.us) or m.us) .. (t.guns and ", 2 Shermans" or t.tanks and ", 1 Sherman" or m.type == "bunker" and not short and ", dug in" or "")
+    local machines = W.machines(m) -- (their own and what a long war adds: script_warLong.lua)
+    return (t.hold and W.relieved(m.us) or m.us) .. (machines ~= "" and ", " .. machines or m.type == "bunker" and not short and ", dug in" or "")
 end
 local function photo(m)
     local list = PHOTOS[m.type]
@@ -393,9 +394,9 @@ function P.rows(m)
     local with = t.with or t.friends > 0 and t.friends .. " " .. W.FRIEND_NAMES[m.friend] or "Nobody"
     return {
         { "DIFFICULTY", W.LEVELS[m.level].name, LEVEL_COLOURS[m.level] },
-        { own and own.who and own.who(m) or "AMERICANS", americans(m) },
+        { own and own.who and own.who(m) or W.division(m), americans(m) },
         { "WITH YOU", with .. (t.guns and ", 2 tanks" or t.tanks and ", 1 Panzer IV" or "") },
-        { "IF YOU WIN", t.win },
+        { "IF YOU WIN", W.winWords(m) },
     }
 end
 
@@ -405,6 +406,7 @@ function P.cardButton(i, top, height) return 38 + (i - 1) * 407 + 22, top + heig
 function P.cards(offers, top, height, xp, words, off)
     local low = top + height - 270 -- where the picture ends
     local tall = low - top - 2
+    if #offers == 1 then P.lastStand(445, top, 797, height) end -- (Berlin: script_warBerlin.lua)
     for i, m in ipairs(offers) do
         local t = W.TYPES[m.type]
         local x = 38 + (i - 1) * 407
@@ -419,7 +421,7 @@ function P.cards(offers, top, height, xp, words, off)
             g.setScissor()
         end
         UI.rect(x + 152, top + 2, 3, tall, hot and UI.brass or wine)
-        text(W.place(m.map), x + 170, top + 16, 214, font(18), UI.brass)
+        text(W.isBerlin(m) and "BERLIN" or W.place(m.map), x + 170, top + 16, 214, font(18), UI.brass)
         text(t.name, x + 169, top + 38, 215, font(30), white)
         text((words or W.words)(m), x + 170, top + 88, 206, font(16, true), UI.cream)
         if t.spec then
@@ -445,7 +447,7 @@ function P.frontBar(p, x, y, w)
     local fraction, at = P.front(p)
     text("DAY " .. W.day(p) .. ", " .. W.dateText(p), x + w - 240, y - 49, 240, font(19), UI.brass, "right")
     text("THE FRONT", x, y - 24, 150, font(15), UI.muted)
-    text("AT " .. W.place(at), x + w - 242, y - 24, 242, font(15), white, "right")
+    text("AT " .. (type(p.gsWar) == "table" and (p.gsWar.stand or p.gsWar.over) and "BERLIN" or W.place(at)), x + w - 242, y - 24, 242, font(15), white, "right")
     local to = x + math.floor(w * fraction)
     UI.rect(x, y, w, 9, UI.brass)
     UI.rect(x, y, to - x, 9, UI.red)
@@ -457,9 +459,10 @@ local function warPage()
     Chrome.back("BACK TO UNITS")
     local war = player.gsWar
     if war.over then
-        UI.panel(340, 210, 600, 260, steel)
-        text("THE WAR IS LOST", 340, 246, 600, font(42), white, "center")
-        text("The Americans are in Berlin.\nYou held them for " .. (war.day - 1) .. (war.day == 2 and " day" or " days") .. ", until " .. W.dateText() .. ".", 340, 322, 600, font(20, true), UI.cream, "center")
+        UI.panel(340, 180, 600, 290, steel)
+        text("THE WAR IS LOST", 340, 200, 600, font(42), white, "center")
+        text("Berlin has fallen.\nYou held them for " .. (war.day - 1) .. (war.day == 2 and " day" or " days") .. ", until " .. W.dateText() .. ".", 340, 264, 600, font(20, true), UI.cream, "center")
+        text("A new war has a new commander and new men: rank, command abilities and doctrine start again. Your ribbons stay.", 380, 328, 520, font(16, true), UI.muted, "center")
         UI.button(503, 400, 274, 46, "START A NEW WAR", "red")
         return
     end
@@ -469,8 +472,10 @@ local function warPage()
         local n = G.doctrine.pays(player, level, true)
         return ", " .. n .. (n == 1 and " POINT" or " POINTS")
     end)
-    text("Your men drill a day: XP. They gain ground.", 560, 683, 392, font(16, true), UI.cream, "right")
-    UI.button(968, 673, 274, 39, "ASK FOR OTHERS")
+    local news = war.news -- (a ribbon, a front that held: W.tell)
+    text(news or war.stand and "" or "Your men drill: XP. The front moves " .. W.groundWords(W.WAIT, war) .. ".", 545, news and news:find("\n") and 673 or 683, 407, font(16, true),
+        news and UI.brass or UI.cream, "right")
+    if not war.stand then UI.button(968, 673, 274, 39, "ASK FOR OTHERS") end
 end
 
 -- ---------------------------------------------------------------- the briefing after it
@@ -516,12 +521,13 @@ local function briefing()
             and "With you: " .. t.friends .. " " .. W.FRIEND_NAMES[m.friend] .. ". They fight on their own" .. (m.type == "drop"
                 and " and come down all over the field. Your squad lands together on the marked zone."
                 or m.type == "blitz" and " and go forward by themselves, but not without you." or " and stay near your squad.")
-            or "You are alone out there.") .. (G.hqCalls and G.hqCalls.brief(W.unitOf()) and " " .. G.hqCalls.brief(W.unitOf()) or "") .. "\n\nIf you turn back or lose the squad, the front moves toward Berlin.")
+            or "You are alone out there.") .. W.rumour(m) .. (G.hqCalls and G.hqCalls.brief(W.unitOf()) and " " .. G.hqCalls.brief(W.unitOf()) or "") .. "\n\n" .. (W.isBerlin(m) and "This is the last battle. Lose it and the war is over."
+            or "If you turn back or lose the squad, the front moves " .. W.groundWords(W.LOST, player.gsWar) .. " of the way toward Berlin."))
         put("ui_brief_size_desc" .. zone, americans(m, true))
         put("ui_brief_quality_desc" .. zone, W.LEVELS[m.level].name)
     end
     local own = m and W.OWN[m.type]
-    put("ui_brief_enemy_desc" .. zone, own and own.foe and own.foe(m) or "U.S. infantry")
+    put("ui_brief_enemy_desc" .. zone, own and own.foe and own.foe(m) or m and W.enemyWords(m) or "U.S. infantry")
     if W.guardsBoss() then put("conditionText_63", G.PHEASANT_DUTY) end
     local ok, err = pcall(plainDraw)
     for name, value in pairs(saved) do _G[name] = value or nil end
@@ -552,11 +558,11 @@ function Campaign.buttons(...)
     elseif player.gsWar.over then
         register(503, 400, 274, 46, "gsWarAgain")
     else
-        for i = 1, 3 do
+        for i = 1, #player.gsWar.offers do
             local x, y, w, h = P.cardButton(i, 102, 548)
             register(x, y, w, h, "gsWarTake_" .. i)
         end
-        register(968, 673, 274, 39, "gsWarWait")
+        if not player.gsWar.stand then register(968, 673, 274, 39, "gsWarWait") end
     end
 end
 

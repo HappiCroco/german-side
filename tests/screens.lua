@@ -25,6 +25,11 @@ return function(T)
     if (os.getenv("STEPS") or ""):find("pioneers") then T.ORDER[#T.ORDER + 1] = "pioneers" end
     if (os.getenv("STEPS") or ""):find("usside") then T.ORDER[#T.ORDER + 1] = "usside" end
     if (os.getenv("STEPS") or ""):find("grenades") then T.ORDER[#T.ORDER + 1] = "grenades" end
+    if (os.getenv("STEPS") or ""):find("hunt") then T.ORDER[#T.ORDER + 1] = "hunt" end
+    if (os.getenv("STEPS") or ""):find("longwar") then T.ORDER[#T.ORDER + 1] = "longwar" end
+    if (os.getenv("STEPS") or ""):find("ushq") then T.ORDER[#T.ORDER + 1] = "ushq" end
+    if (os.getenv("STEPS") or ""):find("bailout") then T.ORDER[#T.ORDER + 1] = "bailout" end
+    if (os.getenv("STEPS") or ""):find("berlin") then T.ORDER[#T.ORDER + 1] = "berlin" end
     if T.coop then T.ORDER[#T.ORDER + 1] = "together" end
 
     local function toMenu()
@@ -478,6 +483,45 @@ return function(T)
         T.seconds(0.5)
         T.shot("officers-intel-card")
         check(axisCounterIntel ~= nil and G.intelMan() == spy, "he is on the field")
+    end
+
+    -- the crew leaves an enemy Sherman (script_costume.lua), one of them dead; your men beside them. STEPS=bailout
+    function STEPS.bailout()
+        toMenu()
+        if germanSide.chosenSide() ~= "german" then pick("german") end
+        clickOn("menu_classic")
+        rested()
+        clickOn("mnb2SubDeploy1")
+        T.untilTrue("the battle", 20, function() return player.gameState == 0 end)
+        T.seconds(1)
+        local ox, gainz = player.screenx, player.gainz
+        player.forest, player.rocks, player.deployTimer, player.gainz = {}, {}, 0, 100
+        for i = #player.deployedTroops, 1, -1 do if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end end
+        for i, d in ipairs(player.deployedTroops) do
+            d.x, d.y, d.targetx, d.targety, d.selected, d.health, d.maxHealth = ox + 330, 120 + i * 90, ox + 330, 120 + i * 90, false, 1000, 1000
+        end
+        spawnPanzer()
+        player.gainz = gainz
+        local tank, before = player.deployedVehicles[#player.deployedVehicles], #player.deployedTroops
+        tank.x, tank.y, tank.targetx, tank.targety, tank.driver, tank.gunner, tank.flagged = ox + 700, 360, ox + 700, 360, 1, 1, 60
+        for _ = 1, 500 do if tank.abandonned == 1 then break end abandonDecision(tank) end
+        local men = {}
+        for i = before + 1, #player.deployedTroops do
+            local d = player.deployedTroops[i]
+            men[#men + 1] = d
+            d.x, d.y, d.state, d.flagged, d.health, d.maxHealth = ox + 520 + #men * 90, 190, "idle", 60, 1000, 1000
+            d.targetx, d.targety, d.speed = d.x, d.y, 0
+        end
+        check(#men == 3 and men[1].tag == "crew", "three men leave the tank")
+        T.seconds(0.4)
+        T.shot("bailout")
+        T.move(men[2].x - player.screenx, men[2].y - (player.screeny or 0))
+        T.seconds(0.4)
+        T.shot("bailout-card")
+        T.move(640, 20)
+        men[3].health = 0
+        T.seconds(3)
+        T.shot("bailout-dead")
     end
 
     -- the Big Red One with each of their guns, a man of the 29th above them, and your men under their bursts (script_crowd.lua). STEPS=bros
@@ -952,6 +996,203 @@ return function(T)
         end
     end
 
+    -- the missions with the Big Red One and Rangers on them, an ability given back, the new cuff titles, the last stand in Berlin and
+    -- the page after a lost war (script_warForces.lua, script_warBerlin.lua). STEPS=berlin
+    function STEPS.longwar() -- a day late in the war: its cards, its briefing, and who is on the field (script_warLong.lua). STEPS=longwar
+        pick("german")
+        clickOn("menu_campaign")
+        rested()
+        clickOn("gsWarUnit_wehr")
+        rested()
+        clickOn("gsWarStart")
+        rested()
+        local W, war = germanSide.war, player.gsWar
+        war.day = 60
+        W.tryDay(60)
+        war.offers[1].type, war.offers[1].forced = "blitz", { units = { "ranger", "gunner" }, vehicles = { "greyhound", "heavy" }, officer = true, drop = true }
+        war.offers[2].type, war.offers[2].forced = "counter", { bro = true, unit = "ranger", vehicles = { "sherman" } }
+        war.offers[3].type, war.offers[3].forced = "breakout", { french = true, post = true, vehicles = { "m20" } }
+        T.shot("longwar-missions")
+        clickOn("gsWarTake_3")
+        rested()
+        T.move(640, 690)
+        T.shot("longwar-briefing")
+        clickOn("menu_go")
+        T.untilTrue("the mission", 20, function() return player.gameState == 0 end)
+        T.seconds(3)
+        local m, n = W.mission(), 0
+        check(type(m.usHq) == "table", "their HQ")
+        for _, d in ipairs(player.deployedTroops) do
+            if d.faction == "axis" then
+                d.health, d.maxHealth, d.flagged, d.detectRange = 900, 900, 60, 0
+                if d.tag == "volks" then n = n + 1 d.x, d.y = m.usHq.x - 420, 80 + n * 80 d.targetx, d.targety = d.x, d.y end
+            else
+                d.detectRange = 0
+            end
+        end
+        player.masterScreenx, player.screenx = m.usHq.x - 640, m.usHq.x - 640
+        T.seconds(1.5)
+        for _, d in ipairs(player.deployedTroops) do if d.faction == "axis" then d.flagged = 60 end end
+        T.frames(3)
+        T.shot("longwar-hq")
+        local d = player.deployedTroops[3] -- (his next gun: script_warGuns.lua)
+        d.spec, d.promo, d.weaponUpgrade, d.dead, d.health = "medic", 2, 0, 0, d.maxHealth
+        weaponCreator(d.weapon, "m38")
+        specID, specDisplay, skillDisplay = d.id, 0, 1
+        T.frames(6)
+        for _, b in ipairs(buttons) do if b.label == "weaponSelect" then T.move(b.X + 20 - player.screenx, b.Y + 20 - (player.screeny or 0)) end end
+        T.frames(6)
+        T.shot("longwar-gun")
+        specID, skillDisplay = -99, 0
+        war.mission, player.gameState, player.ui_gameStarted = nil, 1, 0
+        clearNPCs()
+        menuPage = 1
+        rested()
+    end
+
+    function STEPS.ushq() -- an American HQ asking for mortars, then its lorry (script_warPost.lua). STEPS=ushq
+        pick("german")
+        clickOn("menu_campaign")
+        rested()
+        clickOn("gsWarUnit_jager")
+        rested()
+        clickOn("gsWarStart")
+        rested()
+        local W, war = germanSide.war, player.gsWar
+        W.try(4, "29th")
+        war.offers[1].type, war.offers[1].forced.post = "breakout", true
+        clickOn("gsWarTake_1")
+        rested()
+        T.move(640, 690)
+        T.shot("ushq-briefing")
+        clickOn("menu_go")
+        T.untilTrue("the mission", 20, function() return player.gameState == 0 end)
+        T.seconds(3)
+        local m = W.mission()
+        local post = m.usHq
+        if not check(type(post) == "table", "there is an HQ on the field") then return end
+        local function hold()
+            for i, d in ipairs(player.deployedTroops) do
+                d.health, d.pinned, d.actionTimer, d.flagged = d.maxHealth, 0, math.max(d.actionTimer or 0, d.state == "call" and 0 or 3), 60
+                if i <= 6 then d.x, d.y = post.x - 520 + (i % 2) * 60, 120 + i * 70 d.targetx, d.targety = d.x, d.y end
+            end
+            player.masterScreenx, player.screenx = post.x - 760, post.x - 760
+        end
+        post.next = m.clock
+        for _ = 1, 70 do hold() T.frames(2) end
+        T.shot("ushq-call")
+        check(post.calling and post.calling.kind == "mortars", "he calls mortars")
+        for _ = 1, 700 do hold() T.frames(1) if post.n > 0 then break end end
+        for _ = 1, 240 do hold() T.frames(1) end
+        T.shot("ushq-shells")
+        W.postSend(m, { kind = "lorry" })
+        local v = player.deployedVehicles[#player.deployedVehicles]
+        v.x = post.x + 260
+        for _ = 1, 20 do hold() T.frames(1) end
+        T.shot("ushq-lorry")
+        war.mission, player.gameState, player.ui_gameStarted = nil, 1, 0
+        clearNPCs()
+        menuPage = 1
+        rested()
+    end
+
+    function STEPS.berlin()
+        pick("german")
+        clickOn("menu_campaign")
+        rested()
+        clickOn("gsWarUnit_vg")
+        rested()
+        clickOn("gsWarStart")
+        rested()
+        local W, war = germanSide.war, player.gsWar
+        W.try(4, "bro", "ranger")
+        war.news = "You have earned the Ärmelband Saint-Lô in Gold!"
+        T.move(200, 611)
+        T.shot("forces-missions")
+        clickOn("gsWarTake_1")
+        rested()
+        T.move(640, 690)
+        T.shot("forces-briefing")
+        clickOn("menu_go")
+        T.untilTrue("the mission", 20, function() return player.gameState == 0 end)
+        local n = 0
+        for _, d in ipairs(player.deployedTroops) do -- (some of each into sight)
+            if d.faction == "axis" then
+                n = n + 1
+                d.health, d.maxHealth, d.flagged, d.detectRange = 900, 900, 60, 0
+                if n <= 12 then d.x, d.y, d.targetx, d.targety = 760 + n % 3 * 90, 80 + n * 50, 760 + n % 3 * 90, 80 + n * 50 end
+            else
+                d.detectRange = 0
+            end
+        end
+        player.masterScreenx, player.screenx = 300, 300
+        T.seconds(1)
+        T.shot("forces-battle")
+        local ranger
+        for _, d in ipairs(player.deployedTroops) do if d.tag == "ss" and d.x < 1200 then ranger = d end end
+        if ranger then
+            T.move(ranger.x - player.screenx, ranger.y - (player.screeny or 0))
+            T.seconds(0.4)
+            T.shot("forces-ranger-card")
+        end
+        war.mission, player.gameState, player.ui_gameStarted = nil, 1, 0
+        clearNPCs()
+        menuPage = 1
+        rested()
+        -- the Career page: cuff titles, an ability under the mouse, then asked
+        player.gsWarRibs, player.ribs = { 312, 316, 319 }, { 33, 30, 39, 51, 57, 93 }
+        player.lastRib = #player.ribs
+        for i, id in ipairs({ 5, 12, 11 }) do player.skill[i] = { id = id, name = _G["skillText_" .. id], rarity = i, use = 0, timer = 0 } end
+        clickOn("menu_campaign")
+        rested()
+        clickOn("gsTab_career")
+        rested()
+        T.move(945, 193)
+        T.shot("career-give-back")
+        clickOn("menu_skill1")
+        rested()
+        T.shot("career-asked")
+        player.skillCredit = 1
+        shuffleAbilities()
+        skillCreditCheck()
+        rested()
+        clickOn("menu_skill4")
+        rested()
+        T.shot("promotion-akademie")
+        clickOn("menu_back")
+        rested()
+        -- Berlin
+        war.front, war.stand = 332, true
+        W.makeOffers()
+        clickOn("gsTab_campaign")
+        rested()
+        if germanSide.warPages.view == "units" then clickOn("gsWarStart") rested() end
+        T.move(200, 611)
+        T.shot("berlin-page")
+        clickOn("gsWarTake_1")
+        rested()
+        T.shot("berlin-briefing")
+        clickOn("menu_go")
+        T.untilTrue("Berlin", 20, function() return player.gameState == 0 end)
+        T.seconds(2)
+        T.shot("berlin-start")
+        player.masterScreenx, player.screenx = 1900, 1900
+        T.seconds(1)
+        T.shot("berlin-street")
+        for i = 1, 6 do local d = player.deployedTroops[i] d.health, d.maxHealth = 5000, 5000 end
+        player.masterScreenx, player.screenx = 1100, 1100
+        T.seconds(28)
+        T.shot("berlin-attack")
+        war.mission, player.gameState, player.ui_gameStarted = nil, 1, 0
+        clearNPCs()
+        war.over, war.stand, war.day = true, nil, 74
+        menuPage = 1
+        rested()
+        clickOn("menu_campaign")
+        rested()
+        T.shot("war-lost")
+    end
+
     function STEPS.battle()
         clickOn("menu_go")
         T.untilTrue("the mission", 20, function() return player.gameState == 0 end)
@@ -1283,9 +1524,9 @@ return function(T)
             T.frames(6)
         end
         T.move(640, 300)
-        look(1400)
+        look(1100)
         T.shot("volks-tent")
-        look(2000)
+        look(1400)
         T.shot("volks-village")
         use("NAILS")
         T.click(700, 330)
@@ -1306,11 +1547,11 @@ return function(T)
         T.shot("volks-built")
         use("WAIT FOR IT")
         check(not m.wait, "and they do again")
-        look(2700)
+        look(900)
         T.move(640, 300)
         T.frames(6)
         T.shot("volks-fortress")
-        look(700)
+        look(100)
         use("MOVING HOUSE")
         T.click(500, 300)
         T.frames(12)
@@ -1318,6 +1559,80 @@ return function(T)
         T.move(640, 600)
         T.frames(8)
         T.shot("volks-tent-moved")
+    end
+
+    -- the Tank Hunt's ambush as it is played (script_warMissions.lua). STEPS=hunt
+    function STEPS.hunt()
+        local G = germanSide
+        local W, P = G.war, G.warPages
+        pick("german")
+        clickOn("menu_campaign")
+        rested()
+        if P.view ~= "units" then clickOn("menu_back") rested() end
+        clickOn("gsWarUnit_volks")
+        clickOn("gsWarStart")
+        rested()
+        player.gsWar.offers[1] = W.offer("hunt", player.gsWar)
+        player.gsWar.offers[1].level = 3
+        T.frames(4)
+        T.shot("hunt-card")
+        clickOn("gsWarTake_1")
+        rested()
+        T.shot("hunt-briefing")
+        for i = 1, 3 do player.bc[i] = { id = 21 } end
+        local look = os.getenv("LOOK") -- (LOOK=1: the convoy stops and two men look into an empty house)
+        W.HUNT.search = look and { 100, 100, 100, 100, 100, 100 } or {}
+        clickOn("menu_go")
+        T.untilTrue("the mission", 20, function() return player.gameState == 0 end)
+        T.seconds(2)
+        local m = W.mission()
+        T.move(640, 300)
+        if look then
+            T.untilTrue("they stop", 90, function() return m.search and m.search.from end)
+            m.search.house = 5
+            T.seconds(1)
+            T.shot("hunt-stopped")
+            T.seconds(4)
+            T.shot("hunt-looking")
+            T.untilTrue("they drive on", 20, function() return not m.search end)
+            T.seconds(1)
+            T.shot("hunt-driving-on")
+            check(m.unaware, "they found nobody")
+            return
+        end
+        T.shot("hunt-start")
+        local function tank() for _, v in ipairs(player.deployedVehicles) do if v.faction == "axis" and v.dead ~= 1 and v.health > 0 then return v end end end
+        T.untilTrue("a Sherman", 60, function() return tank() end)
+        player.masterScreenx, player.screenx = 2300, 2300
+        T.seconds(2)
+        T.shot("hunt-coming")
+        player.masterScreenx, player.screenx = 1400, 1400
+        T.untilTrue("at the hedge", 60, function() return tank().x < 2600 end)
+        T.shot("hunt-gap")
+        T.untilTrue("in the middle", 60, function() return tank().x < 2250 end)
+        check(m.unaware, "nobody has noticed anything")
+        T.shot("hunt-middle")
+        for i = 1, 3 do zooking2(player.deployedTroops[i], tank().x, tank().y) end
+        T.seconds(0.6)
+        T.shot("hunt-fire")
+        T.seconds(3)
+        T.shot("hunt-fight")
+        check(not m.unaware, "now they have")
+        T.seconds(12)
+        T.shot("hunt-after")
+        for _ = 1, 40 do -- (the tanks burnt, the men still to be found: circles, and ticks on the minimap)
+            for _, v in ipairs(player.deployedVehicles) do if v.faction == "axis" then v.health, v.dead = 0, 1 end end
+            for i = 1, 6 do player.deployedTroops[i].dead, player.deployedTroops[i].health = 0, player.deployedTroops[i].maxHealth end
+            if m.standing then break end
+            T.seconds(1)
+        end
+        if W.markLast(true) == 0 then
+            for k = 1, 3 do spawnAxisTroops(2500 + k * 70, 330, "") player.deployedTroops[#player.deployedTroops].x = 2300 + k * 70 end
+        end
+        T.seconds(1.2)
+        player.masterScreenx, player.screenx = 1700, 1700
+        T.frames(8)
+        T.shot("hunt-marked")
     end
 
     -- what the units' own steps put on the field (script_doctrineSS.lua and the others). STEPS=steps UNIT=ss|fj|brand|wehr|vg|luft|jager|feld

@@ -148,7 +148,7 @@ function C.cleanDoctrine(t)
     local function whole(v, lo, hi) v = tonumber(v) return v and v >= lo and math.floor(math.min(v, hi)) or lo end
     local map, named, has, spent = Doc.map(t.unit), {}, {}, 0
     local day = whole(t.day, 1, 99999)
-    local earned = whole(t.earned, 0, Doc.most({ day = day }))
+    local earned = whole(t.earned, 0, Doc.most({ day = day }, 13)) -- (the most any rank allows)
     for i, name in ipairs(type(t.has) == "table" and t.has or {}) do if i <= 80 and type(name) == "string" then named[name] = true end end
     local reached = { [map.root] = true }
     for _ = 1, #map.nodes do
@@ -183,7 +183,7 @@ local function join(seat)
     local d = c and c.doctrineOf and c.doctrineOf(seat)
     if not d then return nil end
     local war = copy(d.flags)
-    war.doctrine, war.day, war.front = { earned = d.earned, has = copy(d.has), men = d.men }, d.day, d.front
+    war.doctrine, war.day, war.front = { earned = d.earned, has = copy(d.has), men = d.men, raised = true }, d.day, d.front
     player.gsSeats[tostring(seat)] = { who = c.personIn and c.personIn(seat) or nil, unit = d.unit, war = war, m = {} }
     return player.gsSeats[tostring(seat)]
 end
@@ -317,7 +317,11 @@ function Co.outcomes(kind, won)
         local war = player.gsWar
         local before = war.front
         W.endDay(war, kind, won)
-        out[seat] = { move = war.front - before, flags = flags(war), men = war.doctrine.men }
+        local lost = 0 -- (of his men: the cuff title of Berlin)
+        for _, d in ipairs(player.deployedTroops) do
+            if d.faction == "allied" and d.playerControlled == 1 and Co.seatOf(d) == seat and (d.dead == 1 or (tonumber(d.health) or 0) <= 0) then lost = lost + 1 end
+        end
+        out[seat] = { move = war.front - before, flags = flags(war), men = war.doctrine.men, lost = lost }
     end)
     player.gsSeats = nil
     return out

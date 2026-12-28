@@ -126,6 +126,7 @@ function C.war(p)
         war.unit, war.offers = unit, war.kept[unit] or as(p, W.three, war)
         war.kept[unit] = nil
     end
+    for _, o in ipairs(type(war.offers) == "table" and war.offers or {}) do o.day = war.day end -- (who comes goes by the day: W.stage)
     return war
 end
 
@@ -134,8 +135,9 @@ local function newDay(war) war.offers, war.unit, war.kept, war.bc = nil, nil, ni
 -- three others, for a day and some ground. giving: it is a step given back that costs the day (script_doctrine.lua Doc.giveBack)
 function C.wait(p, giving)
     local war = C.war(p)
-    if war.over then return false end
-    if giving or not W.knows("NO HURRY", p) then war.day, war.front = war.day + 1, math.min(W.END - 1, war.front + W.WAIT) end -- (the Jäger's doctrine)
+    if war.over or war.stand then return false end
+    if giving or not W.knows("NO HURRY", p) then war.day, war.front = war.day + 1, math.min(W.END - 1, war.front + W.ground(W.WAIT, war)) end -- (the Jäger's doctrine)
+    war.stand = war.front >= W.END - 1 or nil -- (Berlin: script_warBerlin.lua)
     newDay(war)
     C.war(p)
     return true
@@ -149,12 +151,25 @@ function C.result(p, kind, won, level, outcome)
     if war.over then return nil end
     local before = war.front
     W.pay(p, tonumber(level) or 2, won)
-    if type(outcome) == "table" then G.doctrine.co.apply(war, won, outcome) else W.endDay(war, kind, won) end
+    local stood = war.stand
+    if type(outcome) == "table" then
+        G.doctrine.co.apply(war, won, outcome)
+        W.afterDay(war, kind, won, before, stood, p) -- (script_warBerlin.lua)
+    else
+        W.endDay(war, kind, won, level)
+    end
+    if kind == "berlin" and won then -- (his own men count for his cuff title)
+        as(p, function() W.cuffTitle(W.ribbonFor({ type = "berlin" }, type(outcome) == "table" and tonumber(outcome.lost) or 3)) end)
+    end
+    local news = war.news and ". " .. war.news or "" -- (W.tell: a front that held, a cuff title)
+    war.news = nil
     newDay(war)
     C.war(p)
-    if war.over then return "The Americans are in Berlin. The war is lost" end
+    if war.over then return "Berlin has fallen. The war is lost" end
+    if kind == "berlin" and won then return "Berlin holds! The front is at " .. tostring(as(p, W.place, war.front) or "") .. news end
+    if war.stand then return "The Americans are in Berlin. One last stand is left" end
     return (war.front < before and "They are pushed back. The front is at " or war.front > before and "They gained ground. The front is at "
-        or "The front holds at ") .. tostring(as(p, W.place, war.front) or "")
+        or "The front holds at ") .. tostring(as(p, W.place, war.front) or "") .. news
 end
 
 -- an offer that came over the network
@@ -166,7 +181,7 @@ function C.cleanOffer(o)
     end
     local map = whole(o.map, 2, W.END - 1)
     if map > 213 and map < 233 then map = 212 end -- (the Roer)
-    return { type = o.type, map = map, level = whole(o.level, 1, 4), us = whole(o.us, 6, 60), day = whole(o.day, 1, 99999),
+    return { type = o.type, map = map, level = whole(o.level, 1, #W.LEVELS), us = whole(o.us, 6, 60), day = whole(o.day, 1, 99999),
         friend = W.FRIEND_NAMES[o.friend] and W.UNIT[o.friend] and o.friend or "wehr" }
 end
 
@@ -177,6 +192,7 @@ function C.scaled(o, players)
     for _, k in ipairs({ "type", "map", "level", "friend", "day" }) do m[k] = o[k] end
     m.players = math.max(1, tonumber(players) or 1)
     m.us = math.floor(o.us * (1 + C.MORE * (m.players - 1)) + 0.5)
+    m.us = m.us - W.fewer(m) -- (better men, fewer of them: script_warForces.lua)
     return m
 end
 
@@ -184,7 +200,7 @@ end
 function C.brief(o, players)
     local m = C.scaled(o, players)
     local day, month, year = W.date(m.day or 1)
-    return { name = W.TYPES[m.type].name, words = C.words(m), place = W.place(m.map), rows = P.rows(m),
+    return { name = W.TYPES[m.type].name, words = C.words(m), place = W.isBerlin(m) and "BERLIN" or W.place(m.map), rows = P.rows(m),
         date = ("Day %d, %d %s %d"):format(m.day or 1, day, W.MONTHS[month], year) }
 end
 
@@ -284,11 +300,15 @@ function C.setDrop(op)
         spawnAxisTroops(D.length * 0.6, 100 + randNbr(500), "")
         foes[#foes + 1] = player.deployedTroops[#player.deployedTroops]
     end
-    for _, d in ipairs(foes) do W.harden(d, W.LEVELS[m.level]) end
+    W.strays(foes)
+    for _, d in ipairs(foes) do
+        W.harden(d, W.LEVELS[m.level])
+        W.dress(m, d)
+    end
     local more, near, wide = W.knows("WHOLE BATTALION") and G.FJ_STEPS.more or 0, W.DROP.near, W.DROP.wide -- (as script_doctrineFj.lua does it in a war alone)
     for _ = 1, D.friends + more do W.friend("fj", 100, 300) end
     W.dropZone(m, foes, D.length)
-    player.endLine = 99999 -- (nobody wins this one at the far end)
+    player.miniLine, player.endLine = D.length, 99999 -- (nobody wins this one at the far end; miniLine: script_war.lua)
     local walkers
     walkers, m.look = onFoot(m, #foes)
     if W.knows("CLOSE TOGETHER") then W.DROP.near, W.DROP.wide = G.FJ_STEPS.drop.near, G.FJ_STEPS.drop.wide end
@@ -351,7 +371,7 @@ function postMissionAdmin(...)
     local won, ribbons = player.ui_mapReset == 1, #player.ribs
     if m and won then W.countPatrols(m) end
     local results = { vanillaPost(...) }
-    if m and won and m.map then W.giveRibbon(m, ribbons) end
+    if m and won and m.map and m.type ~= "berlin" then W.giveRibbon(m, ribbons) end -- (Berlin's: C.result, for everyone who was there)
     return unpack(results)
 end
 

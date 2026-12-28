@@ -230,18 +230,40 @@ function G.letterPaper()
 end
 
 -- ---------------------------------------------------------------- 4. the sectors' ribbons
--- { the last map of the sector, its first ribbon: plain, then silver and gold }
-local SECTORS = { { 1, 28 }, { 4, 31 }, { 24, 34 }, { 47, 37 }, { 61, 40 }, { 67, 43 }, { 84, 46 }, { 104, 49 },
-    { 107, 52 }, { 136, 55 }, { 162, 58 }, { 184, 88 }, { 215, 91 }, { 231, 94 }, { 261, 97 }, { 267, 100 }, { 333, 103 } }
+-- { the last map of the sector, its first ribbon: plain, then silver and gold, and another's that comes with it }
+-- No mission is fought on Omaha or on the Roer, so the fields next to them give those two as well (2026-12-28).
+-- From 311 on they are ours, not the game's: kept in player.gsWarRibs, for the same reason as script_ribbons.lua's gsOfficerRibs.
+local SECTORS = { { 1, 28 }, { 4, 31, 28 }, { 24, 34 }, { 47, 37 }, { 61, 40 }, { 67, 43 }, { 84, 46 }, { 104, 49 },
+    { 107, 52 }, { 136, 55 }, { 162, 58 }, { 184, 88 }, { 204, 91 }, { 215, 91, 94 }, { 231, 94 }, { 240, 97, 94 }, { 261, 97 }, { 267, 100 },
+    { 299, 103 }, { 319, 311 }, { 333, 314 } }
+W.BERLIN_RIB, W.OWN_RIBS = 317, 311
 
 local function sectorRib(r) return (r >= 28 and r <= 60) or (r >= 88 and r <= 105) end
 
 function W.ribbonFor(m, lost)
+    if m.type == "berlin" then return W.BERLIN_RIB, lost == 0 and 2 or lost and lost <= 2 and 1 or 0 end
     for _, s in ipairs(SECTORS) do
         if m.map <= s[1] then
-            return s[2], (m.level >= 3 and 1 or 0) + (lost == 0 and 1 or 0)
+            return s[2], (m.level >= 3 and 1 or 0) + (lost == 0 and 1 or 0), s[3]
         end
     end
+end
+
+-- one cuff title, in place of a lesser one; nil if he has as good a one already
+function W.cuffTitle(first, grade)
+    local ours = first >= W.OWN_RIBS
+    if ours and type(player.gsWarRibs) ~= "table" then player.gsWarRibs = {} end
+    local ribs = ours and player.gsWarRibs or player.ribs
+    for i = #ribs, 1, -1 do
+        if ribs[i] >= first and ribs[i] <= first + 2 then
+            if ribs[i] >= first + grade then return end
+            table.remove(ribs, i)
+            if not ours and (tonumber(player.lastRib) or 0) > #ribs then player.lastRib = #ribs end -- (so the menu shows the new one)
+        end
+    end
+    ribs[#ribs + 1] = first + grade
+    if type(player.gsWar) == "table" and W.tell then W.tell(player.gsWar, "You have earned the " .. tostring(G.RIBBONS[first + grade].name) .. "!") end
+    return first + grade
 end
 
 -- had: how many ribbons there were before the game counted the mission
@@ -249,24 +271,18 @@ function W.giveRibbon(m, had)
     local ribs = player.ribs
     for i = #ribs, had + 1, -1 do if sectorRib(ribs[i]) then table.remove(ribs, i) end end -- the calendar's
     local lost = m.casualty and (tonumber(player.casualty) or 0) - m.casualty
-    local first, grade = W.ribbonFor(m, lost)
+    local first, grade, also = W.ribbonFor(m, lost)
     if not first then return end
-    for i = #ribs, 1, -1 do
-        if ribs[i] >= first and ribs[i] <= first + 2 then
-            if ribs[i] >= first + grade then return end -- as good a one already
-            table.remove(ribs, i)
-            if (tonumber(player.lastRib) or 0) > #ribs then player.lastRib = #ribs end -- (so the menu shows the new one)
-        end
-    end
-    ribs[#ribs + 1] = first + grade
-    return first + grade
+    local given = W.cuffTitle(first, grade)
+    if also then W.cuffTitle(also, grade) end
+    return given
 end
 
 -- ---------------------------------------------------------------- 5. patrols
 -- (owner, 2026-12-25: a hard mission "worth more patrols", a very hard one 3, so the medals for them come sooner)
 -- What a mission won counts for, by its difficulty. The game counts one for each man at the start of every mission
 -- (bcChecks.lua ~593), won or lost: the rest is added here to those still alive.
-W.PATROLS = { 1, 1, 2, 3 }
+W.PATROLS = { 1, 1, 2, 3, 4, 5 }
 -- the game's medals for them, given at its finish line just before this (urb_engine.lua ~6636): patrols, name, picture
 local PATROL_MEDALS = { { 10, "Combat Veteran", 4 }, { 25, "Combat Expert", 5 }, { 50, "Combat Mastery", 6 } }
 

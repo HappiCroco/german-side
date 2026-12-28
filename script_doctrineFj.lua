@@ -138,7 +138,12 @@ H.start[#H.start + 1] = function(m)
     elseif knows("WHOLE BATTALION") then
         for k = 1, F.two do W.friend("fj", math.max(60, x - 70), low(y + (k - 1.5) * 160)) end
     end
-    if knows("WEAPONS CRATE") then K.drop(m, { x = x + 170, y = y + 40, loot = { "side_fg42", "side_stg44", "side_g43" } }) end
+    if knows("WEAPONS CRATE") then
+        -- three different guns out of these, new every mission
+        local pool, loot = { "fg42", "stg44", "g43", "mg42", "mp40", "scopedK98", "scopedG43" }, {}
+        for i = 1, 3 do loot[i] = "side_" .. table.remove(pool, randNbr(#pool)) end
+        K.drop(m, { x = x + 170, y = y + 40, loot = loot })
+    end
 end
 
 -- NIGHT JUMP: nobody is sent after you in the first minute

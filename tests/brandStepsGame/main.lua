@@ -254,7 +254,7 @@ function love.load()
     for _, a in ipairs(player.delayedAction) do if a.arg1 == "b17Explosion" and math.abs(a.arg2 - tent.x - 1500) > 560 then wide = false end end
     check(wide, "round the spot")
     local offer = W.three(war)[1]
-    offer.base = nil
+    offer.base, offer.forced = nil, {} -- (the plain 29th)
     local us = offer.us + Doc.answer(player)
     local front = war.front
     t.over(false)
@@ -284,6 +284,7 @@ function love.load()
     check(not foe.gsCalm, "until somebody shoots at them")
 
     only("NOBODY SAW US")
+    W.PUSH = { 1, 1, 1, 1, 1, 1 } -- (what a harder win pushes them back: tests/warLongGame)
     start("command", 3)
     front = war.front
     t.over(true)

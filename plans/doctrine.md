@@ -47,7 +47,7 @@ points, the balancing".
   taken off the map altogether; the list at the left and the card still say it.
 - **The Volkssturm's 36 are built** (2026-12-26, script_doctrineVolks.lua, tests/volksStepsGame, tests/screens.lua STEPS=volks): each one tried by itself in a
   real mission, the ones that build something looked at on the screen. What came out different from the first words, mostly because the game already did
-  it or did it another way: BACK DOOR and WAIT FOR IT make men harder to see (50% each, 90 at most); a Panzerfaust ends the wait by itself; FROM THE CELLAR
+  it or did it another way: BACK DOOR makes men in a house harder to see (50%), WAIT FOR IT hides them completely (since 2026-12-28; in a Tank Hunt everybody waits like that anyway, the step adds the Panzerfaust that can't miss); a Panzerfaust ends the wait by itself; FROM THE CELLAR
   is damage, not hits (1.5 for a Sherman instead of 2.4, from under 300 px); CELLARS keeps every blast from outside away (a house took half of them; one
   inside does nothing already); THICK WALLS 69 bullets of 100 instead of 49; TWO EACH is one more (3 in a Tank Hunt); MR. SCHMIDT is a man in the tent who can
   die. A house is any building that gives cover, the workshop too, which the game's own check leaves out. A stopped tank rolls out about 60 px, then
@@ -132,7 +132,7 @@ steps of a branch are one or the other.
 | At the start of a war | 3 |
 | A mission won: EASY, NORMAL, HARD, VERY HARD | 1, 2, 3, 4 |
 | A mission lost | none, and nothing learned is lost |
-| At most in a war | 40, and 1 more for every 10 days you have held (60 at most) |
+| At most in a war | 40, 0.3 more for every day you have held and 3 for every rank of the commander above the first. All that can be learned is 184 (since 2026-12-28; before: 1 for every 10 days, 60 at most) |
 | The war is lost | all gone; the next war of that unit starts with 1 more point for every 10 days you held (5 at most) |
 | Changed your mind | one step that nothing grows out of can be given back, for a day (as ASK FOR OTHERS) |
 
@@ -226,7 +226,7 @@ It is open ground with nobody giving orders, so moving, flanking and the mission
 Americans, makes it 5.0. What is always on brings that back to 3.8, so on their own those steps only pay for the answer. Dug in as well (DIG IN): 1.7.
 The actions are where the gain is. To look at again after the owner has played.
 
-**The Americans answer.** 40 points of fighting steps save roughly half your losses. So for every 10 points you have spent, a mission has 1 more American
+**The Americans answer.** 40 points of fighting steps save roughly half your losses. (Since 2026-12-28 every 10 up to 60, then every 25: 10 for the whole map.) So for every 10 points you have spent, a mission has 1 more American
 (4 at 40 points; 1 American costs you about half a man), and the card says so. About a third to a half of what you built stays yours.
 
 ## Co-op

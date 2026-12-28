@@ -1,0 +1,262 @@
+# The longer the war, the more they bring
+
+**Status (2026-12-28): built, not played, not committed.** `script_warForces.lua` (who, how many, guns), `script_warLong.lua` (vehicles, drop, Scouts,
+MPs, Panzerfausts), `script_war.lua` `W.NEW_GUNS` (your new men). Tests: `tests/warLongGame`. **Now** = the version before it, counted in the real code
+(14,000 Americans per row for the guns). One mission is one day. The longest war so far was at day 37.
+
+**To try a late day:** on the missions page, in the console, `germanSide.war.tryDay(40)`. Today's three cards become those of day 40; the war's own day stays.
+
+**Where it differs from the tables:**
+- Paratroopers come only in Breakout, Counterattack, Blitz and Downed Pilot, Scouts only in Counterattack and Downed Pilot, once your squad is 2600 px out.
+  The odds are for those missions. **Never behind a place you hold:** they came out behind the trench in a Rearguard for a day, right where your replacements walk
+  in, and the owner's Volkssturm was "spawn camped to death" between two sides.
+- **The Americans' blue smoke is gone from the war** (seven airbursts, 300 px round each; one man in twenty had some).
+- **The game's own flank attack:** every American left alive when a mission is won is counted (`player.jagers`, cut to 15 when a save is loaded). Each mission has that
+  many percent of a chance that up to so many come out 1200 px behind your foremost man, on no card and without a word. **It stays as it is** (the owner, after
+  about twenty of them wiped out the Volkssturm: "keep it 20. I'm gonna kill them all"). From a trench at 1500 that is 300, where your replacements
+  walk in; further forward they come out further forward too. A rematch, from the console on the missions page: `germanSide.war.revenge()`.
+- **The card's own Scouts in a Rearguard** come round the top or the bottom end of the trench, 12 seconds after a warning.
+- The certain officer is not there where the Americans come in groups (Rearguard, and the four units' own missions).
+- Berlin stays as it was measured, on every day.
+- Paratroopers and Scouts are part of the number on the card. Only what an HQ asks for comes on top.
+
+**How hard it is** (12 HARD missions a number, two sets of dice, nobody giving orders, the Americans closing in): see the end.
+
+Nothing is locked: every unit can come on day 1, only the odds change. The difficulty still decides how good a special man is.
+
+## 1. Units: how often a mission has them
+
+| Unit | Now | Day 1-9 | 10-19 | 20-34 | 35-59 | 60+ |
+|---|---|---|---|---|---|---|
+| **Big Red One** (the whole mission is theirs) | 35% | 20% | 30% | 35% | 40% | 50% |
+| **Rangers** | 30% | 10% | 20% | 30% | 40% | 50% |
+| **Machine gunners** | 30% | 15% | 25% | 30% | 40% | 50% |
+| **Officer** | 27% | 27% | 35% | 45% | 55% | 65% |
+| **Paratroopers** dropping in | under 1% | 3% | 6% | 10% | 15% | 20% |
+| **Scouts** behind you | under 1% | 3% | 5% | 8% | 12% | 15% |
+| **Frenchies** (only while the front is in France) | never | 35% | 25% | 10% | 0% | 0% |
+| **Military Police** at an HQ | never | always | always | always | always | always |
+| **Military Police** in a Bunker Line | never | always | always | always | always | always |
+| **British commandos** (battle condition only) | 4% | 4% | 4% | 4% | 4% | 4% |
+| **Master Sniper** (battle condition only) | 4% | 4% | 4% | 4% | 4% | 4% |
+| Plain 29th, no Rangers and no machine gunners | 26% | 61% | 42% | 32% | 22% | 12% |
+
+- Today Rangers and machine gunners never come together. From now on they could.
+- **The first 9 days get easier than today,** so that there is room to grow. That is on purpose.
+- Paratroopers and Scouts need battle condition 53 or 54 today, and then a 1% chance for every American you kill. That is why you never see them.
+- The officer is today's chance that at least one of 18 men is one. In a mission he still uses the game's own five orders. Ours are the next step in the plan.
+
+- **Military Police guard a place, they never attack.** An HQ (Command Post too) and a Bunker Line are bases (your idea for the bunkers), so you know where
+  you will meet them. With an HQ in 35% of the ordinary missions, that is about one mission in three.
+- **Frenchies** come in Breakout, Rearguard, Counterattack and Blitz. In France means up to Brest (map 105); after that the war is in Germany.
+  They fade out as the Rangers come in.
+
+**Never in the war's missions:** Air Corps, replacements, medics, mortar teams, radio operators (except the one in an HQ).
+
+## 2. Units: how many, and how good
+
+How many of a mission's men are special. The example is a Counterattack:
+
+| | EASY | NORMAL | HARD | UNFAIR | BRUTAL | MASTERS |
+|---|---|---|---|---|---|---|
+| Americans in all, 29th | 14 | 16 | 18 | 20 | 22 | 24 |
+| Rangers among them | 2 | 2 | 3 | 3 | 4 | 5 |
+| Or machine gunners | 2 | 2 | 3 | 3 | 4 | 5 |
+| Bonus they get | none | a fifth | two fifths | three fifths | four fifths | all of it |
+
+Proposed: one more Ranger or machine gunner from day 35, two more from day 60, and never more than half of the men.
+
+**Military Police and Frenchies** (the MPs grow with the days, the Frenchies with the size of the mission):
+
+| | Day 1-9 | 10-19 | 20-34 | 35-59 | 60+ |
+|---|---|---|---|---|---|
+| MPs at an HQ | 2 | 2 | 2 | 3 | 3 |
+| MPs in a Bunker Line | 2 | 2 | 3 | 4 | 4 |
+| Frenchies in a HARD Counterattack (18 men) | 6 | 6 | 6 | - | - |
+| And how many more men come because of them | 3 | 3 | 3 | - | - |
+
+- MPs take the place of riflemen, so no more Americans come. In a Bunker Line they stand in the two bunkers first, then in the trench.
+- Frenchies are a third of the men. They are weak, so for every two of them one more comes: 21 men instead of 18, and the card says 21.
+
+| Unit | How many come | Full bonus: health | Full bonus: aim |
+|---|---|---|---|
+| Big Red One | everybody | 0 | +10 |
+| Rangers | 2 to 5 | +45 | +10 |
+| Machine gunners | 2 to 5 | 0 | 0 |
+| Paratroopers | 4 to 8 | +25 | +5 |
+| Scouts | 4 to 8 | 0 | 0, but quick |
+| Military Police | 2 to 4 | +50 | 0 |
+| Frenchies | a third of the men | half of a rifleman's, on every level | 0, and half the morale |
+| British commandos | 6 | +60 | +12, always in full |
+
+The game gives its Military Police +100 health. On top of a mission's own health that is 200 and more, so I'd halve it: your own Feldgendarmen have +50 too.
+
+## 3. Guns: what a plain 29th rifleman carries
+
+| Gun | Now | Day 1-9 | 10-19 | 20-34 | 35-59 | 60+ |
+|---|---|---|---|---|---|---|
+| **Springfield** (bolt) | 87% | 87% | 74% | 57% | 35% | 13% |
+| **M1 Garand** | 0% | 0% | 6% | 14% | 24% | 33% |
+| **Carbines, M1941** and other semi-automatics | 6% | 6% | 8% | 12% | 16% | 21% |
+| **Grease gun, Thompson** | 4% | 4% | 7% | 10% | 14% | 19% |
+| **BAR** | 0% | 0% | 2% | 4% | 8% | 11% |
+| **M1919 machine gun** | 2% | 2% | 2% | 2% | 2% | 2% |
+| **Scoped rifle** | 1% | 1% | 1% | 1% | 1% | 1% |
+
+It works like this: a man with a Springfield has a 15 / 35 / 60 / 85% chance to get something better. Of those, 45% get a Garand, 20% a carbine,
+20% a submachine gun and 15% a BAR.
+
+**What that means for a HARD Counterattack** (18 plain 29th men):
+
+| | Day 1 | Day 20 | Day 60 |
+|---|---|---|---|
+| Springfields | 16 | 10 | 2 |
+| Garands | 0 | 2 or 3 | 6 |
+| Submachine guns | 1 | 2 | 3 or 4 |
+| BARs | 0 | 1 | 2 |
+
+## 4. Guns: the special units (the same every day)
+
+| Unit | What they carry |
+|---|---|
+| **Big Red One** | 51% Garand, 29% submachine gun (grease gun, Thompson, Sten), 9% BAR, 2% M1919, 9% something else |
+| **Rangers** | 60% Garand, 20% BAR, 20% Thompson |
+| **Machine gunners** | 67% M1919, 33% BAR |
+| **Paratroopers** | 25% Springfield, 25% submachine gun, 25% automatic carbine, 12.5% M1941, 12.5% M1919 |
+| **Scouts** | At least 75% M1 carbine |
+| **Military Police** | About 87% Thompson, the rest whatever a rifleman may have |
+| **Frenchies** | About 78% Springfield, 4% automatic carbine, 2% M1917, the rest whatever a rifleman may have |
+| **British commandos** | The leader has a Bren, the others a Sten; every third Sten is silenced |
+
+They stay as they are: most of these are good guns already, and the Frenchies are meant to be poor. What changes is how often you meet them.
+(The MPs' and the Frenchies' numbers are worked out from the game's code, the others above were counted.)
+
+## 5. What else one of them may carry (today, and it stays)
+
+| Thing | Each man | At least one among 18 men |
+|---|---|---|
+| Panzerfaust (their one-shot rocket) | 6% | 67% |
+| Grenades | 4% | 53% |
+| The game's own machine gunner | 2% | 33% |
+| Bazooka | 2% | 30% |
+| Mortar | 2% | 30% |
+| Sniper | 1% | 17% |
+| Anti-tank rifle | 1% | 17% |
+
+## 6. Vehicles
+
+**Now:** a Counterattack has 1 Sherman and a Blitz 2. Tank Hunt has 3 to 7 Shermans, Ambush 5 to 9 lorries, Turncoats 1 Sherman,
+Berlin 2. The other missions against Americans have none, unless their HQ calls something or a battle condition brings it.
+
+**Proposed,** on top of that, in Breakout, Rearguard, Counterattack and Blitz:
+
+| | Now | Day 1-9 | 10-19 | 20-34 | 35-59 | 60+ |
+|---|---|---|---|---|---|---|
+| **An extra vehicle** | 0% | 0% | 20% | 30% | 45% | 60% |
+| **And a second one** | 0% | 0% | 0% | 0% | 10% | 25% |
+
+**Which one, when one comes:**
+
+| Vehicle | 10-19 | 20-34 | 35-59 | 60+ |
+|---|---|---|---|---|
+| M20 armoured car | 50% | 25% | 15% | 10% |
+| Greyhound | 40% | 25% | 20% | 15% |
+| M10 tank destroyer | 10% | 30% | 30% | 25% |
+| Sherman | 0% | 20% | 35% | 40% |
+| Heavy tank | 0% | 0% | 0% | 10% |
+| **So the first one is a tank or an M10 in** | **2% of missions** | **15%** | **29%** | **45%** |
+
+- It is always on the card. No Jeeps, no half-tracks.
+- The heavy tank looks like a Churchill, the only heavy picture the Allies have.
+
+## 7. Their HQ
+
+| | Now | Day 1-9 | 10-19 | 20-34 | 35-59 | 60+ |
+|---|---|---|---|---|---|---|
+| Ordinary missions with an HQ | 35% | 35% | 35% | 35% | 35% | 35% |
+| Calls, EASY to MASTERS | 1 to 3 | 1 to 3 | 1 to 3 | 1 to 3 | one more, 3 at most | one more, 3 at most |
+
+## 8. Aim and health: much less than today
+
+| | Day 1 | 15 | 37 | 60 | 100 | 300 |
+|---|---|---|---|---|---|---|
+| Now: aim | 0 | +1 | +2 | +3 | +5 | +14 |
+| Now: health | 0 | +2 | +5 | +8 | +13 | +40 |
+| Proposed: aim | 0 | 0 | +1 | +1 | +2 | +5 |
+| Proposed: health | 0 | +1 | +2 | +3 | +4 | +13 |
+
+The better guns take its place. The game also gives every American up to +19 aim for your own squad's experience, and that stays.
+
+## 9. Your side
+
+| | Now | Day 1-9 | 10-19 | 20-34 | 35-59 | 60+ |
+|---|---|---|---|---|---|---|
+| A new Wehrmacht man brings a better gun | 0% | 0% | 15% | 30% | 45% | 60% |
+| A new Volkssturm or Volksgrenadier man | 40% | 40% | 45% | 55% | 65% | 75% |
+| The other six units | 100% | 100% | 100% | 100% | 100% | 100% |
+| Panzerfausts for the squad when an extra vehicle is on the card | 0 | - | 1 | 2 | 2 | 3 |
+
+A better gun for a Wehrmacht man would be an MP 40, a G43 or an StG 44. The other six units already get theirs with every man, so for them only the Panzerfausts are new.
+
+## 10. The ground they take (the owner's idea, 2026-12-28)
+
+A lost mission and a skipped day cost a fifth more ground every 10 days, twice as much at most. A win moves the front as it always did.
+
+| | Day 1-9 | 10-19 | 20-29 | 30-39 | 40-49 | 50+ |
+|---|---|---|---|---|---|---|
+| A lost mission | 14 | 17 | 20 | 22 | 25 | 28 |
+| A skipped day | 5 | 6 | 7 | 8 | 9 | 10 |
+
+Only skipping, a new war is in Berlin after 47 days (65 before). When half of all wars reach Berlin, 300 simulated wars each, a card at random every day:
+
+| Missions won | Volkssturm before | now | SS before | now |
+|---|---|---|---|---|
+| 50% | mission 61 | 41 | 105 | 52 |
+| 60% | 87 | 52 | hardly ever | 74 |
+| 70% | 151 | 71 | never | 137 |
+| 80% | hardly ever | 118 | never | hardly ever |
+| 90% | never | hardly ever | never | never |
+
+In the code: `W.RAMP` in `script_war.lua`.
+
+**A harder win pushes them back further** (the owner: "higher difficulty should give more rewards for sure"); the card says how much of the way to Berlin
+(`W.PUSH`). A Breakout costs that much less ground, a Rearguard still moves nothing.
+
+| Won on | EASY, NORMAL | HARD | UNFAIR | BRUTAL | MASTERS |
+|---|---|---|---|---|---|
+| Counterattack, Tank Hunt, Ambush | 8 | 12 | 16 | 20 | 24 |
+| Blitz, Paradrop | 12 | 18 | 24 | 30 | 36 |
+| Bunker Line | 15 | 23 | 30 | 38 | 45 |
+
+## 11. The guns he can be promoted to (`script_warGuns.lua`, 2026-12-28)
+
+| Role | Starts with | 1 | 2 | 3 |
+|---|---|---|---|---|
+| Rifleman | Kar98k | SVT-40 | G43 | FG 42 |
+| Light rifleman | VG 1-5 | SVT-40 | FG 42 | StG 44 |
+| Gunner | ZB 26 | MG 15 | MG 34 | MG 42 |
+| Sniper | G98 | Scoped G43 | Scoped Kar98k | Scoped G33/40 |
+| Scout | Shotgun | VG 1-5 | SVT-40 | FG 42 |
+| Medic, Engineer, Sapper, Intelligence | his own | MP 40 | Beretta 38 | StG 44 |
+| Officer | his own | MP 40 | G43 | StG 44 |
+| Signaller | his own | MP 40 | Beretta 38 | G43 |
+| Commando | his own | MP 40 | Beretta 38 | Silenced Sten |
+
+A step that is no better than the gun in his hands is left out, and with the best of his path no gun is offered. Taking a role never costs him a better gun, except
+for gunners and snipers.
+
+## What I am unsure about
+
+**Measured** (men lost of 6, on HARD; 12 missions with each set of dice; nobody gives orders and the Americans close in on you):
+
+| Mission | Day 1 | 20 | 37 | 60 |
+|---|---|---|---|---|
+| Counterattack | 2.8 and 3.2 | 3.4 and 2.6 | 2.7 and 2.6 | 3.6 and 2.8 |
+| Breakout | 2.6 | - | 3.0 | - |
+
+- **It is no wall. It may be too little:** a late mission costs about as much as an early one here. The better men come in place of riflemen, so fewer come.
+  You will meet other things, not more deaths. If it should also get harder, `W.SPECIAL`'s `worth` (how many riflemen a Ranger replaces) goes down first.
+- **Military Police in the bunkers:** the Bunker Line wasn't measured with them.
+- **The days** are easy to move: `W.STAGES` in `script_warForces.lua`. If most wars end by day 40, the last column is hardly ever seen.
+- **A Roadblock can stall:** in one test run the Americans and your beaten men shot at each other out of your reach for 9 minutes. That has nothing to do with the days and isn't fixed.
+  A Rearguard could do the same with the last three men pinned out there; it is over 3 minutes after the last group now.

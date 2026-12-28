@@ -52,6 +52,15 @@ for _, o in ipairs({ { "ss", "LAST MAN", "STAY DOWN!", "COUNTERATTACK", "HAMMER"
     for i = 2, #o do BONUS[#BONUS + 1] = { "own: " .. o[i], { unit = o[1], knows = o[i] } } end
 end
 
+-- WHAT="who": who the Americans are (script_warForces.lua), as many of them as a Counterattack's card of that level says. LV=1: only that level
+for level = 1, 6 do
+    for _, f in ipairs({ { "29th" }, { "29th", "ranger" }, { "29th", "gunner" }, { "bro" }, { "bro", "ranger" } }) do
+        if not os.getenv("LV") or env("LV") == level then
+            BONUS[#BONUS + 1] = { ("who: %d %s %s"):format(level, f[1], f[2] or ""), { who = { level = level, bro = f[1] == "bro", unit = f[2] } } }
+        end
+    end
+end
+
 function love.load()
     local H = assert(loadfile(WORKSPACE .. "/GitHub/workspace/mnb-tools/tools/vcBot/headless.lua"))()
     local say = H.print
@@ -146,11 +155,17 @@ function love.load()
             for _ = 1, b.lead * 20 do love.update(1 / 20) end
             look("the Americans come")
         end
-        local n = FOES + (b.foes or 0)
+        local n, card = FOES + (b.foes or 0), nil
+        if b.who then
+            card = { type = "counter", map = 60, level = b.who.level, us = 12 + 2 * b.who.level, forced = b.who }
+            card.us = card.us - G.war.fewer(card)
+            n = card.us
+        end
         for i = 1, n do
             spawnAxisTroops(1750 + randNbr(100), 360 + (i - (n + 1) / 2) * 640 / n, "")
             local d = player.deployedTroops[#player.deployedTroops]
-            G.war.harden(d, level)
+            G.war.harden(d, card and G.war.LEVELS[card.level] or level)
+            if card then G.war.dress(card, d) end
             d.targetx = 1350
             foes[i] = d
         end

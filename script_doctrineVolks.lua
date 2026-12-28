@@ -12,7 +12,7 @@ local mine, squad, standing = Doc.mine, Doc.squad, Doc.standing
 local function knows(name) return W.knows(name) end
 
 local V = {
-    door = 50, wait = 50,          -- BACK DOOR, WAIT FOR IT: % harder to see
+    door = 50,                     -- BACK DOOR: % of the times an American looks for a target that he misses him
     near = 300, twice = 2,         -- FROM THE CELLAR: px, times the damage
     stop = 20, nails = 90, trap = 130, -- s a vehicle stands still; px around the nails, a barricade
     panic = 15, panicked = 500,    -- TANK PANIC: s, px
@@ -44,7 +44,11 @@ local function tent(m) -- your own, wherever it stands by now; nil once it is bl
     for _, b in ipairs(player.buildings) do if b.name == "tent" and m.ownTent and b.cheeseID == m.ownTent then return b end end
 end
 local function friends(n, x, y) -- n more Volkssturm of the computer's
-    for i = 1, n do W.friend("volks", math.max(60, x + randNbr(80) - 40), low(y + (i - (n + 1) / 2) * 90)) end
+    local m = W.mission()
+    for i = 1, n do
+        W.friend("volks", math.max(60, x + randNbr(80) - 40), low(y + (i - (n + 1) / 2) * 90))
+        if m and m.type == "hunt" then W.shelter(m, player.deployedTroops[#player.deployedTroops], (m.clock or 0) > 0) end -- (into the houses, off the street)
+    end
 end
 local function where(y) return y < 250 and "at the top" or y > 470 and "at the bottom" or "in the middle" end
 V.where = where
@@ -76,7 +80,7 @@ end
 H.bonus[#H.bonus + 1] = function(d, want, m)
     local house = insideHouse(d)
     if house and knows("BACK DOOR") then want.stealth = want.stealth + V.door end
-    if m and m.wait then want.stealth = want.stealth + V.wait end
+    if m and m.wait then want.hidden = true end -- (a real ambush since 2026-12-28; 50% until then, and they look again every moment)
     if knows("HOME GROUND") and (house or behindBarricade(d)) then want.skillBonus = want.skillBonus + Doc.asPercent(d, V.skill) end
     if d.gsGrief and now() < d.gsGrief and knows("FOR HIM") then want.skillBonus = want.skillBonus + Doc.asPercent(d, V.skill) end
     if house and knows("EVERY WINDOW") then want.bulkBonus = want.bulkBonus + 50 end
@@ -135,6 +139,7 @@ end
 -- WAIT FOR IT: the first one after it goes to the tank nearest to the click, without the game's spread.
 local function release(m, words)
     m.wait, m.sure = nil, now() + 60
+    if m.unaware then W.strike(m) end -- (a Tank Hunt: the whole village waits, with or without this step)
     Doc.sound("buffSound")
     anounceStuff(words)
 end
@@ -193,8 +198,8 @@ H.start[#H.start + 1] = function(m)
         if knows("MOLOTOVS") then d.molotov, d.gsBottle = 1, nil end
     end
     if knows("THE WHOLE TOWN") then friends(4, x - 80, y) end
-    if knows("FORTRESS TOWN") and (m.type == "rearguard" or m.type == "hunt") then
-        local at = m.type == "hunt" and 3270 or W.TYPES[m.type].at + 260 -- (behind the village's last houses, in front of the trench)
+    if knows("FORTRESS TOWN") and (m.type == "rearguard" or m.type == "hunt" or m.type == "berlin") then
+        local at = m.type == "hunt" and 1330 or W.TYPES[m.type].at + 260 -- (at your end of the village's street, in front of the trench)
         W.clear(at - 100, at + 180)
         Doc.placed(function()
             createMNB2WoodBunker(at, 360)

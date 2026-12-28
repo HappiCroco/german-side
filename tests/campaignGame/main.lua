@@ -131,7 +131,20 @@ function love.load()
     officer.spec, officer.weaponUpgrade, officer.promo, specID = "officer", 2, 1, officer.id
     weaponSelectButton()
     frames(1)
-    check(officer.weapon.tag == "g43", "an officer's last gun stays the G43: " .. tostring(officer.weapon.tag))
+    check(officer.weapon.tag == "stg44", "an officer's last gun is the StG 44 (script_warGuns.lua): " .. tostring(officer.weapon.tag))
+    do -- your own Volkssturm is announced as what it is, a line of the game's about the attackers still as Americans
+        local plain = G.americanAnnouncement
+        local asked = 0
+        G.americanAnnouncement = function(text) asked = asked + 1 return plain(text) end
+        anounceStuff(clownTxt)
+        anounceStuff(firstTxt)
+        anounceStuff("The SS are attacking!")
+        check(asked == 0 and clownTxt:find("Volkssturm"), "ours stay as written: " .. asked)
+        anounceStuff(missTxt)
+        anounceStuff("Too close to German HQ \n Defense force mobilized!!")
+        check(asked == 2, "the game's are translated: " .. asked .. ", " .. tostring(missTxt))
+        G.americanAnnouncement = plain
+    end
     local before = #player.deployedVehicles
     spawnStuart()
     local tank = player.deployedVehicles[#player.deployedVehicles]

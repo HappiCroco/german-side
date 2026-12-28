@@ -10,7 +10,8 @@ germanSide = germanSide or {}
 local G = germanSide
 local W = G.war
 
-W.LONG = { full = 300, skill = 14, health = 40, men = 10, steps = { 100, 250 } }
+-- (a third of what it was until 2026-12-28, 14, 40 and 10: better guns, units and vehicles have taken its place, plans/long-war.md)
+W.LONG = { full = 300, skill = 5, health = 13, men = 3, steps = { 100, 250 } }
 local MONTHS = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
     "November", "December" }
 W.MONTHS = MONTHS
@@ -42,10 +43,19 @@ local plainOffer = W.offer
 function W.offer(kind, war, ...)
     local m = plainOffer(kind, war, ...)
     local level = m.level
-    for _, from in ipairs(W.LONG.steps) do if (war.day or 1) >= from then level = math.min(4, level + 1) end end
+    for _, from in ipairs(W.LONG.steps) do if (war.day or 1) >= from then level = math.min(#W.LEVELS, level + 1) end end
     m.us = m.us + (level - m.level) * 2 + math.floor(W.LONG.men * W.hard(war.day) + 0.5)
-    m.level = level
+    m.level, m.day = level, war.day -- (the day: who comes and what they bring, W.stage)
     return m
+end
+
+-- the three made yesterday for today
+local plainOffers = W.makeOffers
+function W.makeOffers(...)
+    local results = { plainOffers(...) }
+    local war = player.gsWar
+    for _, m in ipairs(war.offers or {}) do m.day = war.day end
+    return unpack(results)
 end
 
 -- on top of a mission's level: skill and health for each of them (script_war.lua's harden)

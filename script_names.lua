@@ -74,6 +74,20 @@ function frenchNamer(...)
     return vanillaFrenchNamer(...)
 end
 
+-- What the crews call their machines: the game's are American, and French for the car that brings the Volkssturm ("La Moskova"; the
+-- owner, 2026-12-28). In the form script_vehicles.lua gives the converted tanks ("Panzer 213"). A real American's Sherman keeps his.
+G.CREW_NAMES = { clownNamer = "Mercedes", truckNamer = "Opel", ambulanceNamer = "Opel", jeepNamer = "Kübelwagen", htNamer = "Sd.Kfz.", greyNamer = "Puma",
+    weaselNamer = "Kettenkrad", mattressNamer = "Nebelwerfer", artyNamer = "leFH 18", priestNamer = "Wespe", boforNamer = "Flak", vehicleNamer = "Wagen" }
+for namer, name in pairs(G.CREW_NAMES) do
+    local plain = rawget(_G, namer)
+    if type(plain) == "function" then
+        _G[namer] = function(...)
+            if not active() or G.realVehicles then return plain(...) end
+            return name .. " " .. randNbr(3) .. randNbr(4) .. randNbr(9)
+        end
+    end
+end
+
 -- ---------------------------------------------------------------- the enemy's names
 -- the game's fixed German labels (ai.lua, mnb2.lua, bcChecks.lua) -> the American unit
 -- shown in their place; any other name (a unit mod's) shows as it is for now
@@ -315,10 +329,18 @@ function G.americanAnnouncement(text)
     return text
 end
 
+-- In a German campaign only the game's own lines: what our missions and command abilities say already means who it says ("The Volkssturm is
+-- driving to your location!" came out as the French Resistance, "The SS are attacking!" as Rangers; the owner, 2026-12-28).
+local gameLines = { ["Too close to German HQ \n Defense force mobilized!!"] = true, ["German combined force!!"] = true } -- (written in urb_engine.lua)
+-- (the others are read here, before the campaign's texts go in: script_campaign.lua)
+for name, text in pairs(_G) do
+    if type(name) == "string" and type(text) == "string" and G.americanAnnouncement(text) ~= text then gameLines[text] = true end
+end
+
 local ownText = false
 local vanillaAnounceStuff = anounceStuff
 function anounceStuff(text, ...)
-    if active() and not ownText then text = G.americanAnnouncement(text) end
+    if active() and not ownText and (player.gameType ~= 0 or gameLines[text]) then text = G.americanAnnouncement(text) end
     return vanillaAnounceStuff(text, ...)
 end
 

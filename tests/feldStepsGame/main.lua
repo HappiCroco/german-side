@@ -178,7 +178,7 @@ function love.load()
     check(lost.dead == 0 and lost.health == lost.maxHealth and lost.xp == 44, "EXCHANGE: the better one is back, " .. tostring(lost.health))
     check(#player.cimetery == graves - 1 and not lost.letterHome, "and his grave is gone: " .. graves .. " to " .. #player.cimetery)
     check(player.gsWar.prisoners == 1, "1 of 6 is left: " .. tostring(player.gsWar.prisoners))
-    local offer = { type = "breakout", us = 12, level = 2, map = 60, friend = "wehr" }
+    local offer = { type = "breakout", us = 12, level = 2, map = 60, friend = "wehr", forced = {} }
     check(W.answered(offer).us == 9 + Doc.answer(player), "HE TALKED: 3 fewer, " .. W.answered(offer).us)
     start("breakout", 2)
     check(T()[2].name == "Lost" and T()[2].xp == 44, "he fights again")

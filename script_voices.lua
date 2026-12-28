@@ -48,7 +48,9 @@ local OWN = {
     incendiaryTalk = GENERIC, mortarTalk = GENERIC, apTalk = GENERIC, flamerTalk = GENERIC, hawkEyeTalk = GENERIC,
     medicHeal = GENERIC, placingBangalore = GENERIC, sapperBuild = GENERIC, trenchBuild = GENERIC,
     trenchBuildTension = GENERIC, barrBuild = GENERIC, barrBuildTension = GENERIC, mineDisarmed = GENERIC,
-    rangerUp = GENERIC, grab = GENERIC, loot = GENERIC, frenchDismount = GENERIC,
+    rangerUp = GENERIC, grab = GENERIC, loot = GENERIC,
+    -- the Frenchies' own lines: here they are your Volkssturm (the owner heard them out of the ability's car, 2026-12-28)
+    frenchDismount = GENERIC, frenchNoDismount = GENERIC, frenchRdy = GENERIC, frenchFiring = "germFiring",
     -- talk with no German counterpart: silent
     sargeFun = false, sargeBabysit = false, sargeSmoking = false, sargeSmoke = false, promotion = false,
     vetSaveVoice = false, badKarma = false, crateJoke = false, crateSpawn = false, supply = false, supplyGuy = false,

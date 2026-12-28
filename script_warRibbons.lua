@@ -47,18 +47,23 @@ for _, s in ipairs({
     { 46, "Vor Brest", BLUE, "All mortars drop %s more rounds.", 1, 2, 3 },
     { 49, "Festung Brest", BLUE, "Explosions do %s%% more damage to enemies.", 10, 20, 30 },
     { 52, "Westwall", BROWN, "An extra %s xp at the end of a mission.", 250, 500, 750 },
-    { 55, "Aachen", BLACK, "Retreating has %s%% to not cost you a day.", 5, 10, 20 },
+    { 55, "Aachen", BLACK, "%s%% that the front holds after a lost mission.", 5, 10, 20 },
     { 58, "Hürtgenwald", GREEN, "Soldiers walk faster by %s.", 1, 3, 5 },
     { 88, "Rhein", BLUE, "%s%% to have a free supply drop at the\n mid point of a map.", 1, 3, 5 },
-    { 91, "Ardennen", GREEN, "%s%% to have a Panther on retreat or squad wipe.", 10, 20, 30 },
+    { 91, "Ardennen", GREEN, "%s%% to have a Panther with you\n after a lost mission.", 10, 20, 30 },
     { 94, "Rur", BLUE, "Soldiers have %s%% to regain full morale\n when killing an enemy.", 1, 3, 5 },
     { 97, "Köln", BLACK, "Loot items have %s%% to not be consumed.", 1, 3, 5 },
     { 100, "Mönchengladbach", BROWN, "%s%% of American weapons will be lootable.", 1, 2, 3 },
     { 103, "Heimat", BLACK, "When shot, soldiers have %s%% to take no damage.", 1, 2, 3 },
+    -- (ours: script_warBerlin.lua plays them)
+    { 311, "Magdeburg", GREEN, "Germans who fight beside you\n have %s more health.", 10, 20, 30 },
+    { 314, "Elbe", BLUE, "%s more Germans come along\n on every mission.", 1, 2, 3 },
+    { 317, "Berlin", { 0.34, 0.07, 0.07 }, "Better command abilities at a promotion:\n +%s on the die for a higher tier.", 1, 2, 3,
+        { "Win the last stand.", "Win the last stand\n and lose two men at most.", "Win the last stand\n and lose nobody." } },
 }) do
     for grade, g in ipairs(GRADES) do
         R[s[1] + grade - 1] = { name = "Ärmelband " .. s[2] .. g[1], madeUp = true,
-            desc = "\n " .. g[3] .. "\n " .. s[4]:format(s[4 + grade]),
+            desc = "\n " .. (s[8] and s[8][grade] or g[3]) .. "\n " .. s[4]:format(s[4 + grade]),
             draw = cuffTitle(s[2], s[3], g[2]) }
     end
 end

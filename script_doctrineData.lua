@@ -17,11 +17,15 @@ germanSide.DOCTRINE = M
 
 M.BUILT = { generic = true, volks = true, ss = true, fj = true, brand = true, wehr = true, vg = true, luft = true, jager = true, feld = true } -- the 32 everybody has; a unit's own: its id (script_doctrine<Unit>.lua)
 
-M.CAP, M.MOST = 40, 60 -- points in one war: CAP, and 1 more for every 10 days held, up to MOST
+-- Points in one war, at most: CAP, BY_DAY more for every day held and BY_RANK for every rank of the commander above the first (13 in all), up to all that
+-- can be had on the map (204 points of steps, 184 of them: the last two of a branch are one or the other). Owner, 2026-12-28, on day 107 with 50
+-- points: "using the career rank, but also using the days passed ... in a year at most of days, I would have like almost the entire" map. Day 365 as a
+-- general: 185. Until then 40, and 1 more for every 10 days, up to 60.
+M.CAP, M.BY_DAY, M.BY_RANK = 40, 0.3, 3
 M.START = 3       -- of them before the first mission
-M.PAY = { 1, 2, 3, 4 } -- a mission won: EASY, NORMAL, HARD, VERY HARD
+M.PAY = { 1, 2, 3, 4, 5, 6 } -- a mission won: EASY, NORMAL, HARD, UNFAIR, BRUTAL, MASTERS
 M.AGAIN = 5       -- a new war of the same unit starts with 1 more for every 10 days the last one held, at most so many
-M.ANSWER = 10     -- one American more in a mission for so many points spent
+M.ANSWER, M.LATER = 10, 25 -- one American more in a mission for so many points spent; for so many past the 60th (all 184 would have brought 18 more)
 M.COST = { group = { 1, 2, 2, 2 }, branch = { 2, 2, 3, 3, 3, 4, 5, 5 }, bridge = 3 }
 
 -- ---------------------------------------------------------------- the command abilities (script_warSkills.lua): a number, not a clock
@@ -48,7 +52,7 @@ M.GENERIC = {
     { at = 0, name = "THE WAR",
         { "LESSONS LEARNED", "on", "A mission you lose brings 1 point too.", "perk_17" },
         { "SQUAD LEADER", "on", "Everybody near your officer hits a third more often.", "spec_officer" },
-        { "VOLUNTEERS", "on", "A HARD or VERY HARD mission you win brings 1 point more.", "sitRepIcon" },
+        { "VOLUNTEERS", "on", "A mission you win on HARD or harder brings 1 point more.", "sitRepIcon" },
         { "ONE MORE TIME", "on", "Each action from the green circle can be used one more time per mission.", "playerSkillIcon11", cost = 3 },
         { "BATTLE HARDENED", "on", "Your men get a quarter more XP.", "gsAkademie", cost = 3 } },
     { at = 90, name = "COVER",
@@ -56,7 +60,7 @@ M.GENERIC = {
         { "BARBED WIRE", "act", "A line of barbed wire where you click. It catches your own men too.", "entanglementIcon", uses = 2 },
         { "STEEL CORES", "on", "-20% chance that cover saves an American from your bullets.", "perk_13" },
         { "KEEP LOW", "on", "+15% chance that cover saves a man of yours.", "perk_11" },
-        { "CAMOUFLAGE", "on", "Standing still in cover, a man is passed over as a target 30% more often.", "tree6:0.9", cost = 3 } },
+        { "CAMOUFLAGE", "on", "3 times in 10, an American doesn't notice your man standing still in cover.", "tree6:0.9", cost = 3 } },
     { at = 180, name = "SUPPLY",
         { "FIELD POST", "on", "A parcel lies at your start in every mission. What is in it stays with the man who takes it.", "loot_loveLetter:1.2" },
         { "STICK GRENADES", "on", "Three men bring a grenade each, to throw where you want it.", "loot_frag:1.3" },
@@ -152,9 +156,9 @@ unit("volks", { line = "The town is all they have.",
     trait = { "THE NEIGHBOURS", "4 of your dead are replaced in every battle, and everybody brings a Panzerfaust. Half the health of a soldier.", "gsVolkssturm" },
     { "TANK HUNT",
         { "FULL CELLARS", "on", "In a Tank Hunt, twice as many Panzerfausts wait in the houses.", "faustDrop" },
-        { "SOMEBODY SAW THEM", "on", "Everybody sees every tank from far away. In a Tank Hunt you hear 15 seconds before where the next one comes.", "loot_binos:1.3", "T" },
-        { "BACK DOOR", "on", "In a house, a man is passed over as a target 50% more often.", "build_bigHouse" },
-        { "WAIT FOR IT", "act", "Nobody fires, and they are passed over as targets 50% more often, until you press it again or fire a Panzerfaust. The first one then hits.", "gsCommand", uses = 3 },
+        { "SOMEBODY SAW THEM", "on", "Everybody sees every tank from far away. In a Tank Hunt you are told 15 seconds before they come.", "loot_binos:1.3", "T" },
+        { "BACK DOOR", "on", "Half the time, an American doesn't notice your man in a house.", "build_bigHouse" },
+        { "WAIT FOR IT", "act", "An ambush: nobody fires and nobody notices them, until an American is right beside them, you press it again or fire a Panzerfaust. That Panzerfaust hits.", "gsCommand", uses = 3 },
         { "NAILS", "act", "Nails where you click: the next vehicle there stops for 20 seconds.", "tankTrapIcon", uses = 1 },
         { "FROM THE CELLAR", "on", "From close by, a Panzerfaust does twice the damage to a tank.", "loot_panzerFaust:1.4" },
         { "BLOCKED STREET", "on", "A burnt tank is good cover for your men, and the next one stops behind it.", "loot_molotov:1.2" },

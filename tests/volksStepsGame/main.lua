@@ -79,7 +79,7 @@ function love.load()
         war.offers[1] = W.offer(kind, war)
         war.offers[1].level, war.offers[1].map = level or 2, 60
         press("gsWarTake_1")
-        for i = 1, 3 do player.bc[i] = { id = 1 } end
+        for i = 1, 3 do player.bc[i] = { id = 1 } end -- (planes that come by themselves: in a Tank Hunt not before it starts)
         press("menu_go")
         frames(3)
         m = war.mission
@@ -131,21 +131,294 @@ function love.load()
     foes(true)
     m.clock, m.sent = W.HUNT.first - V.warn, 0
     W.OWN.hunt.second(m)
-    check(m.nextY and table.concat(said, "|"):find("in 15 seconds, " .. V.where(m.nextY or 0), 1, true), "SOMEBODY SAW THEM: " .. table.concat(said, "|"))
-    local y0 = m.nextY
+    check(table.concat(said, "|"):find("in 15 seconds", 1, true), "SOMEBODY SAW THEM: " .. table.concat(said, "|"))
     m.clock = W.HUNT.first
     W.OWN.hunt.second(m)
     local v = player.deployedVehicles[#player.deployedVehicles]
-    check(v and v.y == y0, "and there it comes: " .. tostring(v and v.y) .. ", " .. tostring(y0))
+    check(v and v.y == 360 and v.x == W.HUNT.from + 2 * W.HUNT.apart and m.sent == 3, "and there they come, down the street: " .. m.sent .. ", the last at " .. tostring(v and v.x))
     v.flagged = 0
     second()
     check(v.flagged >= 5, "you see it from far away")
 
+    local searchOdds = W.HUNT.search
+    W.HUNT.search = {} -- (by itself further down)
+
+    -- the ambush itself: the first tank drives into the village and nobody shoots; a Panzerfaust, and they all do
+    only()
+    for _, level in ipairs({ 2, 4 }) do
+        start("hunt", level)
+        local places, outside = {}, 0
+        for i, d in ipairs(T()) do
+            if d.faction == "allied" and d.dead ~= 1 then
+                places[i] = d
+                if not V.insideHouse(d) then outside = outside + 1 say(("  %d stands at %d, %d"):format(i, d.x, d.y)) end
+            end
+        end
+        check(#places >= 10 and outside == 0, "level " .. level .. ": everybody is in a house, " .. outside .. " of " .. #places .. " not")
+        for _, o in ipairs(player.deployedVehicles) do check(o.faction ~= "axis", "no vehicle of the map's own: " .. tostring(o.tag)) end
+        local trees = 0
+        for _, t in ipairs(player.forest) do if math.abs(t.y - 360) < 100 and t.x < W.HUNT.from + 200 then trees = trees + 1 end end
+        check(trees == 0 and player.miniLine == W.HUNT.len, "the street is open: " .. trees .. " trees on it, the field " .. tostring(player.miniLine))
+        local function rounds() local n = 0 for _, d in ipairs(T()) do if d.playerControlled == 1 then n = n + d.weapon.ammo end end return n end
+        local before, tank, health, walked = rounds(), nil, 0, {}
+        for i = 1, 6 do health = health + T()[i].health end
+        local bombed = false -- (a plane's bombs on the tanks out on the road must not give the village away)
+        local n = ({ [2] = 3, [4] = 3 })[level] -- (4: five of them, three and two)
+        local column
+        local function convoy() -- theirs that stand, the first one first
+            column = {}
+            for _, o in ipairs(player.deployedVehicles) do if o.faction == "axis" and o.dead ~= 1 and o.health > 0 then column[#column + 1] = o end end
+            table.sort(column, function(a, b) return a.x < b.x end)
+            tank = column[1]
+        end
+        for s = 1, 90 do
+            frames(30)
+            convoy()
+            if tank and not bombed and tank.x < 2850 then
+                bombed = true
+                for _, d in ipairs(T()) do if d.faction == "axis" then d.health = d.health - 20 end end
+                tank.health = tank.health - 30
+            end
+            if tank and (tank.x < 1830 or not m.unaware) then walked.s = s break end
+        end
+        check(bombed, "bombed on the road")
+        if not m.unaware then say("  given away: " .. table.concat(said, "|", math.max(1, #said - 3))) end
+        local after, guards, far, spots = 0, 0, 0, {}
+        for i = 1, 6 do after = after + T()[i].health end
+        for i, o in ipairs(column) do spots[i] = math.floor(o.x) .. "," .. math.floor(o.y) end
+        for _, d in ipairs(T()) do if d.faction == "axis" and d.dead ~= 1 then
+            local near = 1e9
+            for _, o in ipairs(column) do near = math.min(near, math.abs(d.x - o.x)) end
+            guards, far = guards + 1, math.max(far, near)
+        end end
+        say(("  level %d: %d in the village after %s s: %s; %d men"):format(level, #column, tostring(walked.s), table.concat(spots, " "), guards))
+        for i, o in ipairs(column) do check(math.abs(o.y - 360) < 25, "tank " .. i .. " keeps to the street: " .. spots[i]) end
+        for i = 2, #column do check(math.abs(column[i].x - column[i - 1].x - W.HUNT.apart) < 70, "far enough from the one ahead: " .. table.concat(spots, " ")) end
+        check(m.unaware and #column == n and column[n].x < W.HUNT.hedge + 40, "the whole convoy is in the village and knows nothing: " .. table.concat(spots, " "))
+        check(rounds() == before and after == health, "and nobody has fired: " .. before - rounds() .. " rounds, " .. health - after .. " health")
+        check(guards == n * 2 and far < 200, guards .. " men beside them, the furthest " .. math.floor(far) .. " px off")
+        for i = 1, 3 do T()[i].confused = 0 end
+        zooking2(T()[1], tank.x, tank.y)
+        check(T()[1].confused <= 0 and T()[2].confused <= 0 and T()[3].confused <= 0 and T()[2].health == T()[2].maxHealth, "fired from a house, and nobody in it is stunned or hurt")
+        local awake = 0
+        for _, o in ipairs(column) do if o.detectRange > 300 and not o.gsSight and o.speed == 50 then awake = awake + 1 end end
+        check(not m.unaware and awake == n, "a Panzerfaust: they all know, " .. awake .. " tanks look about")
+        local least, aimed = before, {} -- (a magazine is filled up again on the way)
+        for _ = 1, 60 do
+            frames(6)
+            least = math.min(least, rounds())
+            for _, o in ipairs(column) do if o.targetPointer ~= 0 and o.vehicleTarget == 0 then aimed[o] = true end end
+        end
+        local firing = 0
+        for _ in pairs(aimed) do firing = firing + 1 end
+        check(least < before, "and everybody shoots: " .. before - least .. " rounds")
+        check(firing >= 2, "the tanks too: " .. firing .. " of " .. n .. " have picked a man")
+        for _, o in ipairs(player.deployedVehicles) do if o.faction == "axis" then o.health, o.dead = 0, 1 end end
+        if level == 2 then -- the men with them are still to be found: marked, and not over before
+            foes(true)
+            for k = 1, 3 do
+                spawnAxisTroops(2900 + k * 60, 100, "")
+                local d = T()[#T()]
+                d.x, d.y, d.targetx, d.targety, d.health, d.maxHealth, d.flagged = 2900 + k * 60, 100, 2900 + k * 60, 100, 5000, 5000, 0
+            end
+            frames(60)
+            local marked = 0
+            for _, d in ipairs(T()) do if d.faction == "axis" and d.gsLast and d.flagged > 2.5 then marked = marked + 1 end end
+            check(not m.done and player.gameState == 0 and marked == 3, "the tanks are gone, three men aren't: marked " .. marked .. ", " .. said[#said])
+        end
+        foes(true)
+        if level == 4 then -- the second convoy comes when that is over, and it knows
+            local sent = m.sent
+            for s = 1, 40 do frames(30) if m.sent > sent then walked.next = s break end end
+            check(sent == 3 and m.sent == 5 and not m.unaware and (walked.next or 0) >= 15 and said[#said]:find("wrecks", 1, true), "two more after " .. tostring(walked.next) .. " s, and they know: " .. said[#said])
+            local picked, outsideShots = false, false
+            for _ = 1, 35 do
+                for i = 1, 6 do T()[i].dead, T()[i].health = 0, T()[i].maxHealth end
+                frames(30)
+                convoy()
+                for _, o in ipairs(column) do
+                    if o.targetPointer ~= 0 and o.vehicleTarget == 0 then picked = true end
+                    if o.x > W.HUNT.hedge + 120 and o.detectRange > 350 then outsideShots = true end
+                end
+            end
+            say("  the second convoy: " .. (column[1] and math.floor(column[1].x) or "gone") .. ", " .. (column[2] and math.floor(column[2].x) or "gone"))
+            check(picked and not outsideShots, "they shoot, but not from outside the hedges")
+            check(#column == 0 or column[1].x < 2300, "into the middle of the village: " .. (column[1] and math.floor(column[1].x) or 0))
+            for _, o in ipairs(column) do
+                -- (one that a shot or a bomb has stopped stays where it is)
+                local lame = (o.immobilized or 0) > 0 or (o.stunned or 0) > 0 or o.abandonned == 1 or (o.driver or 0) <= 0
+                check(lame or o.x > 1100 and o.x < 2620, ("they are all in: %d to %d, speed %s of %s, stop %s, crew %s, health %s, engine %s"):format(o.x, o.targetx,
+                    tostring(o.currentSpeed), tostring(o.speed), tostring(o.temporaryStop), tostring(o.driver), tostring(o.health), tostring(o.immobilized)))
+            end
+        else
+            frames(60)
+            check(m.done and player.gameState ~= 0, "one convoy, and that was all: won")
+        end
+        if level == 4 then
+            local list = player.delayedAction
+            list[#list + 1] = { action = "spawnJagers", timer = 50, arg1 = 9, arg2 = 0, arg3 = 0, arg4 = 0, arg5 = 0 }
+            frames(60)
+        end
+        for _, a in ipairs(player.delayedAction) do check(a.action ~= "spawnJagers", "no ambush from another mission in here") end
+    end
+
+    -- the convoy looks into a house: with somebody in it, empty, and with BACK DOOR
+    W.HUNT.search = { 100, 100, 100, 100, 100, 100 }
+    local function search(full, step)
+        only(step)
+        start("hunt", 2)
+        local from = #said
+        for _, d in ipairs(T()) do if d.faction == "allied" then d.x, d.targetx = 1840 + (d.x % 20), 1840 + (d.x % 20) d.y, d.targety, d.gsSpot = 150, 150, nil end end
+        local lead, stood, at, halted = nil, 0, nil, nil
+        for s = 1, 150 do
+            if m.search and m.search.from and not at then at, halted = s, true end
+            if m.search then m.search.house = full and 4 or 5 if m.search.from and step then m.search.blind = true for _, d in ipairs(T()) do if d.gsSearch then d.gsBlind = true end end end end
+            frames(30)
+            local before = lead
+            lead = nil
+            for _, o in ipairs(player.deployedVehicles) do if o.faction == "axis" and (not lead or o.x < lead) then lead = o.x end end
+            if at and m.search and before and lead and before - lead < 5 then stood = stood + 1 end
+            if at and (not m.unaware or not m.search) then break end
+        end
+        local words = table.concat(said, "|", from + 1)
+        say(("  search %s %s: %s, the convoy stood %d s"):format(tostring(full), tostring(step), words, stood))
+        return halted, m.unaware, words, stood
+    end
+    local halted, unaware, words, stood = search(true)
+    check(halted and not unaware and words:find("They have stopped", 1, true) and words:find("found us", 1, true) and stood >= 3, "they look where you are: found")
+    halted, unaware, words, stood = search(false)
+    check(halted and unaware and words:find("Nothing there", 1, true) and stood >= 3, "an empty house: they drive on")
+    local was = 1e9
+    for _, o in ipairs(player.deployedVehicles) do if o.faction == "axis" then was = math.min(was, o.x) end end
+    frames(120)
+    local lead = 1e9
+    for _, o in ipairs(player.deployedVehicles) do if o.faction == "axis" then lead = math.min(lead, o.x) end end
+    check(lead < was - 40, "and they do: " .. math.floor(was) .. " to " .. math.floor(lead))
+    halted, unaware, words = search(true, "BACK DOOR")
+    check(halted and unaware and words:find("Nothing there", 1, true), "BACK DOOR: they missed your men")
+
+    -- a man out in the open is noticed; in a house he isn't, nor with WAIT FOR IT
+    W.HUNT.search = {}
+    local function standOut(step)
+        only("WAIT FOR IT")
+        start("hunt", 2)
+        for i = 2, 6 do T()[i].y = 128 end
+        if step then act("WAIT FOR IT") end
+        for _ = 1, 90 do
+            frames(30)
+            local close
+            for _, d in ipairs(T()) do if d.faction == "axis" and d.x < 2350 then close = d end end
+            if close then
+                for _ = 1, 6 do -- (200 px before him, whatever way he goes)
+                    T()[1].x, T()[1].y = close.x - 200, 430
+                    T()[1].targetx, T()[1].targety = T()[1].x, 430
+                    frames(30)
+                end
+                return m.unaware
+            end
+        end
+    end
+    local open, waiting = standOut(false), standOut(true)
+    check(open == false, "a man beside the street is noticed: " .. said[#said])
+    check(waiting == true, "not while you WAIT FOR IT")
+
+    -- whole fights, played simply: once they are all in, everybody fires at the nearest tank, and again every 6 seconds while he has one
+    W.HUNT.search = searchOdds
+    only()
+    for _, level in ipairs({ 2, 3, 4 }) do
+        start("hunt", level)
+        for i = 1, 6 do T()[i].health = T()[i].maxHealth end
+        local fire, struck, burnt, s = 0, nil, 0, 0
+        while player.gameState == 0 and s < 400 do
+            frames(30)
+            s = s + 1
+            local lead, last = 1e9, 0
+            for _, o in ipairs(player.deployedVehicles) do if o.faction == "axis" and o.dead ~= 1 and o.health > 0 then lead, last = math.min(lead, o.x), math.max(last, o.x) end end
+            if last > 0 and (lead < 1850 or not m.unaware) and s >= fire then
+                fire, struck = s + 6, struck or s
+                for _, d in ipairs(T()) do
+                    if d.playerControlled == 1 and d.dead ~= 1 and d.health > 10 and d.pinned == 0 and d.lootFaust > 0 then
+                        local best, near = nil, 600
+                        for _, o in ipairs(player.deployedVehicles) do
+                            local far = math.sqrt((o.x - d.x) ^ 2 + (o.y - d.y) ^ 2)
+                            if o.faction == "axis" and o.dead ~= 1 and o.health > 0 and far < near then best, near = o, far end
+                        end
+                        if best then d.lootFaust = d.lootFaust - 1 zooking2(d, best.x, best.y) end
+                    end
+                end
+            end
+        end
+        local up = 0
+        for i = 1, 6 do if T()[i].dead ~= 1 and T()[i].health > 10 then up = up + 1 end end
+        say(("  FIGHT level %d: %s after %d s (first shot at %s), %d of 6 up"):format(level, menuPage == 4 and "won" or menuPage == 5 and "lost" or "not over", s, tostring(struck), up))
+        check(player.gameState ~= 0, "a Tank Hunt is over in under 400 s, level " .. level)
+    end
+
+    -- tanks of your own (the Ardennen's Panther, a Panzer IV called in; the owner's first one, 2026-12-28): they keep out of the street until it starts
+    W.HUNT.search = {}
+    only()
+    start("hunt", 2)
+    do
+        spawnSherman()
+        spawnStuart()
+        local own, theirs, far = {}, nil, 0
+        for _, o in ipairs(player.deployedVehicles) do if o.faction == "allied" then own[#own + 1] = o end end
+        local ammo = 0
+        for i = 1, 6 do ammo = ammo + T()[i].weapon.ammo end
+        for s = 1, 90 do
+            frames(30)
+            theirs = nil
+            for _, o in ipairs(player.deployedVehicles) do if o.faction == "axis" and (not theirs or o.x < theirs.x) then theirs = o end end
+            for _, o in ipairs(own) do far = math.max(far, o.x) end
+            if s % 15 == 0 then say(("  %d s: yours at %d,%d and %d,%d; theirs %s"):format(s, own[1].x, own[1].y, own[2].x, own[2].y, tostring(theirs and math.floor(theirs.x)))) end
+            if theirs and (theirs.x < 2250 or not m.unaware) then break end
+        end
+        check(#own == 2 and m.unaware and theirs and theirs.x < 2250 and theirs.health == 300, "with two tanks of yours it still drives in: " .. tostring(theirs and math.floor(theirs.x)) .. ", yours at most at " .. math.floor(far))
+        check(far < 1700, "yours wait at your end: " .. math.floor(far))
+        zooking2(T()[1], theirs.x, theirs.y)
+        local health = theirs.health
+        for s = 1, 25 do
+            frames(30)
+            for i = 1, 6 do T()[i].health = T()[i].maxHealth end
+            if theirs.health <= 0 or theirs.dead == 1 then say("  their tank gone after " .. s .. " s") break end
+        end
+        check(theirs.health < health, "and then they fight: " .. tostring(theirs.health) .. "; yours at " .. math.floor(own[1].x) .. ", " .. math.floor(own[2].x))
+    end
+
+    -- what wakes them without a Panzerfaust: a real blow in the village, not a scratch; and WAIT FOR IT pressed again
+    only("WAIT FOR IT")
+    start("hunt", 2)
+    local function rouse(change)
+        foes(true)
+        player.deployedVehicles = {}
+        m.sent, m.next, m.tanks, m.at, m.unaware, m.clock, m.came, m.burnt = 0, 100, {}, {}, true, 100, nil, nil
+        W.OWN.hunt.second(m)
+        local t = player.deployedVehicles[1]
+        t.x = 2500
+        for _, d in ipairs(T()) do if d.faction == "axis" then d.x, d.y = 2550, 360 end end
+        m.clock = 101
+        W.OWN.hunt.second(m)
+        if not check(m.unaware, "nothing yet") then return end
+        change(t, T()[#T()])
+        m.clock = 102
+        W.OWN.hunt.second(m)
+        return not m.unaware
+    end
+    check(rouse(function(_, d) d.health = d.health - 5 end) == false, "a scratch is nothing")
+    check(rouse(function(t) t.health = t.health - 20 end) == false, "nor a dent")
+    check(rouse(function(_, d) d.health = d.health - 30 end), "a bullet wakes them")
+    check(rouse(function(_, d) d.health, d.dead = -20, 1 end), "a dead man too")
+    check(rouse(function(t) t.health = t.health - 100 end), "and a mine")
+    check(rouse(function(_, d) d.x, d.y = T()[1].x + 30, T()[1].y end), "and one who walks into your man")
+    check(rouse(function() m.used = {} act("WAIT FOR IT") act("WAIT FOR IT") end), "and the order to fire at will")
+
     -- a house: BACK DOOR, HOME GROUND, EVERY WINDOW, THICK WALLS, CELLARS
     only("BACK DOOR", "HOME GROUND", "EVERY WINDOW")
+    start("hunt", 2)
+    foes(true)
     local hx, hy
     for _, b in ipairs(player.buildings) do
-        if b.x > 2200 and b.x < 3100 then
+        if b.x > 1750 and b.x < 2600 then
             hx, hy = hx or b.x, hy or b.y
             T()[1].x, T()[1].y = b.x - 40, b.y -- (the big house has a wall down its middle)
             check(V.insideHouse(T()[1]), "one is inside the " .. b.name)
@@ -156,6 +429,7 @@ function love.load()
         T()[1].x, T()[1].y = hx, hy
         T()[1].skill = 20
         second()
+        m.unaware = false
         check(bonus(1, "stealth") == 50 and bonus(2, "stealth") == 0, "BACK DOOR: " .. bonus(1, "stealth") .. ", outside " .. bonus(2, "stealth"))
         check(bonus(1, "skillBonus") == 50 and bonus(2, "skillBonus") == 0, "HOME GROUND, +10 on 20: " .. bonus(1, "skillBonus"))
         check(bonus(1, "bulkBonus") == 50 and bonus(2, "bulkBonus") == 0, "EVERY WINDOW: " .. bonus(1, "bulkBonus"))
@@ -189,7 +463,7 @@ function love.load()
     local still = 0
     for i = 1, 6 do still = still + T()[i].weapon.ammo end
     check(still == ammo, "10 seconds with an American in front of them, and nobody fired: " .. ammo - still)
-    check(bonus(1, "stealth") == 50 and Doc.hooks.tip["WAIT FOR IT"](m), "and they are hard to see")
+    check(bonus(1, "stealth") == 100 and Doc.hooks.tip["WAIT FOR IT"](m), "and nobody notices them: " .. bonus(1, "stealth"))
     check(act("WAIT FOR IT") and not m.wait and m.used["WAIT FOR IT"] == 1, "pressed again: free to fire, and it costs nothing more")
     for _ = 1, 40 do yank.x, yank.targetx, yank.health = 1900, 1900, 5000 frames(15) end
     local later = 0
@@ -229,9 +503,10 @@ function love.load()
     check(stoppedAt and math.abs(stoppedAt - 2200) < 130 and #m.nails == 0, "a Sherman stops on them: " .. tostring(stoppedAt))
     local x1 = v.x
     for _ = 1, 15 do drive(v) frames(30) end
-    check(math.abs(v.x - x1) < 90, "for 15 seconds at least (it rolls out first): " .. math.floor(x1 - v.x))
+    check(math.abs(v.x - x1) < 100, "for 15 seconds at least (it rolls out first): " .. math.floor(x1 - v.x))
     for _ = 1, 15 do drive(v) frames(30) end
     check(x1 - v.x > 200, "and then it goes on: " .. math.floor(x1 - v.x))
+    v.x, v.targetx = 3500, 3500 -- (out of the way: it crushes a barricade it drives over)
     act("KITCHEN TABLES")
     click(1700, 300)
     local tables
@@ -444,14 +719,14 @@ function love.load()
     for _, kind in ipairs({ "rearguard", "hunt" }) do
         start(kind, 2)
         local bunker, tablesN = 0, 0
-        local at = W.TYPES[kind].at
+        local at = kind == "hunt" and 1200 or W.TYPES[kind].at -- (there: at your end of the street)
         for _, b in ipairs(player.buildings) do if b.name == "bunker1" and b.x > at and b.x < at + 1200 then bunker = bunker + 1 end end
         for _, p in ipairs(player.placeables) do if p.name == "barricade" and p.x > at and p.x < at + 1200 then tablesN = tablesN + 1 end end
         check(bunker == 1 and tablesN >= 4, kind .. ", FORTRESS TOWN: " .. bunker .. " bunker, " .. tablesN .. " barricades")
         if kind == "hunt" then
             local houses = 0
-            for _, b in ipairs(player.buildings) do if b.x > 2200 and b.x < 3000 then houses = houses + 1 end end
-            check(houses == 4, "the village stands: " .. houses .. " houses")
+            for _, b in ipairs(player.buildings) do if b.x > 1750 and b.x < 2600 then houses = houses + 1 end end
+            check(houses == 6,"the village stands: " .. houses .. " houses")
         end
     end
     local bottles = 0

@@ -921,9 +921,11 @@ end
 
 -- the Career page (main menu page 2): ours join the game's for the draw and the tooltips
 local function withOfficerRibs(fn, ...)
-    local list = type(player) == "table" and menuPage == 2 and G.ribbonsGerman() and type(player.ribs) == "table"
-        and type(player.gsOfficerRibs) == "table" and officerRibs()
-    if type(list) ~= "table" or #list == 0 then return fn(...) end
+    if not (type(player) == "table" and menuPage == 2 and G.ribbonsGerman() and type(player.ribs) == "table") then return fn(...) end
+    local list = {}
+    for _, r in ipairs(type(player.gsWarRibs) == "table" and player.gsWarRibs or {}) do list[#list + 1] = r end -- (the war's own: script_warHonours.lua)
+    for _, r in ipairs(type(player.gsOfficerRibs) == "table" and officerRibs() or {}) do list[#list + 1] = r end
+    if #list == 0 then return fn(...) end
     local before = #player.ribs
     for _, r in ipairs(list) do player.ribs[#player.ribs + 1] = r end
     local results = { pcall(fn, ...) }

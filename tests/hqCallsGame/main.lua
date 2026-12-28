@@ -60,6 +60,7 @@ function love.load()
         press("gsWarStart")
         local war = player.gsWar
         war.front, war.offers = 60, { W.offer(kind, { front = 60 }), W.offer("breakout", war), W.offer("counter", war) }
+        war.offers[1].forced = {} -- (the plain 29th)
         press("gsWarTake_1")
         for i = 1, 3 do player.bc[i] = { id = ({ 10, 21, 22 })[i] } end
         press("menu_go")
@@ -139,6 +140,8 @@ function love.load()
         local came, tries = 0, 0
         for _ = 1, 60 * 30 do
             inside(2)
+            away() -- (they walk back and shoot him: on some seeds he was dead before his call got through)
+            d.health = d.maxHealth
             frames(1)
             tries = tries + 1
             for _, a in ipairs(player.delayedAction) do if a.action == COMES[c.id] then came = came + 1 end end
@@ -211,6 +214,7 @@ function love.load()
         blasts = {}
         player.counterIntelTimer, player.scoutPlaneCover = 60, 60 -- (your Abwehr man and your Storch don't send them off)
         for round = 1, ROUNDS do
+            away() -- (the others: one of them near the tent and nobody may call)
             for k, e in ipairs(yanks) do
                 e.dead, e.health, e.maxHealth, e.faction, e.flagged, e.retreating = 0, 90, 90, "axis", 0, 0
                 e.x, e.y = spot + (k - 5.5) * 25, 300 + (k % 3 - 1) * 60
@@ -223,7 +227,13 @@ function love.load()
             out()
             d = inside(1)
             m.hqCalls, mousePrompt, player.delayedAction = {}, 0, {}
-            check(ONLY == "none" or HQ.call(i, tent), c.name .. " called")
+            local _, no = HQ.state(tent)
+            if no == "It is blown up" then -- (a stray shell of the round before: another one in its place)
+                tent = W.tent(tent.x, 330)
+                d = inside(1)
+                _, no = HQ.state(tent)
+            end
+            check(ONLY == "none" or HQ.call(i, tent), c.name .. " called, " .. tostring(no))
             if c.prompt and ONLY ~= "none" then
                 check(mousePrompt == c.prompt, c.name .. " asks where")
                 mousePromptLock = 0 -- (as after the click on the list)
@@ -235,7 +245,7 @@ function love.load()
                 for k = 2, 6 do T()[k].targetx, T()[k].targety = T()[k].x, T()[k].y end
                 for _, e in ipairs(yanks) do if e.health > 10 then e.targetx, e.targety, e.x = e.x, e.y, math.max(spot - 200, math.min(spot + 200, e.x)) end end
                 inside(1)
-                T()[1].health = T()[1].maxHealth
+                T()[1].health, T()[1].dead = T()[1].maxHealth, 0
                 frames(1)
                 if HQ.wait(i) > 0 and tries < round then tries = round end
             end
