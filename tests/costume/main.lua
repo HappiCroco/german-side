@@ -17,6 +17,7 @@ function love.load()
     pic("frie_idle") -- Brandenburgers: idle only (aim falls back to the German rifleman's)
     for _, s in ipairs({ "idle", "dead" }) do pic("para_" .. s); pic("fj_" .. s); pic("ss_" .. s); pic("vg_" .. s); pic("grunt_" .. s) end
     for _, u in ipairs({ "volks", "french", "officer", "sarge", "jager", "frie" }) do pic(u .. "_dead") end
+    for _, s in ipairs({ "idle", "aim", "dead" }) do pic("crew_" .. s) end -- the men out of an enemy tank
     pic("rank_0") -- not a unit: untouched
     pic("pack_zook"); pic("pack_shrek") -- the US bazooka and the Panzerschreck on a man's back
     pic("cargoCrate"); pic("supplyCrate"); pic("parachute") -- the crates, the drop's chute
@@ -54,6 +55,7 @@ function love.load()
         seen = { us = n("allied_idle"), de = n("axis_idle"), brief = n("allied_brief"), analyze = n("allied_analyze"),
             zook = n("allied_bazooka"), deadDe = n("axis_dead"), sarge = n("sarge_aim"), officer = n("officer_point"),
             smoke = n("sarge_smoke"), para = n("para_dead"), fj = n("fj_idle"), ss = n("ss_idle"), vg = n("vg_dead"),
+            crew = { n("crew_idle"), n("crew_aim"), n("crew_dead") },
             grunt = n("grunt_idle"), rank = n("rank_0"), lt = body(lt), cdo = body(cdo), cdoAim = n("gsCommando_aim"),
             enemyOfficer = body(enemyOfficer), back = n("pack_zook"),
             aiming = { body(aiming), aiming.shrek, aiming.bazooka }, fired = { body(fired), fired.shrek, fired.bazooka },
@@ -87,6 +89,7 @@ function love.load()
     check(seen.para == "fj_dead" and seen.fj == "para_idle", "para <-> fj")
     check(seen.ss == "allied_idle", "SS drawn as US riflemen")
     check(seen.vg == "grunt_dead" and seen.grunt == "vg_idle", "vg <-> grunt")
+    check(table.concat(seen.crew, " ") == "allied_idle allied_aim allied_dead", "the crew of an enemy tank are Americans: " .. table.concat(seen.crew, " "))
     check(seen.rank == "rank_0", "other pictures untouched")
     check(id[allied_idle] == "allied_idle" and id[sarge_aim] == "sarge_aim" and id[vg_dead] == "vg_dead", "put back after the draw")
     -- your AT men carry a Panzerschreck like the game's German gunners

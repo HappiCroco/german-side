@@ -93,6 +93,25 @@ local function real(spawn, x, y)
     v.gsReal, v.x, v.y, v.targetx, v.targety, v.operationalTimer = true, x, y, x, y, 2000
     return v
 end
+
+-- The crew that leaves such a machine is what it is too (a player's report, 2026-12-28): the friendly Sherman's men are the
+-- game's grunts, which are dressed and armed as your Volksgrenadiers; the Panther's its crewmen, dressed as Americans.
+local vanillaAbandonDecision = abandonDecision
+function abandonDecision(target, ...)
+    local troops = type(player) == "table" and player.deployedTroops
+    local before = type(troops) == "table" and #troops or 0
+    local results = { vanillaAbandonDecision(target, ...) }
+    local m = type(target) == "table" and target.gsReal and W.mission()
+    if m and m.type == "alliance" then
+        for i = before + 1, #troops do
+            local d = troops[i]
+            if d.faction == "allied" then d.gsYank, d.gsWarMan = true, m.trust or false
+            else W.rogue(d, foeKind(m)) end
+        end
+    end
+    return unpack(results)
+end
+
 local function manor(x)
     W.clear(x - 600, x + 600)
     for _, b in ipairs(G.HOUSES or {}) do

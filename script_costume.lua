@@ -35,10 +35,10 @@ G.DRAW_AS = {
     sarge = "jager",      -- Sarge, the one-of-a-kind legend: the Jäger smock nobody else on your side wears
     para = "fj",          -- paratroopers -> Fallschirmjäger
     french = "volks",     -- the cheap Frenchies -> Volkssturm
-    crew = "axis",        -- vehicle crews on foot
-    grunt = "vg",         -- the game's allied NPC grunts
+    grunt = "vg",         -- the game's allied NPC grunts (and your own tanks' crews on foot)
     -- the attackers (also the fallbacks for the six kits in script_look.lua)
     axis = "allied",      -- Wehrmacht -> US riflemen
+    crew = "allied",      -- the men who leave an enemy tank (createAxisCrew, the only one to give this tag) -> US riflemen
     officer = "sarge",    -- officers -> the US sergeant
     fj = "para",          -- Fallschirmjäger -> US paratroopers
     volks = "french",     -- Volkssturm -> the Frenchies' militia look

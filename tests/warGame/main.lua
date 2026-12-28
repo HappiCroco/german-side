@@ -310,7 +310,28 @@ function love.load()
     check(page == 5 and front == 74, "nobody came for the pilot: the front at " .. tostring(front))
     -- Uneasy Alliance (script_warAlliance.lua)
     local first, marks = nil, { rogue = 0, other = 0, yank = 0 }
+    -- a tank's crew leaves it (the game's dice, till they fall); the men who came out are looked at and taken away, the tank is as it was
+    local function crewOf(v)
+        local T, driver, gunner, health, before = player.deployedTroops, v.driver, v.gunner, v.health, #player.deployedTroops
+        v.driver, v.gunner, v.health = 1, 1, v.maxHealth
+        for _ = 1, 500 do if v.abandonned == 1 then break end abandonDecision(v) end
+        local men = {}
+        while #T > before do men[#men + 1] = table.remove(T) end
+        v.driver, v.gunner, v.health, v.abandonned = driver, gunner, health, 0
+        return men
+    end
+    local crews = {}
     page, front = fight("luft", "alliance", function(m, s)
+        for _, v in ipairs(player.deployedVehicles) do
+            if v.gsReal and v.health > 0 and v.abandonned == 0 and s > 3 and not crews[v.tag] then
+                local right, men = 0, crewOf(v)
+                for _, d in ipairs(men) do
+                    local yank, german = d.gsYank and d.faction == "allied", d.gsRogue == "ss" and d.faction == "axis"
+                    if (v.tag == "sherman" and yank or v.tag == "panther" and german) and G.gunFor(d) == nil then right = right + 1 end
+                end
+                crews[v.tag] = right .. " of " .. #men
+            end
+        end
         local left = 0
         for _, d in ipairs(player.deployedTroops) do
             if d.faction == "axis" and d.dead ~= 1 then
@@ -335,6 +356,8 @@ function love.load()
     end, 400)
     check(page == 4 and front == 50 and first and first > 25, "the alliance holds, trusted at " .. tostring(first) .. " s: the front at " .. tostring(front))
     check(marks.rogue > 20 and marks.other == 0 and not marks.near and not marks.gun, ("only SS, with their own guns: %d, %d others, near %s"):format(marks.rogue, marks.other, tostring(marks.near)))
+    check(crews.sherman == "3 of 3" and crews.panther == "3 of 3", ("the Sherman's crew are Americans, the Panther's SS, with their own guns: %s, %s"):format(
+        tostring(crews.sherman), tostring(crews.panther)))
     frames(3)
     check(not G.germanEnemies, "and afterwards the enemy speaks English again")
     -- the years (script_warYears.lua): the calendar, and what they do to the Americans
