@@ -342,7 +342,9 @@ end
 local function release(x, y, button)
     if not mission() or G.paused() then return false end
     local wx, wy = x + player.screenx, y + player.screeny
-    if button == 2 and (tonumber(mouseOverIconId) or 0) == 0 and (tonumber(mousePrompt) or 0) == 0 and not manAt(wx, wy) then
+    -- (a portrait being dragged, not mouseOverIconId: that stays set after the mouse was over one, until the game's own release clears it, and a
+    -- co-op teammate's window has none. One look at a portrait and the HQ was dead for them, until 2026-12-29)
+    if button == 2 and (tonumber(dragingIcon) or 0) == 0 and (tonumber(mousePrompt) or 0) == 0 and not manAt(wx, wy) then
         local tent = H.at(wx, wy)
         if tent then
             H.open = H.open ~= tent and tent or nil

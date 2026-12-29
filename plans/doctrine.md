@@ -232,7 +232,9 @@ The actions are where the gain is. To look at again after the owner has played.
 ## Co-op
 
 - **A doctrine works on its own player's men.** Everybody has the map of his own war with his own unit.
-- **Four steps of every unit help the whole team** (the two blue men on the map), one in each branch, and no two units have the same. So who brings what
+- **The two blue men on the map: the step helps the whole team.** Until 2026-12-29 four of each unit had them, picked by hand. The owner: "We need to check
+  every perk to make sure they get the proper co-op icon". Now every step was held against its code; the list and its rule are M.TEAM in script_doctrineData.lua.
+  "Everybody" and "every German" in a step's words mean teammates' men too (K.rest), and who brings what
   matters: Jäger mark the Americans, Fallschirmjäger show the gap in the mines, a Volkssturm tent feeds everybody, the SS keep a bunker quiet.
 - **Two players with the same unit** don't add up: the same team step works once.
 - **Points:** everybody gets the mission's points for his own war. The extra Americans go by the players' average.

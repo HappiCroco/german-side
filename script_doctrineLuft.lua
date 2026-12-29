@@ -166,6 +166,11 @@ H.second[#H.second + 1] = function(m)
     local war, p = player.gsWar, pilotOf(m)
     if p and knows("RED FLARE") then for _, d in ipairs(K.foes()) do if apart(d, p) < B.after then d.flagged = math.max(tonumber(d.flagged) or 0, 3) end end end
     if p and m.carry and now() < m.carry then K.lift(p, "carried", { damageResist = 95, moveBonus = 60, stealth = 100 }) end
+    if knows("STEADY MEN") then -- (everybody near him: the computer's men and teammates' too)
+        local steady = {}
+        for _, o in ipairs(standing()) do if (tonumber(o.gsStill) or 0) >= B.still then steady[#steady + 1] = o end end
+        for _, d in ipairs(K.rest("STEADY MEN")) do if K.nearest(steady, d, B.steady) then K.lift(d, "steady men", { skillBonus = Doc.asPercent(d, B.up) }) end end
+    end
     if knows("HELMETS ON") then for _, d in ipairs(squad()) do if (tonumber(d.confused) or 0) > 0 then d.confused = 0 end end end
     if m.marker and now() >= m.marker then m.marker, player.alliedFlarex, player.alliedFlarey = nil, -99, -99 end
     if knows("ALWAYS ABOVE") and (m.clock or 0) % B.storch == 5 then

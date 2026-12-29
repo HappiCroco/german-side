@@ -185,7 +185,7 @@ H.second[#H.second + 1] = function(m)
         elseif mine(d) and up(d) then d.gsLeft = nil end
     end
     if m.type == "blitz" and knows("KEEP UP") then for _, d in ipairs(K.others()) do K.lift(d, "keeps up", { moveBonus = B.keep }) end end
-    if knows("SIDE BY SIDE") then for _, d in ipairs(K.others()) do if K.nearTank(d, B.beside) then K.lift(d, "beside the tank", { damageResist = B.side }) end end end
+    if knows("SIDE BY SIDE") then for _, d in ipairs(K.rest("SIDE BY SIDE")) do if K.nearTank(d, B.beside) then K.lift(d, "beside the tank", { damageResist = B.side }) end end end
     if knows("SPARE BATTERY") or knows("TWO AT ONCE") then K.waits(m, function() return knows("SPARE BATTERY") and B.sooner or 1 end, knows("TWO AT ONCE")) end
     for i = #m.flares, 1, -1 do
         local f = m.flares[i]

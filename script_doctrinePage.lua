@@ -421,7 +421,7 @@ local function drawCard(map, left)
     local fy = y + 264
     if n.team then
         two(x + 28, fy + 9, 1.4, blue)
-        text("Helps your teammates' men too.", x + 46, fy, w - 60, font(13, true), blue)
+        text("Co-op: helps the whole team.",x + 46, fy, w - 60, font(13, true), blue)
         fy = fy + 22
     end
     if n.other then text("Learn it, and " .. n.other.name .. " is closed for this war.", x + 16, fy, w - 32, font(13, true), UI.muted) end

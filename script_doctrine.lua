@@ -40,7 +40,7 @@ function Doc.map(id)
     if not unit then return id ~= "wehr" and Doc.map("wehr") or nil end
     local map = { unit = unit, nodes = {}, byName = {}, regions = {}, groups = {}, branch = {}, group = {}, total = 0 }
     local function put(step, cost, at, d, own, built)
-        local n = { name = step[1], kind = step[2], does = step[3], icon = step[4], team = step[5] == "T", uses = step.uses, cost = step.cost or cost,
+        local n = { name = step[1], kind = step[2], does = step[3], icon = step[4], team = M.helps(id, step[1], own), uses = step.uses, cost = step.cost or cost,
             from = {}, own = own, built = built } -- (own: only this unit's, the page shows which are which)
         n.x, n.y = spot(at, d)
         map.nodes[#map.nodes + 1], map.byName[n.name] = n, n

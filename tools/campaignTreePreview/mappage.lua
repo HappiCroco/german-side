@@ -102,9 +102,9 @@ return function(T, dir)
     -- ------------------------------------------------------------ a unit's map: px from the middle at zoom 1
     local function build(u)
         local map = { unit = u, nodes = {}, byName = {}, regions = {}, branch = {}, total = 0, acts = 0, team = 0 }
-        local function put(step, cost, degrees, d, s)
+        local function put(step, cost, degrees, d, s, everybodys)
             local a = math.rad(degrees)
-            local n = { name = step[1], kind = step[2], does = step[3], icon = step[4], team = step[5] == "T", uses = step.uses, cost = cost,
+            local n = { name = step[1], kind = step[2], does = step[3], icon = step[4], team = M.helps(u.id, step[1], not everybodys), uses = step.uses, cost = cost,
                 x = math.cos(a) * d - math.sin(a) * s, y = math.sin(a) * d + math.cos(a) * s, from = {} }
             map.nodes[#map.nodes + 1] = n
             T.check(not map.byName[n.name], u.id .. ": two steps called " .. n.name)
@@ -118,17 +118,15 @@ return function(T, dir)
         local group = {}
         for _, gr in ipairs(M.GENERIC) do if gr.at % 90 ~= 0 then -- (the four groups of this mock-up; the mod has eight since)
             local n = {}
-            for i, p in ipairs({ { 165, 0 }, { 290, -84 }, { 290, 84 }, { 415, 0 } }) do n[i] = put(gr[i], M.COST.group[i], gr.at, p[1], p[2]) end
+            for i, p in ipairs({ { 165, 0 }, { 290, -84 }, { 290, 84 }, { 415, 0 } }) do n[i] = put(gr[i], M.COST.group[i], gr.at, p[1], p[2], true) end
             grow(n[1], map.root) grow(n[2], n[1]) grow(n[3], n[1]) grow(n[4], n[2], n[3])
             group[gr.at] = n
         end end
         for b, at in ipairs({ 180, 270, 0, 90 }) do
-            local br, n, helps = u[b], {}, 0
+            local br, n = u[b], {}
             for i, p in ipairs({ { 440, -88 }, { 440, 88 }, { 610, -165 }, { 610, 0 }, { 610, 165 }, { 785, 0 }, { 960, -105 }, { 960, 105 } }) do
                 n[i] = put(br[i + 1], M.COST.branch[i], at, p[1], p[2])
-                if n[i].team then helps = helps + 1 end
             end
-            T.check(helps == 1, u.id .. ", " .. br[1] .. ": one step for the team, not " .. helps)
             grow(n[1], group[(at - 45) % 360][3]) grow(n[2], group[(at + 45) % 360][2])
             grow(n[3], n[1]) grow(n[4], n[1], n[2]) grow(n[5], n[2]) grow(n[6], n[3], n[4], n[5]) grow(n[7], n[6]) grow(n[8], n[6])
             n[7].other, n[8].other, n[7].last, n[8].last = n[8], n[7], true, true
@@ -593,10 +591,6 @@ return function(T, dir)
                 T.check(font(15):getWidth("ACTION, " .. often(n) .. (n.last and ", LAST STEP" or "")) < 250, u.id .. ", " .. n.name .. ": its first line fits")
                 T.check(not n.does:find("Ready again") and not n.does:find("a mission"), u.id .. ", " .. n.name .. ": no clock left in its words")
             else T.check(not n.uses, u.id .. ", " .. n.name .. ": always on, so it has no uses") end
-            if n.team then
-                T.check(not names[n.does], u.id .. ": " .. n.name .. " helps the team like " .. tostring(names[n.does]))
-                names[n.does] = u.id .. "'s " .. n.name
-            end
             for _, m in ipairs(map.nodes) do T.check(m == n or (m.x - n.x) ^ 2 + (m.y - n.y) ^ 2 > 110 ^ 2, n.name .. " and " .. m.name .. " keep apart") end
         end
         local first = example()

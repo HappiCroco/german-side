@@ -90,7 +90,7 @@ end
 
 local function wrapRelease(nextHandler)
     return function(x, y, button, ...)
-        if button == 2 and on() and player.gameState == 0 and (tonumber(mouseOverIconId) or 0) == 0 then
+        if button == 2 and on() and player.gameState == 0 and (tonumber(dragingIcon) or 0) == 0 then -- (a portrait being dragged: script_hqCalls.lua)
             local v = G.pumaAt(x + (player.screenx or 0), y + (player.screeny or 0))
             if v then
                 G.dropRiders(v)

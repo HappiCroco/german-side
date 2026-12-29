@@ -54,6 +54,13 @@ function love.load()
 
     -- ---------------------------------------------------------------- the maps
     local seen = {}
+    for id, names in pairs(M.TEAM) do -- (the two men: only names that are on the map)
+        local map = Doc.map(id == "everybody" and "wehr" or id)
+        for _, name in ipairs(names) do
+            local k = map.byName[name]
+            check(k and k.team and k.own == (id ~= "everybody"), id .. ": " .. name .. " helps the team")
+        end
+    end
     for _, u in ipairs(M.UNITS) do
         local map = Doc.map(u.id)
         local n, points = 0, 0

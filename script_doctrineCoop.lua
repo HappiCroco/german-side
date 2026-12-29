@@ -91,8 +91,20 @@ function Co.anybody(name)
     end
     return false
 end
-function Co.anyone(unit) -- the first player with that unit
-    for seat = 1, SEATS do local s = entry(seat) if s and s.unit == unit then return seat end end
+function Co.anyone(unit, step) -- the first player with that unit; step: rather one who has learned it
+    local first
+    for seat = 1, SEATS do
+        local s = entry(seat)
+        if s and s.unit == unit then
+            if not step or Co.with(seat, W.knows, step) then return seat end
+            first = first or seat
+        end
+    end
+    return first
+end
+function Co.has(d, step) -- his player has learned it
+    local seat = Co.seatOf(d)
+    return entry(seat) ~= nil and Co.with(seat, W.knows, step) == true
 end
 
 -- the buttons: whoever sits at this window, or, on the host, the teammate whose click is being carried out
@@ -361,7 +373,9 @@ function C.homeward(d)
         if (tonumber(d.health) or 0) > d.maxHealth then d.health = d.maxHealth end
     end
     if charm ~= 0 then d.maxSave, d.save = math.max(0, (tonumber(d.maxSave) or 0) - charm), math.max(0, (tonumber(d.save) or 0) - charm) end
-    for i = #(type(d.buff) == "table" and d.buff or {}), 1, -1 do if type(d.buff[i]) == "table" and d.buff[i].buffType == "gsDoctrine" then table.remove(d.buff, i) end end
+    for i = #(type(d.buff) == "table" and d.buff or {}), 1, -1 do
+        if type(d.buff[i]) == "table" and (d.buff[i].buffType == "gsDoctrine" or d.buff[i].gsLift) then table.remove(d.buff, i) end
+    end
     if d.gsTrade then d.spec, d.gsTrade = d.gsTrade ~= "none" and d.gsTrade or "", nil end -- (SECOND TRADE)
     for _, k in ipairs({ "gsFood", "gsCharm", "gsTied", "gsUpAt", "gsSpared", "gsDevil", "gsFellAt", "gsReplaced", "gsPlate", "gsHqCall", "gsTradeGun" }) do d[k] = nil end
     return d
@@ -420,7 +434,7 @@ local WRAPS = {
     fragBlast = function(_, _, _, by) return thrower(by) end, atGrenadeBlast = function(_, _, _, by) return thrower(by) end,
     bazookaHit = function(_, _, _, by) return thrower(by) end, shrekHit = function(_, _, _, by) return thrower(by) end,
     -- (planes come seconds after the call, whoever called them: the Luftwaffe's own steps about them)
-    alliedStrafe = function() return Co.anyone("luft") end, alliedBomb = function() return Co.anyone("luft") end,
+    alliedStrafe = function() return Co.anyone("luft", "SECOND PASS") end, alliedBomb = function() return Co.anyone("luft", "SIRENS") end,
 }
 local function wrap(name, whose)
     local plain = _G[name]

@@ -232,7 +232,7 @@ H.second[#H.second + 1] = function(m)
     if not ours() or type(m.logs) ~= "table" then return end
     local men, foes, t = standing(), K.foes(), now()
     if m.volley and t < m.volley then for _, d in ipairs(men) do K.lift(d, "not yet", { skillBonus = J.twice }) end end
-    if knows("PATHFINDERS") then for _, o in ipairs(K.others()) do if K.nearest(men, o, J.beside) then K.lift(o, "pathfinders", { moveBonus = J.path }) end end end
+    if knows("PATHFINDERS") then for _, o in ipairs(K.rest("PATHFINDERS")) do if K.nearest(men, o, J.beside) then K.lift(o, "pathfinders", { moveBonus = J.path }) end end end
     if knows("FIELD GLASSES") then
         for _, e in ipairs(foes) do -- (whoever sees him marks him for 15 s)
             local f = tonumber(e.flagged) or 0

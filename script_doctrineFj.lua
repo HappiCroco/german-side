@@ -274,7 +274,7 @@ ACTS["ALL AROUND"] = function(men)
         if d.faction == "allied" and up(d) and apart(d, { x = x, y = y }) < F.near then
             buffer(d, "")
             local b = d.buff[#d.buff]
-            b.buffType, b.buffTimer, b.damageResist = "all around", F.around, 33
+            b.buffType, b.buffTimer, b.damageResist, b.gsLift = "all around", F.around, 33, true
         end
     end
     return true

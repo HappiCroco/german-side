@@ -56,7 +56,7 @@ local function car(spawn, x, y, post)
     spawn()
     local v = player.deployedVehicles[#player.deployedVehicles]
     v.x, v.y, v.targetx, v.targety, v.operationalTimer = x, y, x, y, 999 -- (999: for good)
-    v.gsCar, v.gsHere, v.gsPost = true, true, post and { x = x, y = y } or nil
+    v.gsCar, v.gsPost = true, post and { x = x, y = y } or nil
     return v
 end
 
@@ -133,7 +133,7 @@ H.start[#H.start + 1] = function(m)
     local war, at, men = player.gsWar, W.TYPES[m.type].at, standing()
     m.prisoners, m.questions, m.way, m.behindMe, m.shoulder, m.stood = 0, nil, nil, nil, nil, 0
     for _, d in ipairs(squad()) do d.gsPlate = nil end
-    for _, v in ipairs(player.deployedVehicles) do v.gsHere = true end
+    for _, v in ipairs(player.deployedVehicles) do v[Doc.mark("gsHere")] = true end
     local x, y = 100, 360
     if #men > 0 then x, y = K.middle(men) end
     if knows("SANDBAGS") and (m.type == "road" or m.type == "rearguard") then
@@ -259,13 +259,15 @@ H.second[#H.second + 1] = function(m)
     local bars = {}
     if knows("CHECKPOINT") then for _, p in ipairs(player.placeables) do if BARS[p.name] then bars[#bars + 1] = p end end end
     for _, e in ipairs(player.deployedTroops) do if e.faction == "axis" then e.gsSlow = #bars > 0 and up(e) and K.nearest(bars, e, F.line) and F.slow or nil end end
-    -- the others on your side
+    -- the others on your side, teammates' men among them
     local way, behind, coats, feet = m.way and t < m.way, m.behindMe and t < m.behindMe, knows("WALL OF COATS"), knows("ON YOUR FEET")
-    for _, o in ipairs(K.others()) do
-        if way then K.lift(o, "this way", { moveBonus = 33 }) end
-        if behind and K.nearest(men, o, F.hide) then K.lift(o, "behind them", { stealth = 100 }) end
-        if coats and F.covered(o) then K.lift(o, "wall of coats", { damageResist = F.coat }) end
+    if way or behind then
+        for _, o in ipairs(K.rest()) do
+            if way then K.lift(o, "this way", { moveBonus = 33 }) end
+            if behind and K.nearest(men, o, F.hide) then K.lift(o, "behind them", { stealth = 100 }) end
+        end
     end
+    if coats then for _, o in ipairs(K.rest("WALL OF COATS")) do if F.covered(o) then K.lift(o, "wall of coats", { damageResist = F.coat }) end end end
     if feet then
         for _, o in ipairs(player.deployedTroops) do
             if o.faction == "allied" and up(o) then
@@ -286,9 +288,9 @@ H.second[#H.second + 1] = function(m)
     for _, v in ipairs(player.deployedVehicles) do
         if v.faction == "allied" and v.dead ~= 1 then
             if v.gsCar then drive(v, men)
-            elseif not v.gsHere then
-                v.gsHere = true
-                if knows("FULL TANK") and (tonumber(v.operationalTimer) or 999) ~= 999 then v.operationalTimer = v.operationalTimer + F.longer end
+            elseif not v[Doc.mark("gsHere")] then
+                v[Doc.mark("gsHere")] = true
+                if knows("FULL TANK") and (tonumber(v.operationalTimer) or 999) < 999 and not v.gsLonger then v.operationalTimer, v.gsLonger = v.operationalTimer + F.longer, true end
             end
         end
     end

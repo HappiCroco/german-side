@@ -92,8 +92,8 @@ function G.nebelSalvo(x, y, shooter, count, ...)
 end
 -- a gun or vehicle of yours that is new here
 local function came(v, m)
-    local called = v.operationalTimer ~= 999 and (m.clock or 0) > 0
-    if called and knows("LONG WAR") then v.operationalTimer = v.operationalTimer + B.longer end
+    local called = (tonumber(v.operationalTimer) or 999) < 999 and (m.clock or 0) > 0 -- (999 and more: it stays)
+    if called and knows("LONG WAR") and not v.gsLonger then v.operationalTimer, v.gsLonger = v.operationalTimer + B.longer, true end -- (gsLonger: once, whoever has it)
     if called and K.GUNS[v.tag] and knows("UP FRONT") then
         local men = standing()
         if #men > 0 then
@@ -102,7 +102,8 @@ local function came(v, m)
             v.targetx, v.targety = v.x, v.y
         end
     end
-    if v.tag == "landMattress" and knows("MORE ROCKETS") and (tonumber(v.maxRockets) or 0) > 0 then
+    if v.tag == "landMattress" and knows("MORE ROCKETS") and (tonumber(v.maxRockets) or 0) > 0 and not v.gsRockets then
+        v.gsRockets = true
         v.maxRockets = math.floor(v.maxRockets * B.rockets)
         v.rockets = math.min(v.maxRockets, math.floor((tonumber(v.rockets) or 0) * B.rockets))
     end
@@ -124,13 +125,14 @@ H.start[#H.start + 1] = function(m)
     if not ours() then return end
     m.run, m.hurrah, m.dead, m.reserve = nil, nil, 0, 0
     for _, d in ipairs(player.deployedTroops) do d[Doc.mark("gsCounted")] = nil end
-    for _, v in ipairs(player.deployedVehicles) do v.gsHere = true end
+    local here = Doc.mark("gsHere") -- (each player looks for himself: one without LONG WAR took it from the next, until 2026-12-29)
+    for _, v in ipairs(player.deployedVehicles) do v[here] = true end
     local t, at, men = W.TYPES[m.type], W.TYPES[m.type].at, standing()
     local x = #men > 0 and select(1, K.middle(men)) or 100
     if m.type == "blitz" and knows("ANOTHER STUG") then
         spawnM10()
         player.deployedVehicles[#player.deployedVehicles].operationalTimer = 1200
-        player.deployedVehicles[#player.deployedVehicles].gsHere = true
+        player.deployedVehicles[#player.deployedVehicles][here] = true
     end
     if m.type == "blitz" and knows("FIRE AND MOVE") then K.come(B.riders, "vg", 160) end
     if m.type ~= "blitz" and knows("NUMBERS") then K.come(B.numbers, "vg", at and at - 90 or 60) end
@@ -143,7 +145,7 @@ H.start[#H.start + 1] = function(m)
     if knows("GUNS FOR EVERYONE") then
         for k, name in ipairs({ "side_stg44", "side_g43", "side_mp40" }) do K.loot(name, x + 110 + k * 64, low(330 + (k % 2) * 56)) end
     end
-    if knows("PAK FRONT") then K.gun(spawnM5, at and at + 60 or math.max(420, x + 120), 360).gsHere = true end
+    if knows("PAK FRONT") then K.gun(spawnM5, at and at + 60 or math.max(420, x + 120), 360)[here] = true end
 end
 local plainEnd = W.endDay
 function W.endDay(war, kind, won, ...)
@@ -188,11 +190,12 @@ H.second[#H.second + 1] = function(m)
         if front > 0 then for k = 0, 5 do K.smoke(front + 520, 70 + k * 115) end end
     end
     if m.hurrah and now() < m.hurrah then
-        for _, d in ipairs(K.others()) do K.lift(d, "hurrah", { moveBonus = 33, pinResist = 100 }) end
+        for _, d in ipairs(K.rest()) do K.lift(d, "hurrah", { moveBonus = 33, pinResist = 100 }) end
     end
+    local here = Doc.mark("gsHere")
     for _, v in ipairs(K.vehicles("allied")) do
-        if not v.gsHere then
-            v.gsHere = true
+        if not v[here] then
+            v[here] = true
             came(v, m)
         end
     end

@@ -466,7 +466,7 @@ function K.lift(d, key, fields)
     if not own then
         buffer(d, "")
         own = d.buff[#d.buff]
-        own.buffType = key
+        own.buffType, own.gsLift = key, true -- (gsLift: it doesn't go home with a teammate's man, script_doctrineCoop.lua)
     end
     own.buffTimer = 2
     for k, v in pairs(fields) do own[k] = v end
@@ -474,6 +474,15 @@ end
 function K.others() -- the Germans of the computer's
     local list = {}
     for _, d in ipairs(player.deployedTroops) do if d.faction == "allied" and d.playerControlled ~= 1 and up(d) then list[#list + 1] = d end end
+    return list
+end
+-- everybody but your own men: the computer's, and in co-op the teammates' too. step: not those whose own player has it (it works once)
+function K.rest(step)
+    local list = K.others()
+    if not W.ctx then return list end
+    for _, d in ipairs(player.deployedTroops) do
+        if d.faction == "allied" and d.playerControlled == 1 and up(d) and not mine(d) and not (step and Doc.co.has(d, step)) then list[#list + 1] = d end
+    end
     return list
 end
 -- so many men come up from behind
