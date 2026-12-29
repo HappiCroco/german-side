@@ -102,17 +102,39 @@ function Doc.book(p)
         if earned >= math.min(60, 40 + math.floor(held / 10)) - 1 then war.doctrine.earned = math.max(earned, math.min(Doc.most(war, p.rank), M.START + held)) end
         war.doctrine.raised = true
     end
-    -- (in co-op one war is fought with whatever unit he joins: the points are the war's, what they bought is each unit's own)
+    -- In co-op one war is fought with whatever unit he joins. Each unit has its own steps and its own points, as when he plays alone: what a
+    -- unit's missions brought (owner, 2026-12-29: "it should follow the rules of singleplayer"; until then every unit had all of them to spend)
     local book, id = war.doctrine, W.unitOf(p).id
+    if not book.apart then Doc.apart(book) end
     if book.unit ~= id then
         if book.unit then
             book.kept = type(book.kept) == "table" and book.kept or {}
             book.kept[book.unit], book.has = book.has, type(book.kept[id]) == "table" and book.kept[id] or {}
             book.kept[id] = nil
+            book.points[book.unit], book.earned = book.earned, tonumber(book.points[id]) or M.START
+            book.points[id] = nil
         end
         book.unit = id
     end
     return book
+end
+-- once, a book from before: the unit he has spent the most on goes on with all of the points, any other keeps the steps it has learned
+function Doc.apart(book)
+    book.apart, book.points = true, type(book.points) == "table" and book.points or {}
+    if not book.unit or type(book.kept) ~= "table" or not next(book.kept) then return end
+    local function cost(id, has)
+        local n, map = 0, W.UNIT[id] and Doc.map(id)
+        for name in pairs(map and type(has) == "table" and has or {}) do n = n + (map.byName[name] and map.byName[name].cost or 0) end
+        return n
+    end
+    local all, spent = tonumber(book.earned) or 0, { [book.unit] = cost(book.unit, book.has) }
+    for id, has in pairs(book.kept) do spent[id] = cost(id, has) end
+    local first = book.unit
+    for id, n in pairs(spent) do if n > spent[first] then first = id end end
+    for id, n in pairs(spent) do
+        local earned = id == first and all or math.max(M.START, n)
+        if id == book.unit then book.earned = earned else book.points[id] = earned end
+    end
 end
 
 function Doc.points(p)

@@ -705,6 +705,29 @@ function love.load()
     check(book().earned == 36, "a point for a lost one: " .. book().earned)
     W.knows = plainKnows
 
+    -- ---------------------------------------------------------------- co-op, one war with whatever unit: each has its own points
+    do
+        local p = { gameType = 0, gsCampaign = "german", gsUnit = "wehr", rank = 5, gsWar = { day = 18, front = 10 } }
+        local function as(unit) p.gsUnit = unit local left, spent, earned = Doc.points(p) return left, spent, earned end
+        p.gsWar.doctrine = { earned = 20, has = { ["DRILL"] = true }, raised = true }
+        as("wehr")
+        local left, spent, earned = as("fj")
+        check(earned == M.START and spent == 0 and left == M.START, "another unit begins with its own " .. M.START .. ": " .. earned)
+        local got = Doc.paid(p, 2, true)
+        check(got == M.PAY[2] and select(3, as("fj")) == M.START + got and select(3, as("wehr")) == 20, "a mission pays the unit that fought it")
+        check(select(2, as("wehr")) == 1 and select(3, as("fj")) == M.START + got, "and both keep theirs, there and back")
+        -- a career from before: 59 for everybody, 26 points of steps with the one, a single step with the other
+        local has, n = {}, 0
+        for _, k in ipairs(Doc.map("wehr").nodes) do if k.kind ~= "trait" and n < 26 then has[k.name], n = true, n + k.cost end end
+        p.gsWar.doctrine = { earned = 59, unit = "fj", has = { ["DRILL"] = true }, raised = true, kept = { wehr = has } }
+        check(select(3, as("fj")) == M.START and select(3, as("wehr")) == 59 and select(2, as("wehr")) == n, "an older career: the unit with the most steps goes on with the 59")
+        check(select(3, as("ss")) == M.START, "one never played begins")
+        p.gsWar.doctrine = { earned = 59, unit = "fj", has = has, raised = true, kept = { wehr = { ["DRILL"] = true } } }
+        check(select(3, as("fj")) == 59 and select(3, as("wehr")) == M.START and select(2, as("wehr")) == 1, "whichever that is, and nobody loses a step")
+        p.gsWar.doctrine = { earned = 43, unit = "fj", has = has, raised = true }
+        check(select(3, as("fj")) == 43, "a war of one unit alone is as it was")
+    end
+
     -- ---------------------------------------------------------------- the American campaign keeps its clocks
     menuPage = 1
     MainMenu.activate("gsWarSide_us")
