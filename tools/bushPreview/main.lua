@@ -1,7 +1,7 @@
 -- Draws the hedge a Gebüsch grows (script_build.lua G.HEDGE), six times, with the game's bush pictures as the battle draws them (and the circle that hides a man), a German
 -- rifleman for scale, and the build button's icon.
 --   lovec tools/bushPreview [out folder] [game source folder]
--- Writes bushes.png into tools/iconPreview/out.
+-- Writes bushes.png (where: tools/pictures.lua).
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local BASE = HERE .. "/../../"
 local DEFAULT_SRC = HERE .. "/../../../../../game-versions/current"
@@ -20,7 +20,7 @@ local function image(path)
 end
 
 function love.load(args)
-    local out = (args[1] or (HERE .. "/../iconPreview/out")):gsub("[/\\]+$", "")
+    local out = (args[1] or dofile(HERE .. "/../pictures.lua")):gsub("[/\\]+$", "")
     local src = (args[2] or DEFAULT_SRC):gsub("[/\\]+$", "")
     os.execute('mkdir "' .. out:gsub("/", "\\") .. '" 2>nul')
     for z = 1, 10 do _G["tree" .. z] = image(src .. "/sprites/altTree" .. z .. ".png") end -- (as the game loads them)

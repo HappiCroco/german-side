@@ -412,9 +412,17 @@ end
 
 -- ---------------------------------------------------------------- from above
 function K.loot(name, x, y, life)
-    local l = { name = name, x = x, y = low(y), size = 10, life = life or 999, flagged = 1, faction = "allied", argument = "", rotation = math.rad(randNbr(360)) }
+    local l = { name = name, x = x, y = low(y), size = 10, life = life or 999, flagged = 1, faction = "allied", argument = "", rotation = math.rad(randNbr(360)), gsYours = true }
     player.lootables[#player.lootables + 1] = l
     return l
+end
+-- What you called for is yours: a computer's soldier takes whatever lies within 50 px of him, and since 2026-12-28 they stand near your men
+local plainPick = aiLootage
+if type(plainPick) == "function" then
+    function aiLootage(d, l, ...)
+        if type(l) == "table" and l.gsYours then return 0 end
+        return plainPick(d, l, ...)
+    end
 end
 local function openChute(x, y, picture)
     local chute = {}

@@ -1,7 +1,7 @@
 -- Draws the attackers' elite looks (script_look.lua: Ranger, 29th, Big Red One) and the
 -- crowd's commando side by side in a few poses and dead, as the engine draws them, scaled up.
 --   lovec tools/elitePreview [out folder]
--- Writes elite_looks.png into tools/iconPreview/out. SET=pioneers: your units' pioneers, pioneer_looks.png. SET=jobs: the medic and
+-- Writes elite_looks.png (where: tools/pictures.lua). SET=pioneers: your units' pioneers, pioneer_looks.png. SET=jobs: the medic and
 -- the mortarman beside a plain rifleman, american_jobs.png. SET=jobs-all: both kits in every pose.
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local BASE = HERE .. "/../../"
@@ -26,6 +26,13 @@ if os.getenv("SET") == "jobs" then
         { "usOfficer", "officer", "Officer" }, { "usReplacement", "vg", "Replacement" } }
     POSES = { { "idle", 2.4, 250 }, { "idle", 0.5, 70 }, { "aim", 2.4, 250 }, { "reload3", 2.4, 250 }, { "mortar1", 2.4, 250 }, { "proneAim", 1.7, 220 }, { "pinCover", 2, 220 } }
 end
+-- SET=units: the new American units (plans/us-units-brief.md; GPT's script_usUnits.lua, once it is there) under a plain rifleman
+if os.getenv("SET") == "units" then
+    FILE, KITS = "american_units.png", { { "usPlain", "axis", "29th rifleman" }, { "usRanger", "ss", "Ranger" } }
+    for _, u in ipairs({ { "engineer", "Assault engineer" }, { "grenadier", "Grenadier" }, { "heavy", "Heavy MG crew" }, { "armored", "Armored inf." },
+        { "observer", "Observer" }, { "winter", "Winter GI" } }) do KITS[#KITS + 1] = { "usNew_" .. u[1], "axis", u[2], u[1] } end
+    POSES = { { "idle", 2.4, 250 }, { "idle", 0.5, 70 }, { "aim", 2.4, 250 }, { "reload3", 2.4, 250 }, { "fragThrow2", 2.4, 250 }, { "proneAim", 1.7, 220 }, { "pinCover", 2, 220 } }
+end
 if os.getenv("SET") == "jobs-close" then
     FILE, KITS = "american_jobs_close.png", { { "usMedic", "axis", "Medic" }, { "usMortarman", "axis", "Mortarman" } }
     POSES = { { "idle", 3, 230 }, { "idle", 0.5, 80 }, { "aim", 2.5, 230 }, { "proneAim", 1.8, 210 }, { "mortar1", 2.6, 240 } }
@@ -40,7 +47,7 @@ if os.getenv("SET") == "pioneers" then
 end
 
 function love.load(args)
-    local out = (args[1] or (HERE .. "/../iconPreview/out")):gsub("[/\\]+$", "")
+    local out = (args[1] or dofile(HERE .. "/../pictures.lua")):gsub("[/\\]+$", "")
     os.execute('mkdir "' .. out:gsub("/", "\\") .. '" 2>nul')
     player = { gameType = 1, gsSide = "german", deployedTroops = {} }
     function love.update() end
@@ -51,6 +58,17 @@ function love.load(args)
     for _, file in ipairs({ "script_costume.lua", "script_look.lua" }) do assert(loadfile(BASE .. file))() end
     if os.getenv("SET") == "jobs" then
         germanSide.jobLook({ kit = "usPlain", tag = "axis", name = "29th" }, function() end)
+    end
+    if os.getenv("SET") == "units" then
+        germanSide.jobLook({ kit = "usPlain", tag = "axis", name = "29th" }, function() end)
+        local new, there = loadfile(BASE .. "script_usUnits.lua"), {}
+        if new then new() else print("no script_usUnits.lua yet, or it doesn't load: " .. tostring(select(2, loadfile(BASE .. "script_usUnits.lua")))) end
+        for _, k in ipairs(KITS) do
+            local draw = k[4] and (germanSide.US_UNITS or {})[k[4]]
+            if draw then germanSide.jobLook({ kit = k[1], tag = k[2], name = k[3] }, draw) end
+            if draw or not k[4] then there[#there + 1] = k end -- (one that isn't drawn yet is left out)
+        end
+        KITS = there
     end
     local ms = modularSoldiers
 

@@ -1,8 +1,7 @@
 -- Draws your halftrack's upgrades the way the battle does: the game's US halftrack
 -- left, our Sd.Kfz. 251 (script_halftrack.lua) right, one row per upgrade.
 --   lovec tools/halftrackPreview [out folder] [game source folder]
--- Writes halftrack_compare.png (top-down, front down, like the sprites) into
--- tools/iconPreview/out, where the icon previews are.
+-- Writes halftrack_compare.png (top-down, front down, like the sprites; where: tools/pictures.lua).
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local BASE = HERE .. "/../../"
 local DEFAULT_SRC = HERE .. "/../../../../../game-versions/current"
@@ -55,7 +54,7 @@ local function drawVehicle(get, row, x, y, isGameHalftrack, traverse)
 end
 
 function love.load(args)
-    local out = (args[1] or (HERE .. "/../iconPreview/out")):gsub("[/\\]+$", "")
+    local out = (args[1] or dofile(HERE .. "/../pictures.lua")):gsub("[/\\]+$", "")
     local src = (args[2] or DEFAULT_SRC):gsub("[/\\]+$", "")
     os.execute('mkdir "' .. out:gsub("/", "\\") .. '" 2>nul')
     for global, file in pairs(SPRITES) do

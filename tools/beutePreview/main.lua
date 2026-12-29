@@ -1,6 +1,6 @@
 -- The Beute crate (script_beute.lua): lovec tools/beutePreview
--- Writes tools/beutePreview/out/beute.png: the game's K-ration box it replaces and the crate, ten
--- times as big and at game size (the box comes from game-versions/current, so out/ is git-ignored).
+-- Writes beute.png (where: tools/pictures.lua): the game's K-ration box it replaces and the crate, ten
+-- times as big and at game size (the box comes from game-versions/current).
 function love.load()
     local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
     assert(loadfile(HERE .. "/../../script_beute.lua"))()
@@ -24,10 +24,10 @@ function love.load()
         end
     end
     lg.setCanvas()
-    os.execute('mkdir "' .. (HERE .. "/out"):gsub("/", "\\") .. '" 2>nul')
-    local out = assert(io.open(HERE .. "/out/beute.png", "wb"))
+    local path = dofile(HERE .. "/../pictures.lua") .. "/beute.png"
+    local out = assert(io.open(path, "wb"))
     out:write(sheet:newImageData():encode("png"):getString())
     out:close()
-    print("wrote tools/beutePreview/out/beute.png")
+    print("wrote " .. path)
     love.event.quit()
 end

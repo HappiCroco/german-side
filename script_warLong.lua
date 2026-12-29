@@ -25,13 +25,14 @@ W.BRINGS = {
     after = { 60, 90 },                                           -- the drop and the Scouts: after so many seconds, up to so many more
     police = { 2, 2, 2, 3, 3 }, bunker = { 2, 2, 3, 4, 4 },       -- MPs
 }
-local VEHICLES = { breakout = true, rearguard = true, counter = true, blitz = true }
-local DROPS = { breakout = true, counter = true, blitz = true, pilot = true }
+-- (the nine missions of 2026-12-28 were on none of these three lists for a day: no vehicles, paratroopers or Scouts in three missions out of four)
+local VEHICLES = { breakout = true, rearguard = true, counter = true, blitz = true, relief = true, points = true, demo = true, hold = true }
+local DROPS = { breakout = true, counter = true, blitz = true, pilot = true, relief = true, raid = true, demo = true, guns = true }
 -- They always say so first (FLANK.warn seconds). Where you go forward they come out behind you, well ahead of your start line. In a Rearguard they
 -- come round one end of the trench, from the top or the bottom edge, never at the back line: your replacements walk in there (the owner's own,
 -- 2026-12-28: "they literally got spawn camped to death"; then "I'm fine with enemy showing up on the back" and "I can't get my revenge because
 -- you got rid of the fucking mechanic")
-local SCOUTS = { rearguard = true, counter = true, pilot = true }
+local SCOUTS = { rearguard = true, counter = true, pilot = true, breakout = true, raid = true, demo = true, guns = true }
 W.SCOUTS_FROM = 2600 -- px: your squad has to be that far out
 W.FLANK = { warn = 12, x = 130 } -- x: px before the trench (and out of the HQ tent's 450)
 local SPAWN = { m20 = "spawnSdkfz222", greyhound = "spawnPuma", m10 = "spawnStug", sherman = "spawnPanzer", heavy = "spawnTiger" }
@@ -40,7 +41,7 @@ local NAME = { m20 = "M20", greyhound = "Greyhound", m10 = "M10", sherman = "She
 local function living(d) return d.dead ~= 1 and (tonumber(d.health) or 0) > 10 end
 local function yours(d) return d.faction == "allied" and d.playerControlled == 1 and living(d) end
 local function plain(d)
-    return d.faction == "axis" and living(d) and d.tag == "axis" and (d.spec == nil or d.spec == "") and d.masterSniper ~= 1 and not d.gsUsCommando
+    return d.faction == "axis" and living(d) and (d.tag == "axis" or d.gsMain) and (d.spec == nil or d.spec == "") and d.masterSniper ~= 1 and not d.gsUsCommando
         and not d.gsRole and not d.gsRogue and d.pionier ~= 1
 end
 local function front()
@@ -72,8 +73,9 @@ function W.force(m)
         force.vehicles[1] = kind(one)
         if second <= B.second[stage] then force.vehicles[2] = kind(two) end
     end
-    force.drop = DROPS[m.type] and drop <= B.drop[stage] or false
-    force.scouts = SCOUTS[m.type] and scouts <= B.scouts[stage] or false
+    -- (the Airborne always jump, the Scouts always come round, where there is room for it)
+    force.drop = DROPS[m.type] and (force.main == "airborne" or force.main ~= "scout" and drop <= B.drop[stage]) or false
+    force.scouts = SCOUTS[m.type] and (force.main == "scout" or force.main ~= "airborne" and scouts <= B.scouts[stage]) or false
     return force
 end
 
@@ -108,7 +110,7 @@ end
 -- n of the plain riflemen furthest off are not on the field: they come later. How many it took
 local function hold(n)
     local list = {}
-    for _, d in ipairs(player.deployedTroops) do if plain(d) then list[#list + 1] = d end end
+    for _, d in ipairs(player.deployedTroops) do if plain(d) and not d.gsGuardX then list[#list + 1] = d end end -- (nobody who guards a place)
     n = math.min(n, math.max(3, math.floor(#list / 3)), #list)
     table.sort(list, function(a, b) return a.x > b.x end)
     local gone = {}
@@ -161,7 +163,7 @@ function W.setField(m, ...)
             for _, d in ipairs(player.deployedTroops) do
                 if plain(d) then
                     local health, skill = d.maxHealth, d.skill
-                    d.gsCrowd = nil
+                    d.gsCrowd, d.gsMain, d.gsRanger, d.gsScout, d.tag = nil, nil, nil, nil, "axis"
                     officify(d)
                     d.maxHealth, d.health, d.skill = health, health, skill
                     break
@@ -286,7 +288,8 @@ function W.longSecond(m)
                 local best
                 local function gap(o) return math.sqrt((o.x - d.x) ^ 2 + (o.y - d.y) ^ 2) end
                 for _, o in ipairs(player.deployedTroops) do if yours(o) and (not best or gap(o) < gap(best)) then best = o end end
-                if best and d.y < 5000 and math.abs(best.x - d.x) > 350 then d.targetx, d.targety = d.x + (best.x > d.x and 1 or -1) * 220, math.max(40, math.min(680, d.y + (best.y - d.y) / 3)) end
+                -- (a whole mission of Scouts: those far out wait until you are nearer)
+                if best and d.y < 5000 and math.abs(best.x - d.x) > 350 and (not d.gsMain or gap(best) < 1600) then d.targetx, d.targety = d.x + (best.x > d.x and 1 or -1) * 220, math.max(40, math.min(680, d.y + (best.y - d.y) / 3)) end
             end
         end
     end
@@ -324,7 +327,7 @@ end
 function W.revenge()
     local war = type(player) == "table" and player.gsWar
     if not (W.on() and war and war.offers and war.offers[1]) or war.stand or player.ui_gameStarted == 1 then return "Open a German war's missions first" end
-    war.offers[1] = { type = "rearguard", map = 132, level = 4, friend = "vg", us = 23, day = 44, ambush = 20 }
+    war.offers[1] = { type = "rearguard", map = 132, level = 4, friend = "vg", us = 23, day = 44, ambush = 20, forced = { main = "29th", unit = "ranger" } }
     return "The first card is that Rearguard. Get them."
 end
 

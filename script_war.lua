@@ -225,19 +225,22 @@ end
 -- A mission without an end line has it at 99999, and the minimap is drawn and clicked by that line: 3300 px of
 -- it, the camera's mark off the screen (the owner's run, 2026-12-27). The minimap gets the field's own length
 -- instead (player.miniLine). The co-op does the same for its own.
-local function onRealLine(fn, ...)
+-- realLine() before, farLine(what it gave) after. (Each wrapper calls the game's function itself: QuarterMaster's conflict check
+-- doesn't see a call through a helper.)
+local function realLine()
     local p = player
-    if type(p) ~= "table" or p.endLine ~= 99999 then return fn(...) end
+    if type(p) ~= "table" or p.endLine ~= 99999 then return nil end
     p.endLine = tonumber(p.miniLine) or 12600
-    local results = { fn(...) }
-    p.endLine = 99999
-    return unpack(results)
+    return p
 end
+local function farLine(p) if p then p.endLine = 99999 end end
 -- The last Americans of a mission that ends when all of them are dead (owner, 2026-12-28: "the soldiers get targeted forever so that the player knows
 -- who to go find. Or at least maybe a very thin red circle"): seen from anywhere, a thin red circle round each, a red tick on the minimap (the game
 -- shows only your own men there). all: every one of them, else only once W.LAST or fewer are left. How many are standing.
 -- d.gsLast goes to a teammate's window with the rest of the soldier
 W.LAST = 5
+W.mapMarks = {} -- fn(m, mark(x, "ours" or "theirs"))
+W.rings = {}    -- fn(m, ring(x, y, radius)): on the ground, what you are to go to
 function W.markLast(all)
     local list = {}
     for _, d in ipairs(player.deployedTroops) do if d.faction == "axis" and d.dead ~= 1 and (d.health or 0) > 10 then list[#list + 1] = d end end
@@ -265,33 +268,61 @@ function drawState0(...)
         love.graphics.setColor(0.85, 0.1, 0.1, 0.85)
         love.graphics.circle("line", d.x, d.y, 48)
     end)
+    local m = type(player) == "table" and player.gameState == 0 and G.inGermanCampaign() and (W.mission() or player.gsSpecial)
+    if type(m) == "table" then
+        love.graphics.push("all")
+        love.graphics.setLineWidth(1.5)
+        love.graphics.setColor(0.86, 0.7, 0.36, 0.85)
+        for _, fn in ipairs(W.rings) do fn(m, function(x, y, r) love.graphics.circle("line", x, y, r) end) end
+        love.graphics.pop()
+    end
     return unpack(results)
 end
 if type(displayMiniMap) == "function" then
     local drawMiniMap = displayMiniMap
     function displayMiniMap(...)
-        return onRealLine(function(...)
-            local results = { drawMiniMap(...) }
-            if player.landed == 1 then
-                local from = 640 - player.endLine / 60 + player.screenx -- (as the game counts it: 30 px of the field for one of the map)
-                eachMarked(function(d)
-                    local x = from + math.max(0, math.min(player.endLine, d.x)) / 30
-                    love.graphics.setLineWidth(2)
-                    love.graphics.setColor(1, 0.15, 0.1, 1)
-                    love.graphics.line(x, 10, x, 20)
+        local p = realLine()
+        local results = { drawMiniMap(...) }
+        if player.landed == 1 then
+            local from = 640 - player.endLine / 60 + player.screenx -- (as the game counts it: 30 px of the field for one of the map)
+            local m = player.gameState == 0 and G.inGermanCampaign() and (W.mission() or player.gsSpecial)
+            for _, fn in ipairs(type(m) == "table" and W.mapMarks or {}) do -- (places a mission is about: script_warFields.lua)
+                love.graphics.push("all")
+                love.graphics.setLineWidth(3)
+                fn(m, function(x, whose)
+                    if whose == "ours" then love.graphics.setColor(0.35, 0.75, 0.3, 1) else love.graphics.setColor(0.75, 0.1, 0.1, 1) end
+                    love.graphics.line(from + x / 30, 12, from + x / 30, 18)
                 end)
+                love.graphics.pop()
             end
-            return unpack(results)
-        end, ...)
+            eachMarked(function(d)
+                local x = from + math.max(0, math.min(player.endLine, d.x)) / 30
+                love.graphics.setLineWidth(2)
+                love.graphics.setColor(1, 0.15, 0.1, 1)
+                love.graphics.line(x, 10, x, 20)
+            end)
+        end
+        farLine(p)
+        return unpack(results)
     end
 end
 if type(miniMapButton) == "function" then
     local clickMiniMap = miniMapButton
-    function miniMapButton(...) return onRealLine(clickMiniMap, ...) end
+    function miniMapButton(...)
+        local p = realLine()
+        local results = { clickMiniMap(...) }
+        farLine(p)
+        return unpack(results)
+    end
 end
 if type(buttonEngine) == "function" then
     local makeButtons = buttonEngine
-    function buttonEngine(...) return onRealLine(makeButtons, ...) end
+    function buttonEngine(...)
+        local p = realLine()
+        local results = { makeButtons(...) }
+        farLine(p)
+        return unpack(results)
+    end
 end
 
 -- the game picks the hovered button while it makes them, where they stood before the move
@@ -324,6 +355,13 @@ function W.fitTeammatePanel()
     local plain = squad.panelButtons
     function squad.panelButtons(...)
         local list = plain(...)
+        if type(list) == "table" and skillDisplay == 1 and W.gunSteps and G.inGermanCampaign() then -- (no gun better than his: no button for one, as on the host's)
+            local i = convertedId(specID)
+            local d = type(i) == "number" and i > 0 and player.deployedTroops[i]
+            if d and W.gunSteps(d) >= 3 then
+                for k = #list, 1, -1 do if list[k][1] == "weaponSelect" then table.remove(list, k) end end
+            end
+        end
         if type(list) ~= "table" or specDisplay ~= 1 or not roleUnit() then return list end
         local _, slot = column()
         local out = {}
@@ -448,14 +486,24 @@ if type(vanillaReroll) == "function" then
     end
 end
 
--- three missions for the player's unit (the co-op's wars too: script_coopWar.lua)
+-- three missions for the player's unit (the co-op's wars too: script_coopWar.lua). The ordinary ones: three more in script_warFields.lua
+W.GENERIC = { "breakout", "rearguard", "counter" }
 function W.three(war)
-    local kinds = { "breakout", "rearguard", "counter" }
-    for i, spec in ipairs(W.unitOf().spec or {}) do kinds[1 + i] = spec end -- (one ordinary mission always stays)
-    if #(W.unitOf().spec or {}) > 0 then kinds[1] = ({ "breakout", "rearguard", "counter" })[randNbr(3)] end
-    if #(W.unitOf().spec or {}) == 1 then
-        repeat kinds[3] = ({ "breakout", "rearguard", "counter" })[randNbr(3)] until kinds[3] ~= kinds[1]
+    local kinds, dealt = {}, type(war.dealt) == "table" and war.dealt or {}
+    for i, spec in ipairs(W.unitOf().spec or {}) do if i <= 2 then kinds[i] = spec end end -- (one ordinary mission always stays)
+    local new, stars, left = {}, W.starred(war) -- (script_warStars.lua)
+    while #kinds < 3 and #left > 0 do -- (those with stars first, also if they were there yesterday)
+        local kind = table.remove(left, randNbr(#left))
+        if randNbr(100) <= W.STARS[stars[kind]] then kinds[#kinds + 1], new[kind] = kind, 2 end
     end
+    while #kinds < 3 do -- (none twice, and none that was on a card in the last two days: there are twelve)
+        local can = {}
+        for _, kind in ipairs(W.GENERIC) do if not dealt[kind] and not new[kind] and not stars[kind] then can[#can + 1] = kind end end
+        local kind = can[randNbr(#can)]
+        kinds[#kinds + 1], new[kind] = kind, 2
+    end
+    for kind, days in pairs(dealt) do if not new[kind] and days ~= 1 then new[kind] = 1 end end -- (2: today's, 1: yesterday's)
+    war.dealt, war.dealtBefore = new, dealt -- (before: tomorrow's three are made again when a star moves)
     for i = 3, 2, -1 do
         local j = randNbr(i)
         kinds[i], kinds[j] = kinds[j], kinds[i]
@@ -1140,7 +1188,7 @@ local function lose(m)
     menuPage = 5
 end
 
-function W.friendsFollow()
+function W.friendsFollow() -- (until 2026-12-28; script_warFriends.lua puts its own in this one's place)
     local front = 0
     for _, d in ipairs(player.deployedTroops) do
         if mine(d) and living(d) then front = math.max(front, d.x) end
@@ -1246,6 +1294,7 @@ function W.second(m)
         local all = W.holding(m)
         local size = t.group or W.GROUP
         local waves = math.ceil(all / size)
+        if t.blitzes then waves = m.lastWave or math.huge end -- (Berlin: script_warBerlin.lua says who comes when)
         local fighting = 0
         local since = m.clock - (m.sent or 0)
         -- (a minute after the last group they come right into the trench: three of them stood 350 px off for good, 2026-12-28)
@@ -1267,14 +1316,19 @@ function W.second(m)
         end
         if m.waves >= waves and m.sent ~= m.clock then W.markLast() end
         local due = m.waves == 0 and m.clock >= 20 or m.waves > 0 and (fighting <= 1 and since >= 5 or since >= W.GAP)
+        local before = m.waves * size
+        local n = math.min(size, all - before)
+        if t.blitzes then
+            before = m.came or 0
+            n = m.lastWave and 0 or W.blitz(m, all, fighting)
+            due = n > 0
+        end
         if m.waves < waves and due then
             m.waves, m.sent = m.waves + 1, m.clock
             if m.waves == waves and waves > 1 then anounceStuff("The last of them!") end
-            local before = (m.waves - 1) * size
-            local n = math.min(size, all - before)
-            local y = 120 + randNbr(300)
+            local y = t.blitzes and 40 + randNbr(math.max(1, 640 - n * 55)) or 120 + randNbr(300)
             for k = 1, n do
-                spawnAxisTroops(3200 + randNbr(150), y + k * 45, "frontal")
+                spawnAxisTroops(3200 + randNbr(150), y + k * (t.blitzes and 55 or 45), "frontal")
                 local d = player.deployedTroops[#player.deployedTroops]
                 harden(d, level)
                 -- (the last to come are the commandos)

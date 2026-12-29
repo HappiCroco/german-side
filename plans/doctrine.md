@@ -100,7 +100,7 @@ points, the balancing".
 
 - **To try it:** in the mod. `tools/campaignTreePreview/Open the doctrine map.bat` is the mock-up from before (all nine units, the first 16 steps, the old shape; pretend
   to win missions and spend the points; the CAREER tab has the command abilities and their numbers).
-- **Every step, word for word:** `script_doctrineData.lua`. Pictures: `tools/campaignTreePreview/out/new-look-*.png`; `map-*.png` are the older mock-up.
+- **Every step, word for word:** `script_doctrineData.lua`. To see the map as it is, open it in the game.
   As the map will be once a unit is built: `STEPS=doctrine UNIT=volks ASBUILT=1` (tests/screens.lua).
 - **What a bonus is worth:** `lovec tools/doctrineFights` (below).
 

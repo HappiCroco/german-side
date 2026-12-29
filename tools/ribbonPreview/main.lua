@@ -1,7 +1,7 @@
 -- Draws each Classic ribbon twice: the game's picture and name, then the German side's
 -- (script_ribbons.lua), scaled up, three to a row.
 --   lovec tools/ribbonPreview [out folder] [game source folder]
--- Writes ribbons_compare.png into tools/iconPreview/out.
+-- Writes ribbons_compare.png (where: tools/pictures.lua).
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local BASE = HERE .. "/../../"
 local DEFAULT_SRC = HERE .. "/../../../../../game-versions/current"
@@ -31,7 +31,7 @@ local function gameNames(src)
 end
 
 function love.load(args)
-    local out = (args[1] or (HERE .. "/../iconPreview/out")):gsub("[/\\]+$", "")
+    local out = (args[1] or dofile(HERE .. "/../pictures.lua")):gsub("[/\\]+$", "")
     local src = (args[2] or DEFAULT_SRC):gsub("[/\\]+$", "")
     os.execute('mkdir "' .. out:gsub("/", "\\") .. '" 2>nul')
     local f = assert(io.open(src .. "/fonts/impact.ttf", "rb"))

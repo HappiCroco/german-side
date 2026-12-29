@@ -1,7 +1,7 @@
 -- Every building (and ruin) the game puts on its maps, roof and floor side by side, its name on
 -- the right: for choosing what the player may build (plans/steps.md step 20).
 --   lovec tools/buildingPreview [out folder] [game source folder]
--- Writes buildings.png into tools/buildingPreview/out. The pictures come from the game's own
+-- Writes buildings.png (where: tools/pictures.lua). The pictures come from the game's own
 -- sprites (<workspace>/game-versions/current), found through main.lua's newImage lines.
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local DEFAULT_SRC = HERE .. "/../../../../../game-versions/current"
@@ -38,7 +38,7 @@ local function save(imageData, path)
 end
 
 function love.load(args)
-    local out = (args[1] or (HERE .. "/out")):gsub("[/\\]+$", "")
+    local out = (args[1] or dofile(HERE .. "/../pictures.lua")):gsub("[/\\]+$", "")
     local src = (args[2] or DEFAULT_SRC):gsub("[/\\]+$", "")
     os.execute('mkdir "' .. out:gsub("/", "\\") .. '" 2>nul')
     local mainText = assert(readFile(src .. "/main.lua"), "no game main.lua in " .. src)

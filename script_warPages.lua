@@ -91,7 +91,7 @@ local function abilityWaits() return (tonumber(player.skillCredit) or 0) > 0 and
 function P.tab(id)
     changeName = 0 -- (a soldier's name being typed stays as it was)
     if id == "campaign" then
-        if menuPage ~= 6 then menu_campaignButton() elseif P.view == "doctrine" then P.open() end
+        if menuPage ~= 6 then menu_campaignButton() elseif P.view == "doctrine" or P.view == "stars" then P.open() end
     elseif id == "doctrine" then
         if menuPage ~= 6 then menu_campaignButton() end
         P.doctrine.open()
@@ -370,12 +370,15 @@ local PHOTOS = {
     drop = { { "briefing_7", 0.5 } },
     blitz = { { "briefing_19", 0.65 } },
     hunt = { { "briefing_6", 0.6 } }, ambush = { { "briefing_12", 0.5 } }, road = { { "briefing_15", 0.4 } }, pilot = { { "briefing_3", 0.4 } },
+    houses = { { "briefing_2", 0.3 } }, relief = { { "specialEvent_Cologne", 0.6 } }, guns = { { "briefing_14", 0.3 } },
+    raid = { { "briefing_16", 0.6 } }, points = { { "briefing_9", 0.7 } }, demo = { { "demoPic", 0.5 } }, escort = { { "briefing_3", 0.4 } },
+    fallback = { { "squadLostPic", 0.4 } }, hold = { { "briefing_18", 0.2 } },
     berlin = { { "briefing_10", 0.4 } }, alliance = { { "briefing_9", 0.7 } }, turncoat = { { "briefing_16", 0.6 } },
 }
 local function americans(m, short)
     local t = W.TYPES[m.type]
-    if W.OWN[m.type] then return W.OWN[m.type].us(m) end
     local machines = W.machines(m) -- (their own and what a long war adds: script_warLong.lua)
+    if W.OWN[m.type] then return W.OWN[m.type].us(m) .. (machines ~= "" and ", " .. machines or "") end
     return (t.hold and W.relieved(m.us) or m.us) .. (machines ~= "" and ", " .. machines or m.type == "bunker" and not short and ", dug in" or "")
 end
 local function photo(m)
@@ -386,6 +389,16 @@ local function photo(m)
         pictures[pick[1]] = ok and img or false
     end
     return pictures[pick[1]], pick[2]
+end
+-- a picture of it, filling a small box (script_warStars.lua; map 1: the second of its pictures, better so narrow)
+function P.thumb(kind, x, y, w, h)
+    local img, fy = photo({ type = kind, map = 1 })
+    if not img then return end
+    local iw, ih = img:getDimensions()
+    local s = math.max(w / iw, h / ih)
+    g.setScissor(x, y, w, h)
+    Chrome.photo(img, x - (iw * s - w) * 0.5, y - (ih * s - h) * fy, s, 0.96)
+    g.setScissor()
 end
 
 -- a mission in four lines: { label, words, colour }
@@ -454,6 +467,7 @@ function P.frontBar(p, x, y, w)
     UI.rect(to - 2, y - 4, 4, 17, white)
 end
 
+local ASK = { 1068, 673, 174, 39 }
 local function warPage()
     Chrome.header("CAMPAIGN")
     Chrome.back("BACK TO UNITS")
@@ -473,9 +487,14 @@ local function warPage()
         return ", " .. n .. (n == 1 and " POINT" or " POINTS")
     end)
     local news = war.news -- (a ribbon, a front that held: W.tell)
-    text(news or war.stand and "" or "Your men drill: XP. The front moves " .. W.groundWords(W.WAIT, war) .. ".", 545, news and news:find("\n") and 673 or 683, 407, font(16, true),
-        news and UI.brass or UI.cream, "right")
-    if not war.stand then UI.button(968, 673, 274, 39, "ASK FOR OTHERS") end
+    local words, f = news or war.stand and "" or "Your men drill: XP. The front moves " .. W.groundWords(W.WAIT, war) .. ".", font(16, true)
+    local _, lines = f:getWrap(words, 329)
+    if #lines > 2 then f = font(12, true) _, lines = f:getWrap(words, 329) end
+    text(words, 545, 693 - #lines * f:getHeight() / 2, 329, f, news and UI.brass or UI.cream, "right")
+    if not war.stand then
+        P.stars.drawButton(war)
+        UI.button(ASK[1], ASK[2], ASK[3], ASK[4], "ASK FOR OTHERS")
+    end
 end
 
 -- ---------------------------------------------------------------- the briefing after it
@@ -548,6 +567,7 @@ function Campaign.buttons(...)
         return plainButtons(...)
     end
     if P.view == "doctrine" then return P.doctrine.buttons(register) end
+    if P.view == "stars" then return P.stars.buttons(register) end
     register(38, 673, 208, 39, "menu_back")
     if P.view == "units" then
         for i, u in ipairs(W.UNITS) do
@@ -562,13 +582,18 @@ function Campaign.buttons(...)
             local x, y, w, h = P.cardButton(i, 102, 548)
             register(x, y, w, h, "gsWarTake_" .. i)
         end
-        if not player.gsWar.stand then register(968, 673, 274, 39, "gsWarWait") end
+        if not player.gsWar.stand then
+            local x, y, w, h = unpack(P.stars.BUTTON)
+            register(x, y, w, h, "gsWarStars")
+            register(ASK[1], ASK[2], ASK[3], ASK[4], "gsWarWait")
+        end
     end
 end
 
 function Campaign.draw(...)
     if not ours() then return plainDraw(...) end
-    if P.view == "units" then unitsPage() elseif P.view == "war" then warPage() elseif P.view == "doctrine" then P.doctrine.draw() else briefing() end
+    if P.view == "units" then unitsPage() elseif P.view == "war" then warPage() elseif P.view == "doctrine" then P.doctrine.draw()
+    elseif P.view == "stars" then P.stars.draw() else briefing() end
 end
 
 function Campaign.activate(id, ...)
@@ -576,7 +601,9 @@ function Campaign.activate(id, ...)
     -- (a double click must not press what the next page has in the same place)
     if love.timer.getTime() - P.since < 0.35 then return false end
     if id == "gsDoctrine_map" then return P.doctrine.click(love.mouse.getPosition()) end
-    if id == "menu_back" and P.view == "doctrine" then return P.open() end
+    if id == "menu_back" and (P.view == "doctrine" or P.view == "stars") then return P.open() end
+    if id == "gsWarStars" then return show("stars") end
+    if P.view == "stars" and id:match("^gsWarStar_") then return P.stars.click(id:match("^gsWarStar_(.*)$")) end
     local unit, plan = id:match("^gsWarUnit_(%a+)$"), tonumber(id:match("^gsWarPlan_(%d)$"))
     if plan then
         local two = plans()

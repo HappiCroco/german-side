@@ -1,6 +1,6 @@
 -- The SS card (script_ssCard.lua) on the game's grey-shirt base, next to an ordinary German card,
 -- 6x.   lovec tools/ssCardPreview
--- Writes tools/ssCardPreview/out/ss_cards_x6.png: a plain card (faceBase2 + eyes, nose, mouth, hair),
+-- Writes ss_cards_x6.png (where: tools/pictures.lua): a plain card (faceBase2 + eyes, nose, mouth, hair),
 -- then each SS_CARD variant drawn the way the hover card will (overlay at 4x, halved twice).
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local BASE = HERE .. "/../../"
@@ -19,7 +19,6 @@ local function image(path)
 end
 
 function love.load()
-    os.execute('mkdir "' .. (HERE .. "/out"):gsub("/", "\\") .. '" 2>nul')
     local lg = love.graphics
     local base = image(SRC .. "faceBase2.png")
     local eyes, nose, mouth, hair = image(SRC .. "face_eyes1.png"), image(SRC .. "face_nose1.png"),
@@ -66,7 +65,7 @@ function love.load()
         lg.draw(c, i * (W + GAP) * Z, 0, 0, Z, Z)
     end
     lg.setCanvas()
-    local out = HERE .. "/out/ss_cards_x6.png"
+    local out = dofile(HERE .. "/../pictures.lua") .. "/ss_cards_x6.png"
     local f = assert(io.open(out, "wb"))
     f:write(sheet:newImageData():encode("png"):getString())
     f:close()

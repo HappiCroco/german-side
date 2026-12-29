@@ -258,7 +258,7 @@ function W.makeOffers(...)
         -- (in the place of an ordinary mission: the unit's own stays)
         local spot = 3
         for i, m in ipairs(war.offers) do
-            if m.type == "breakout" or m.type == "rearguard" or m.type == "counter" then spot = i end
+            for _, kind in ipairs(W.GENERIC) do if m.type == kind then spot = i end end
         end
         war.offers[spot] = W.offer(WHY[unit] and "alliance" or "turncoat", war)
         if late then -- (not the same story twice running)

@@ -61,7 +61,7 @@
 # Needs no other mod. The mod.json id is german-side (the registry wants lowercase ids);
 # the Lua global and the module names stay germanSide.
 [manifest]
-version = "0.28.2"
+version = "0.29.0"
 priority = 25
 
 [publish]
@@ -479,6 +479,18 @@ source = "script_warMissions.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/warMissions"
 
+# three more ordinary missions, for every unit
+[[patches]]
+[patches.module]
+source = "script_warFields.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/warFields"
+[[patches]]
+[patches.module]
+source = "script_warFields2.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/warFields2"
+
 # the war's calendar: it goes on for years, and gets harder
 [[patches]]
 [patches.module]
@@ -612,6 +624,20 @@ name = "includes/mods/germanSide/warPost"
 source = "script_warLong.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/warLong"
+
+# how the computer's soldiers beside you behave: they keep out of your way, and go ahead
+[[patches]]
+[patches.module]
+source = "script_warFriends.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/warFriends"
+
+# three stars for the missions you want to see more often
+[[patches]]
+[patches.module]
+source = "script_warStars.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/warStars"
 
 # the guns a man of the war can be promoted to: paths that only go up
 [[patches]]
@@ -974,6 +1000,8 @@ require("includes/mods/germanSide/warRibbons")
 require("includes/mods/germanSide/warHonours")
 require("includes/mods/germanSide/warSkills")
 require("includes/mods/germanSide/warMissions")
+require("includes/mods/germanSide/warFields")
+require("includes/mods/germanSide/warFields2")
 require("includes/mods/germanSide/warYears")
 require("includes/mods/germanSide/deathCard")
 require("includes/mods/germanSide/warAlliance")
@@ -996,5 +1024,7 @@ require("includes/mods/germanSide/doctrineCoop")
 require("includes/mods/germanSide/warBerlin")
 require("includes/mods/germanSide/warPost")
 require("includes/mods/germanSide/warLong")
+require("includes/mods/germanSide/warFriends")
+require("includes/mods/germanSide/warStars")
 require("includes/mods/germanSide/warGuns")
 '''

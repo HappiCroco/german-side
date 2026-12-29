@@ -3,8 +3,7 @@
 -- Writes <name>Icon.png (46 px) and <name>Icon_x8.png (8x, nearest) for every icon, plus
 -- compare_x6.png: one row per button, the game's US icon left, ours right, in buy-menu
 -- order. The game's pictures come from <workspace>/game-versions/current (ui/, sprites/).
--- Default out folder: tools/iconPreview/out (next to this file, so the
--- pictures are always in the same place; the release zip leaves tools/ out).
+-- Default out folder: tools/pictures.lua.
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local BASE = HERE .. "/../../"
 local DEFAULT_SRC = HERE .. "/../../../../../game-versions/current"
@@ -38,13 +37,22 @@ local function readImage(path)
     return data
 end
 
+function love.errorhandler(msg) -- (no error screen waiting for Esc)
+    print("ERROR: " .. tostring(msg) .. "\n" .. debug.traceback())
+    os.exit(1)
+end
+
 function love.load(args)
-    local out = (args[1] or (HERE .. "/out")):gsub("[/\\]+$", "")
+    local out = (args[1] or dofile(HERE .. "/../pictures.lua")):gsub("[/\\]+$", "")
     local src = (args[2] or DEFAULT_SRC):gsub("[/\\]+$", "")
     os.execute('mkdir "' .. out:gsub("/", "\\") .. '" 2>nul') -- the out folder, if it isn't there yet
     -- the game's round button background, as the game has it
     local wc = readImage(src .. "/sprites/whiteCircle.png")
     if wc then whiteCircle = love.graphics.newImage(wc) end
+    for z = 1, 10 do -- (the bush's icon is made of the game's)
+        local tree = readImage(src .. "/sprites/altTree" .. z .. ".png")
+        if tree then _G["tree" .. z] = love.graphics.newImage(tree) end
+    end
     assert(loadfile(BASE .. "script_icons.lua"))()
     local names = germanSide.ICON_NAMES
     -- the game's M10 and Sherman icons are 52 px wide (the tank pokes out of the disc), so
@@ -76,7 +84,8 @@ function love.load(args)
     local strip = love.image.newImageData(50 * #builds, 46)
     local grid = love.image.newImageData(50 * cols, 50 * math.ceil(#builds / cols))
     for i, b in ipairs(builds) do
-        local icon = assert(germanSide.icon(b.icon), "Missing build icon: " .. b.id):newImageData()
+        local icon = b.icon and germanSide.icon(b.icon) or b.picture and germanSide.pictureIcon(b.picture, b.iconZoom)
+        icon = assert(icon, "Missing build icon: " .. b.id):newImageData()
         strip:paste(icon, (#builds - i) * 50, 0, 0, 0, 46, 46)
         grid:paste(icon, (i - 1) % cols * 50, math.floor((i - 1) / cols) * 50, 0, 0, 46, 46)
     end

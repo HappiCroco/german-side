@@ -54,9 +54,9 @@ end
 
 -- WHAT="who": who the Americans are (script_warForces.lua), as many of them as a Counterattack's card of that level says. LV=1: only that level
 for level = 1, 6 do
-    for _, f in ipairs({ { "29th" }, { "29th", "ranger" }, { "29th", "gunner" }, { "bro" }, { "bro", "ranger" } }) do
+    for _, f in ipairs({ { "29th" }, { "bro" }, { "vg" }, { "airborne" }, { "ranger" }, { "scout" }, { "french" }, { "29th", "ranger" }, { "29th", "gunner" }, { "bro", "ranger" } }) do
         if not os.getenv("LV") or env("LV") == level then
-            BONUS[#BONUS + 1] = { ("who: %d %s %s"):format(level, f[1], f[2] or ""), { who = { level = level, bro = f[1] == "bro", unit = f[2] } } }
+            BONUS[#BONUS + 1] = { ("who: %d %s %s"):format(level, f[1], f[2] or ""), { who = { level = level, main = f[1], unit = f[2] } } }
         end
     end
 end

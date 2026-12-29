@@ -22,7 +22,7 @@ function love.load()
     check(not W.wait(), "and no day to wait")
     local card = war().offers[1]
     check(card.level >= 5 and card.map == 331 and card.us >= 30, ("BRUTAL or MASTERS: level %d, %d Americans"):format(card.level, card.us))
-    check(P.rows(card)[2][2]:find("2 Shermans"), "the card: " .. P.rows(card)[2][2])
+    check(P.rows(card)[2][2]:find("3 Shermans") and P.rows(card)[2][1] == "AMERICANS" and card.us >= 55, "the card: " .. P.rows(card)[2][2])
 
     -- ---------------------------------------------------------------- fought and won, two men lost
     local function stand(lose)
@@ -36,6 +36,7 @@ function love.load()
         if not check(player.gameState == 0 and sectorTell2() == "BERLIN", "the last stand: " .. tostring(sectorTell2())) then return end
         check(G.hqCalls.at(1100, 520), "the unit's own HQ tent stands")
         local m, tanks, most, seen = war().mission, {}, 0, 0
+        local acts, made = {}, {}
         check(#player.buildings >= 4, "a street of ruins: " .. #player.buildings)
         for i = 1, 600 * 30 do
             keep(6 - lose)
@@ -43,6 +44,15 @@ function love.load()
             if i == 30 * 5 then for k = 7 - lose, 6 do T()[k].health, T()[k].dead = 0, 1 player.casualty = player.casualty + 1 end end
             -- (somebody shoots them down after a while)
             if i % (30 * 20) == 0 then for _, d in ipairs(T()) do if d.faction == "axis" then d.health, d.dead = 0, 1 end end end
+            for _, d in ipairs(T()) do
+                if d.faction == "axis" and d.gsForce and not made[d.id] then
+                    made[d.id] = true
+                    local kind = d.tag == "axis" and (d.gsCrowd and "bro" or "29th") or d.tag
+                    acts[m.act] = acts[m.act] or {}
+                    acts[m.act][kind] = (acts[m.act][kind] or 0) + 1
+                    acts.all = (acts.all or 0) + 1
+                end
+            end
             for _, v in ipairs(player.deployedVehicles) do
                 if has(m.tanks, v.id) then tanks[v.id] = math.min(tanks[v.id] or 1e9, v.x) end
             end
@@ -54,7 +64,16 @@ function love.load()
         end
         for _, x in pairs(tanks) do seen = seen + (x < 4800 and 1 or 0) end
         say(("  the last stand: page %d after %d s, at most %d Americans at once, %d Shermans came on"):format(menuPage, m.clock, most, seen))
-        check(seen == 2, "both tanks came down the street: " .. seen)
+        local sent = 0
+        for _, id in ipairs(m.tanks) do if id ~= 0 then sent = sent + 1 end end
+        check(sent == 3 and seen >= 1, "three tanks sent, and they come down the street (the last two have little time here): " .. sent .. ", " .. seen)
+        for k = 1, 4 do
+            local line = {}
+            for kind, n in pairs(acts[k] or {}) do line[#line + 1] = n .. " " .. kind end
+            say("    blitz " .. k .. ": " .. table.concat(line, ", "))
+        end
+        check(acts[1]["29th"] >= 10 and acts[2].bro >= 10 and acts[3].ss >= 6 and acts[4].fj >= 6 and not acts[1].bro and not acts[3].bro, "the 29th, the Big Red One, the Rangers, and the rest")
+        check(math.abs(acts.all - W.holding(m)) <= 1, "as many as the card says: " .. acts.all .. " of " .. W.holding(m))
         return menuPage
     end
     -- FIGHTS=6 XP=60 LEVEL=5: how hard it is for six men with that experience whom nobody gives an order (it measures, and stops there)
@@ -83,6 +102,7 @@ function love.load()
             press("menu_go")
             local m = war().mission
             for _ = 1, 700 * 30 do frames(1) if player.gameState ~= 0 then break end end
+            say(("    %s after %d s, in blitz %s, %d Americans had come"):format(menuPage == 4 and "won" or "lost", m.clock, tostring(m.act), tonumber(m.came) or -1))
             won, down, time = won + (menuPage == 4 and 1 or 0), down + player.casualty, time + m.clock
         end
         local n = tonumber(os.getenv("FIGHTS"))

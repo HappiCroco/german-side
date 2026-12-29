@@ -92,7 +92,7 @@ engine.
    Icon reworked with the owner the same day: drawn from his Tiger I side-view reference (lower, compact, long
    88, wheels half hidden under the hull side, Balkenkreuz on the turret), on the game's own button background
    (whiteCircle, as its weapon buttons do). Owner: "Agora sim, perfeito." Previews always in
-   germanSide/tools/iconPreview/out (owner doesn't want to hunt for images).
+   `D:/URB Game Systems/Pictures/german-side` since 2026-12-28 (the `iconPreview/out` paths below are from before; the tools make the pictures again).
 10. **The other vehicles.** Your vehicles in German pictures, the enemy's in US ones; decide what replaces the StuG
     (no turret) on the US side.
     Checked first (2026-11-27, owner's worry about hitboxes): the game has no vehicle size at all. Every hit is

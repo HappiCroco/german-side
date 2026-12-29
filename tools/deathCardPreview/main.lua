@@ -1,7 +1,7 @@
 -- The death cards (script_deathCard.lua) of one man of every unit, with letters the game wrote.
 --   lovec tools/deathCardPreview
--- Writes into tools/deathCardPreview/out/ (git-ignored: the game's sprites are in them):
---   card_<unit>.png  each at its real size;  all.png  all of them, smaller
+-- Writes (where: tools/pictures.lua):
+--   death_card_<n>_<unit>.png  each at its real size;  death_cards.png  all of them, smaller
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local BASE = HERE .. "/../../"
 local GAME = HERE .. "/../../../../../game-versions/current/"
@@ -15,7 +15,7 @@ local function bytes(path)
 end
 local function image(path) return lg.newImage(love.filesystem.newFileData(bytes(path), "x.png")) end
 local function save(canvas, name)
-    local f = assert(io.open(HERE .. "/out/" .. name, "wb"))
+    local f = assert(io.open(dofile(HERE .. "/../pictures.lua") .. "/" .. name, "wb"))
     f:write(canvas:newImageData():encode("png"):getString())
     f:close()
 end
@@ -50,7 +50,6 @@ local MEN = {
 }
 
 function love.load()
-    os.execute('mkdir "' .. (HERE .. "/out"):gsub("/", "\\") .. '" 2>nul')
     faceBase2, faceBaseMemorial = image(GAME .. "sprites/faceBase2.png"), image(GAME .. "sprites/faceBaseMemorial.png")
     for _, part in ipairs({ "eyes", "nose", "mouth", "hair" }) do
         for n = 1, 10 do _G["face_" .. part .. n] = image(GAME .. "sprites/face_" .. part .. n .. ".png") end
@@ -96,9 +95,9 @@ function love.load()
         lg.setCanvas(all) lg.setColor(1, 1, 1)
         lg.draw(one, lg.newQuad(155, 18, 975, 650, 1280, 720), ((i - 1) % 4) * 650, math.floor((i - 1) / 4) * 435, 0, 0.66, 0.66)
         lg.setCanvas()
-        save(one, ("card_%02d_%s.png"):format(i, m[1]))
+        save(one, ("death_card_%02d_%s.png"):format(i, m[1]))
         print(("%s %s: %.0f ms, letter %d bytes"):format(m[1], m[2], t * 1000, #s.letterHome))
     end
-    save(all, "all.png")
+    save(all, "death_cards.png")
     love.event.quit(0)
 end

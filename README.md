@@ -9,7 +9,9 @@ game is unchanged.
 
 **The German Campaign:** pick one of nine
 units, each with its own men, roles and war; your American campaign is kept beside them. Before every battle you
-choose one of three missions: break out, hold a trench, counterattack, or one of your unit's own. The Wehrmacht and the
+choose one of three missions: twelve kinds for every unit (break out, hold a trench, counterattack, clear a village house by
+house, free men who are trapped, silence guns, raid a depot, hold strongpoints, blow up dumps, bring a lorry through, fall back,
+or take a trench and keep it), and your unit's own. MISSION STARS make the ones you like come up more often. The Wehrmacht and the
 Volksgrenadiers have a Blitz with a whole company and two tanks, the Volkssturm a tank hunt in a village, the Jäger an
 ambush on a convoy, the Feldgendarmerie a roadblock, the Luftwaffe a downed pilot to bring home, and the SS,
 Brandenburgers and Fallschirmjäger a line of bunkers, an American HQ or a paradrop into the middle of them. Winning holds the front or pushes it back, losing moves it
@@ -17,6 +19,9 @@ toward Berlin. In the trench you hold against a number of Americans, shown on th
 as soon as the last is nearly gone, so the faster you clear them the sooner it's over. A mission brings only the
 vehicles its card names: no American jeeps or half-tracks called by radio or passing on a road. A hard mission won counts as two patrols for your men's medals, a very hard one as three. You can ask for
 three others, for a day and some ground; your men train through it and gain a little XP.
+The card also says whose mission it is: the 29th, the Big Red One, green replacements, the Airborne, Rangers, Scouts or, in France,
+partisans. The longer a war goes, the better their guns and the more vehicles they bring. When the front reaches Berlin, one last
+stand against four blitzes decides whether the war goes on.
 Once you have more than one war going, the arrows beside the back button (Campaign, Doctrine, Squad, Career) switch
 between them.
 **The doctrine:** missions you win bring points, more for harder ones. On the DOCTRINE tab you spend them on a map of steps:
@@ -41,7 +46,7 @@ hard one won the most.
 Every man you lose gets a German death card: his photo, his dates, and the officer's letter to his family. The SS only
 send a notice, and the Brandenburgers' letters are censored.
 In a war that goes on long enough, the SS or the Brandenburgers may become everyone's problem, the Americans' too. In co-op
-(Mud and Blood Co-op 1.18 or newer) the lobby has the same switch, a UNIT tab and a DOCTRINE tab: everyone picks his own
+(Mud and Blood Co-op 1.19 or newer) the lobby has the same switch, a UNIT tab and a DOCTRINE tab: everyone picks his own
 unit, has his own front and his own doctrine. The host takes one of his three missions, and its end moves the front of everyone who was there. In a
 paradrop the Fallschirmjäger jump into the middle of the Americans, and everyone else comes on foot from behind and breaks
 through to them.
@@ -136,7 +141,7 @@ through to them.
 
 ## Co-op
 
-With [Mud and Blood Co-op](https://github.com/HappiCroco/mnb-coop) 1.18.0 or newer, a host on the Wehrmacht side
+With [Mud and Blood Co-op](https://github.com/HappiCroco/mnb-coop) 1.19.0 or newer, a host on the Wehrmacht side
 plays the German side with teammates: everyone sees the Germans and the Americans, and each player buys squads from
 the German bar with their own TP. Every player needs this mod, in the same version.
 

@@ -4,8 +4,8 @@
 one kept all the same: "save it. For the love of God, save it. This might be interesting for classic mode."
 
 - **Every text and number:** `tools/techTreePreview/trees.lua` (nine units, three paths of four steps each).
-- **The pictures:** `tools/techTreePreview/out/tree-*.png` (git-ignored: the game's art is in them). `steps.lua` there says how to draw them again.
-  Don't draw anything else into that folder.
+- **The pictures:** `D:/URB Game Systems/Pictures/german-side/kept/classic-tree/` (not in git: the game's art is in them). `tools/techTreePreview/steps.lua`
+  says how to draw them again. Don't draw anything else into that folder.
 
 ## How it works in the mock-up
 

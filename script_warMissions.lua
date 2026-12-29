@@ -62,6 +62,15 @@ end
 local function finished(v)
     return not v or v.dead == 1 or (v.health or 0) <= 0 or v.abandonned == 1 or (v.driver or 0) + (v.gunner or 0) <= 0
 end
+W.american, W.vehicle, W.finished = american, vehicle, finished -- (script_warFields.lua)
+-- you look through the roof of a house with a man of yours in it
+function W.seeInside(men)
+    for _, d in ipairs(men) do
+        for _, b in ipairs(player.buildings) do
+            if math.abs(b.x - d.x) < 130 and math.abs(b.y - d.y) < 130 then b.fading = math.max(tonumber(b.fading) or 0, 3) end
+        end
+    end
+end
 
 local function house(id, x, y)
     for _, b in ipairs(G.HOUSES or {}) do
@@ -345,6 +354,7 @@ W.OWN.hunt = {
     end,
     second = function(m)
         local H, all, V = W.HUNT, tanksOf(m), G.VOLKS_STEPS
+        player.immobility = -240 -- (waiting is the order: no counterattack of the game's for it)
         for _, d in ipairs(W.squad()) do -- (a new man comes from next door, not from the edge of the map)
             if living(d) and d.x < 1200 then W.stand(d, 1330, d.y) end
             for _, b in ipairs(player.buildings) do -- (you look through the roof of a house with a man of yours in it)

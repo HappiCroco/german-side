@@ -1,7 +1,7 @@
 -- Draws each plane swap of script_planes.lua: the game's picture of a plane (left)
 -- and what germanSide puts in its place (right), on grass, scaled down.
 --   lovec tools/planePreview [out folder] [game source folder]
--- Writes planes_compare.png into tools/iconPreview/out.
+-- Writes planes_compare.png (where: tools/pictures.lua).
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local BASE = HERE .. "/../../"
 local DEFAULT_SRC = HERE .. "/../../../../../game-versions/current"
@@ -19,7 +19,7 @@ function love.errorhandler(msg)
 end
 
 function love.load(args)
-    local out = (args[1] or (HERE .. "/../iconPreview/out")):gsub("[/\\]+$", "")
+    local out = (args[1] or dofile(HERE .. "/../pictures.lua")):gsub("[/\\]+$", "")
     local src = (args[2] or DEFAULT_SRC):gsub("[/\\]+$", "")
     os.execute('mkdir "' .. out:gsub("/", "\\") .. '" 2>nul')
     for global, file in pairs(FILES) do

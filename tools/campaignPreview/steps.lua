@@ -1,7 +1,7 @@
 -- Mock-up of the German campaign's pages (plans/german-campaign.md, step 2 and "The war"), drawn in
 -- the real game window over the real menu. Only pictures: nothing here is in the mod.
 -- Run with the co-op mod's screen test (../../mnb-coop/tests/screentest): MODS=german-side,
--- STEPS_FILE=<this file>, SHOTS_TO=tools/campaignMockup/out (git-ignored: the game's art is in them).
+-- STEPS_FILE=<this file>, SHOTS_TO=D:/URB Game Systems/Pictures/german-side (not in git: the game's art is in them).
 return function(T)
     local STEPS = T.STEPS
     T.ORDER[#T.ORDER + 1] = "sheet"

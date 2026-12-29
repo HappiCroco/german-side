@@ -55,7 +55,7 @@ end
 local function operator(post)
     local best, gap = nil, W.POST.reach
     for _, d in ipairs(player.deployedTroops) do
-        if american(d) and d.tag == "axis" and (d.spec == nil or d.spec == "") and d.masterSniper ~= 1 and not d.gsUsCommando and far(d, post) < gap then
+        if american(d) and (d.tag == "axis" or d.gsMain) and (d.spec == nil or d.spec == "") and d.masterSniper ~= 1 and not d.gsUsCommando and far(d, post) < gap then
             best, gap = d, far(d, post)
         end
     end

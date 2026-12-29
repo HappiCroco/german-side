@@ -212,6 +212,7 @@ ACTS["HURRAH!"] = function(_, m)
         if d.faction == "allied" and up(d) and d.y < 2000 then
             if d.pinned ~= 0 then d.pinned, d.state, d.stateTimer, d.actionTimer = 0, "idle", 0, 0.2 end
             d.targetx = d.x + 500
+            d.gsAttack = now() + B.hurrah -- (nobody calls him back to his place meanwhile: script_warFriends.lua)
         end
     end
     Doc.second(m)

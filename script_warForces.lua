@@ -1,8 +1,10 @@
 -- =========================================================
 -- germanSide: who the Americans of a mission are (plans/difficulty.md, step 1; owner, 2026-12-27: "the whole point is
 -- that it adds new content to campaign" and "I don't think it makes any sense to lock unit types behind difficulty")
--- A mission is fought by the 29th or by the Big Red One, and some bring Rangers or machine gunners. Any of them comes on any
--- difficulty: the level says how good they are (W.share of a unit's own bonus, nothing on EASY, all of it on MASTERS) and
+-- Every mission has a main force, named on its card (W.MAIN; owner, 2026-12-28: "it still feels like we're just engaging mostly 29th and
+-- Big Red 1 ... it should be reorganized. So we have the units, we just need to improve it"): each of yours has its twin over there. Some bring
+-- a few Rangers or machine gunners of others besides. Until then it was the 29th or the Big Red One, everybody else a handful of men. Any of
+-- them comes on any difficulty: the level says how good they are (W.share of a unit's own bonus, nothing on EASY, all of it on MASTERS) and
 -- how many specialists there are. A better man takes the place of a rifleman or more, so fewer come (W.fewer, on the card).
 -- Who comes is worked out from the card itself (W.force), never stored: the co-op hands on a fixed list of fields, and
 -- cards already on offer in a save get theirs too.
@@ -16,9 +18,12 @@ local W = G.war
 -- units, the better gun type of shit"). A day is a mission; the numbers in five columns go by the steps.
 W.STAGES = { 1, 10, 20, 35, 60 }
 W.FORCE = {
-    bigRedOne = { 20, 30, 35, 40, 50 },             -- % of the missions
-    ranger = { 10, 20, 30, 40, 50 }, gunner = { 15, 25, 30, 40, 50 },
-    french = { 44, 36, 15, 0, 0 }, france = 105,    -- % of the missions that aren't the Big Red One's (35, 25, 10 of all); the last map in France
+    main = {                                        -- whose mission it is, in %; the 29th's is the rest (40, 36, 30, 24, 20)
+        { "bro", 15, 16, 18, 20, 20 }, { "vg", 15, 16, 18, 20, 20 }, { "airborne", 10, 11, 13, 15, 15 }, { "ranger", 5, 7, 10, 12, 15 },
+        { "scout", 5, 6, 8, 9, 10 }, { "french", 10, 8, 3, 0, 0 },
+    },
+    ranger = { 10, 20, 30, 35, 40 }, gunner = { 15, 25, 30, 40, 50 }, -- % that bring a few of them besides
+    french = { 25, 20, 10, 0, 0 }, france = 105,    -- % of the 29th's missions with a third Frenchmen; the last map in France
     officer = { 0, 11, 25, 38, 52 },                -- % who get one for certain: with the game's own 1 in 60 a man 27, 35, 45, 55, 65
     share = 0.10, perLevel = 0.02, least = 2,       -- how many of the men are Rangers, and how many gunners
     more = { 0, 0, 0, 1, 2 },
@@ -33,14 +38,31 @@ W.SPECIAL = {
     bro = { skill = 10, health = 0, worth = 0 }, -- (at 0.3 their missions were the easy ones: tools/doctrineFights WHAT=who)
     ranger = { skill = 10, health = 45, worth = 0.5, talk = "Rangers" },
     gunner = { skill = 0, health = 0, worth = 0.3, always = true, talk = "machine guns" },
-    para = { skill = 5, health = 25 }, -- (battle condition 53 brings them)
+    para = { skill = 5, health = 25 }, -- (battle condition 53 brings them too)
+    vg = { skill = -8, health = 0, always = true }, -- (fresh men: poor shots on every level)
+}
+-- A main force. card, enemy: its name on the card and in the briefing; kind: its bonus (W.SPECIAL); worth: riflemen more than one that a man of it
+-- counts for, so that many fewer come (below 0: more); least: the share of that on EASY; guns: instead of his Springfield; tag, name: the
+-- game's unit underneath, whose uniform he wears (script_costume.lua); not_: the missions it doesn't come to
+W.MAIN = {
+    ["29th"] = { card = "29TH DIVISION", enemy = "29th Infantry" },
+    bro = { card = "BIG RED ONE", enemy = "Big Red One", kind = "bro" },
+    vg = { card = "REPLACEMENTS", enemy = "Fresh replacements", kind = "vg", worth = -0.25, tag = "vg", name = "VolksGrenadier soldier", old = true,
+        talk = "The Americans are fresh replacements: many of them, but poor shots." },
+    airborne = { card = "AIRBORNE", enemy = "Airborne", kind = "para", worth = 0.3, least = 0.4, tag = "fj", name = "Fallschirmjager soldier",
+        guns = { "m1Carbine", "m1Carbine", "m1", "m1", "m1", "tommy", "m3", "bar" }, not_ = { hunt = true, ambush = true }, talk = "The Americans are paratroopers: tough, and some may jump in on you." },
+    ranger = { card = "RANGERS", enemy = "Rangers", kind = "ranger", worth = 0.4, least = 0.4, tag = "ss", name = "SS soldier",
+        talk = "The Americans are Rangers: not many, but every one of them is dangerous." },
+    scout = { card = "SCOUTS", enemy = "Scouts", worth = 0, tag = "jager", name = "Scout", speed = 95, guns = { "m1Carbine", "m1Carbine", "m1Carbine", "m1" },
+        not_ = { hunt = true, ambush = true, bunker = true, blitz = true, berlin = true }, talk = "The Americans are Scouts: fast, and they like to come from behind." },
+    french = { card = "FRENCHIES", enemy = "French Resistance", worth = -1 / 3, not_ = { hunt = true, ambush = true, bunker = true, command = true, road = true, drop = true, guns = true },
+        talk = "French partisans fight here for the Americans: many of them, but weak." },
 }
 -- The Big Red One's guns here: Classic's mix (G.BRO_GUNS) is half short guns, and on a mission's long ground that made them the easier
 -- division. More Garands, and still enough bursts to pin you.
 W.BRO_GUNS = { "m1", "m1", "m1", "m1", "m1", "m1", "bar", "tommy", "m3", "sten" }
 local NOT_THEIRS = { alliance = true, turncoat = true } -- (against Germans, or half of them are)
 local NO_GUNNERS = { hunt = true }                      -- (they walk in beside the tanks)
-local WITH_FRENCH = { breakout = true, rearguard = true, counter = true, blitz = true }
 
 function W.share(level) return math.max(0, math.min(1, ((tonumber(level) or 1) - 1) / (#W.LEVELS - 1))) end
 
@@ -53,16 +75,30 @@ function W.stage(m)
     return stage
 end
 
--- { bro = is it the Big Red One, units = { "ranger", "gunner" }, either or none (unit: the first), french, officer, dice() = the card's next
--- d100 (script_warLong.lua goes on with it) }; nil for a mission without Americans of its own.
--- The same card gives the same answer every time and on every PC. Its dice don't change with the day, so what it has it keeps.
+-- { main = whose mission it is (W.MAIN), bro = is that the Big Red One, units = { "ranger", "gunner" }, either or none besides (unit: the first),
+-- french = a third of them are, officer, dice() = the card's next d100 (script_warLong.lua goes on with it) }; nil for a mission without Americans
+-- of its own. The same card gives the same answer every time and on every PC. Berlin has four, one after the other: script_warBerlin.lua.
 local function normal(f) -- (W.try, the tests)
     f.units = f.units or { f.unit }
     f.unit = f.units[1]
+    f.main = f.main or f.bro and "bro" or "29th"
+    f.bro = f.main == "bro"
     return f
+end
+local function mainOf(m, dice, stage)
+    for _, f in ipairs(W.FORCE.main) do
+        if dice <= f[stage + 1] then
+            local kind = f[1]
+            if kind == "french" and (m.map > W.FORCE.france or W.MAIN.french.not_[m.type]) then kind = "vg" end -- (out of France: fresh men)
+            return W.MAIN[kind].not_ and W.MAIN[kind].not_[m.type] and "29th" or kind
+        end
+        dice = dice - f[stage + 1]
+    end
+    return "29th"
 end
 function W.force(m)
     if type(m) ~= "table" or not m.type or not m.map or not m.level or NOT_THEIRS[m.type] then return nil end
+    if m.type == "berlin" then return normal(W.berlinForce(m)) end
     if type(m.forced) == "table" then return normal(m.forced) end
     local h = 7
     local words = table.concat({ m.type, m.map, m.level, tostring(m.friend) }, " ")
@@ -72,12 +108,13 @@ function W.force(m)
         return h % 100 + 1
     end
     local F, stage = W.FORCE, W.stage(m)
-    local bro, ranger, gunner, french, officer = roll(), roll(), roll(), roll(), roll()
-    local force = { bro = bro <= F.bigRedOne[stage], units = {}, dice = roll }
-    if ranger <= F.ranger[stage] then force.units[1] = "ranger" end
+    local main, ranger, gunner, french, officer = roll(), roll(), roll(), roll(), roll()
+    local force = { main = mainOf(m, main, stage), units = {}, dice = roll }
+    force.bro = force.main == "bro"
+    if ranger <= F.ranger[stage] and force.main ~= "ranger" then force.units[1] = "ranger" end
     if gunner <= F.gunner[stage] and not NO_GUNNERS[m.type] then force.units[#force.units + 1] = "gunner" end
     force.unit = force.units[1]
-    force.french = not force.bro and WITH_FRENCH[m.type] and m.map <= F.france and french <= F.french[stage] or false
+    force.french = force.main == "29th" and not W.MAIN.french.not_[m.type] and m.map <= F.france and french <= F.french[stage] or false
     force.officer = officer <= F.officer[stage]
     return force
 end
@@ -101,29 +138,29 @@ function W.fewer(m)
         local S = W.SPECIAL[unit]
         less = less + W.specialists(m, us) * S.worth * (S.always and 1 or share)
     end
-    if force.bro then
-        local each = W.SPECIAL.bro.worth * share
-        less = less + us * each / (1 + each)
-    end
+    local main = W.MAIN[force.main]
+    local each = main.worth or 0
+    if each > 0 then each = each * (main.least + (1 - main.least) * share) end
+    less = less + us * each / (1 + each) -- (below 0: that many more)
     local more = force.french and math.floor(math.floor(us / 3) / 2) or 0
-    return math.max(0, math.min(math.floor(less + 0.5), us - 6)) - more
+    return math.min(math.floor(less + 0.5), us - 6) - more
 end
 
 -- the words: on the card in place of AMERICANS, the briefing's enemy, and what is said about them there
 function W.division(m)
     local force = W.force(m)
-    return force and force.bro and "BIG RED ONE" or "AMERICANS"
+    return force and m.type ~= "berlin" and W.MAIN[force.main].card or "AMERICANS"
 end
 function W.enemyWords(m)
     local force = W.force(m)
-    return force and force.bro and "Big Red One" or "U.S. infantry"
+    return force and m.type ~= "berlin" and W.MAIN[force.main].enemy or "U.S. infantry"
 end
 function W.rumour(m)
     local force = W.force(m)
-    if not force then return "" end
-    local talk = {}
+    if not force or m.type == "berlin" then return "" end
+    local talk, main = {}, W.MAIN[force.main].talk
     if not checkBc(56) then for i, unit in ipairs(force.units) do talk[i] = W.SPECIAL[unit].talk end end
-    return (#talk > 0 and " Prisoners talk about " .. table.concat(talk, " and ") .. "." or "") .. (force.french and " French partisans fight for the Americans." or "")
+    return (main and " " .. main or "") .. (#talk > 0 and " Prisoners talk about " .. table.concat(talk, " and ") .. "." or "") .. (force.french and " French partisans fight for the Americans." or "")
 end
 
 -- ---------------------------------------------------------------- the men
@@ -181,7 +218,7 @@ function W.dress(m, d)
         better(d, "bro", share)
         if PLAIN_RIFLE[d.weapon.tag] then weaponCreator(d.weapon, W.BRO_GUNS[randNbr(#W.BRO_GUNS)]) end
     end
-    local n = W.count(m)
+    local n = tonumber(m.actMen) or W.count(m) -- (actMen: of this blitz, in Berlin)
     if type(m.special) ~= "table" then m.special = {} end
     local function due(kind, all)
         if (m.special[kind] or 0) >= math.min(all, math.floor(m.dressed * all / n + 0.5)) then return false end
@@ -199,6 +236,18 @@ function W.dress(m, d)
             end
         end
         if force.french and d.spec == "" and due("french", W.frenchmen(n)) then return makeFrench(d) end
+        if force.main == "french" and not d.gsUsCommando then return makeFrench(d) end
+        local main = W.MAIN[force.main]
+        if main.tag then
+            -- (gsMain: still a plain man of theirs, whoever's uniform it is: he may take a radio, guard a tent, jump)
+            d.tag, d.name, d.gsCrowd, d.gsMain, d.gsRanger = main.tag, main.name, nil, true, main.tag == "ss" or nil
+            d.speed = main.speed or d.speed
+            if main.tag == "jager" then d.gsScout = true end
+            if main.kind then better(d, main.kind, W.SPECIAL[main.kind].always and 1 or share) end
+            local guns = main.guns or main.tag == "ss" and G.RANGER_GUNS
+            if guns and PLAIN_RIFLE[d.weapon.tag] then weaponCreator(d.weapon, guns[randNbr(#guns)]) end
+            if main.old then return end -- (they have what was left in the depot)
+        end
     end
     if PLAIN_RIFLE[d.weapon.tag] and m.type ~= "berlin" and randNbr(100) <= W.FORCE.better[W.stage(m)] then
         weaponCreator(d.weapon, W.BETTER_GUNS[randNbr(#W.BETTER_GUNS)])
@@ -208,8 +257,8 @@ end
 -- An MP: he guards a place (script_warLong.lua). The game's +100 health on top of a mission's own would be 200 and more; +50 on MASTERS here
 function W.makePolice(m, d)
     local health = d.maxHealth
-    if PLAIN_RIFLE[d.weapon.tag] or d.gsCrowd then weaponCreator(d.weapon, "k98") end -- (his Thompson)
-    d.tag, d.gsCrowd = "axis", nil
+    if PLAIN_RIFLE[d.weapon.tag] or d.gsCrowd or d.gsMain then weaponCreator(d.weapon, "k98") end -- (his Thompson)
+    d.tag, d.gsCrowd, d.gsMain, d.gsRanger, d.gsScout, d.modularVariant = "axis", nil, nil, nil, nil, nil
     feldefy(d)
     d.maxHealth = health + math.floor(50 * W.share(m.level) + 0.5)
     d.health = d.maxHealth
@@ -223,15 +272,17 @@ function axisCounterIntel(...)
 end
 
 -- For trying one out, from the console on the missions page: today's three cards become that.
---   germanSide.war.try(6, "bro", "ranger")     level 1-6, "bro", "29th" or "french", "ranger", "gunner" or nothing
+--   germanSide.war.try(6, "bro", "ranger")     level 1-6; "29th", "bro", "vg", "airborne", "ranger", "scout" or "french"; "ranger", "gunner" or nothing
 function W.try(level, division, unit)
+    division = division or "29th"
+    if not W.MAIN[division] then return "No such division: " .. tostring(division) end
     local war = type(player) == "table" and player.gsWar
     if not (W.on() and war and war.offers) or player.ui_gameStarted == 1 then return "Open a German war's missions first" end
     if unit and not MAKE[unit] then return "No such unit: " .. tostring(unit) end
     for _, m in ipairs(war.offers) do
         local to = math.max(1, math.min(#W.LEVELS, math.floor(tonumber(level) or m.level)))
         m.us, m.base = (m.base or m.us) + (to - m.level) * 2, nil
-        m.level, m.forced = to, { bro = division == "bro", unit = unit, french = division == "french" }
+        m.level, m.forced = to, { main = division, unit = unit, drop = division == "airborne", scouts = division == "scout" }
     end
     return "The three missions are changed"
 end

@@ -1,6 +1,6 @@
 -- The vehicle menu and the radio menu, button by button: the game's icon above, ours below
 -- (script_icons.lua; blank where we have none), 3x.   lovec tools/menuIconPreview
--- Writes tools/menuIconPreview/out/menu_icons_x3.png from the game's own pictures (game-versions/current).
+-- Writes menu_icons_x3.png and our_icons_x6.png (where: tools/pictures.lua) from the game's own pictures (game-versions/current).
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local BASE = HERE .. "/../../"
 local SRC = HERE .. "/../../../../../game-versions/current"
@@ -39,7 +39,7 @@ local MENUS = {
 }
 
 function love.load()
-    os.execute('mkdir "' .. (HERE .. "/out"):gsub("/", "\\") .. '" 2>nul')
+    local folder = dofile(HERE .. "/../pictures.lua")
     whiteCircle = readImage(SRC .. "/sprites/whiteCircle.png")
     sitRepIcon = readImage(SRC .. "/ui/sitRepIcon.png") -- the Lagebericht icon is the game's, recoloured
     k98 = readImage(SRC .. "/sprites/k98.png") -- the Sturmausbildung's rifle (the game loads it by path)
@@ -83,7 +83,7 @@ function love.load()
     end
     love.graphics.pop()
     love.graphics.setCanvas()
-    local out = HERE .. "/out/menu_icons_x3.png"
+    local out = folder .. "/menu_icons_x3.png"
     local f = assert(io.open(out, "wb"))
     f:write(canvas:newImageData():encode("png"):getString())
     f:close()
@@ -105,7 +105,7 @@ function love.load()
         end
     end
     love.graphics.setCanvas()
-    local out2 = HERE .. "/out/our_icons_x6.png"
+    local out2 = folder .. "/our_icons_x6.png"
     f = assert(io.open(out2, "wb"))
     f:write(close:newImageData():encode("png"):getString())
     f:close()

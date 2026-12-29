@@ -110,24 +110,31 @@ function love.load()
             for map = 5, 330 do for level = 1, 6 do for _, friend in ipairs({ "wehr", "vg", "luft" }) do
                 local card = { type = kind, map = map, level = level, friend = friend, us = 18, day = day }
                 local f = W.force(card)
-                local function add(what, yes, among) n[what] = (n[what] or 0) + (among == false and 0 or 1) if yes then has[what] = (has[what] or 0) + 1 end end
+                local function add(what, yes, among) n[what] = (n[what] or 0) + (among == false and 0 or 1) if yes and among ~= false then has[what] = (has[what] or 0) + 1 end end
                 local units = table.concat(f.units, " ")
                 add("bro", f.bro) add("ranger", units:find("ranger")) add("gunner", units:find("gunner"))
                 add("french", f.french, map <= F.france) add("officer", f.officer)
-                add("drop", f.drop, kind ~= "rearguard") add("scouts", f.scouts, kind == "counter" or kind == "rearguard")
+                for _, main in ipairs({ "airborne", "ranger", "scout", "vg", "french" }) do
+                    add("the " .. main .. "'s", f.main == main, main == "french" and map <= F.france or main == "scout" and kind ~= "blitz" or main == "vg" and map <= F.france or main == "airborne" or main == "ranger")
+                end
+                add("drop", f.drop, kind == "breakout" or kind == "counter") add("scouts", f.scouts, kind ~= "blitz")
                 add("first", #f.vehicles > 0) add("second", #f.vehicles > 1)
                 if day > 1 then -- (a card has what it had, a day later)
                     card.day = steps[i - 1]
                     local e = W.force(card)
-                    kept = kept and (not e.bro or f.bro) and #e.units <= #f.units and #e.vehicles <= #f.vehicles and (not e.drop or f.drop) and (not e.scouts or f.scouts)
+                    kept = kept and #e.vehicles <= #f.vehicles and (e.main ~= f.main or #e.units <= #f.units and (not e.drop or f.drop) and (not e.scouts or f.scouts))
                 end
             end end end
         end
         local function share(what) return 100 * (has[what] or 0) / n[what] end
-        local want = { bro = F.bigRedOne[i], ranger = F.ranger[i], gunner = F.gunner[i], french = F.french[i] * (1 - F.bigRedOne[i] / 100), officer = F.officer[i],
-            drop = B.drop[i], scouts = B.scouts[i], first = B.first[i], second = B.first[i] * B.second[i] / 100 }
+        local M, all = {}, 0
+        for _, f in ipairs(F.main) do M[f[1]] = f[i + 1] all = all + f[i + 1] end
+        local other = 100 - M.airborne - M.scout -- (neither jumps nor comes round by itself)
+        local want = { bro = M.bro, ranger = F.ranger[i] * (1 - M.ranger / 100), gunner = F.gunner[i], french = F.french[i] * (100 - all + M.scout / 4) / 100, officer = F.officer[i],
+            ["the airborne's"] = M.airborne, ["the ranger's"] = M.ranger, ["the scout's"] = M.scout, ["the vg's"] = M.vg, ["the french's"] = M.french,
+            drop = M.airborne + other * B.drop[i] / 100, scouts = M.scout + other * B.scouts[i] / 100, first = B.first[i], second = B.first[i] * B.second[i] / 100 }
         local line = {}
-        for _, what in ipairs({ "bro", "ranger", "gunner", "french", "officer", "drop", "scouts", "first", "second" }) do
+        for _, what in ipairs({ "bro", "the vg's", "the airborne's", "the ranger's", "the scout's", "the french's", "ranger", "gunner", "french", "officer", "drop", "scouts", "first", "second" }) do
             line[#line + 1] = ("%s %.0f"):format(what, share(what))
             check(math.abs(share(what) - want[what]) < 4, ("day %d, %s: %.1f%%, not %.1f%%"):format(day, what, share(what), want[what]))
         end

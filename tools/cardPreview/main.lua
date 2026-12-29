@@ -1,6 +1,6 @@
 -- The hover cards of your Germans (script_cards.lua, by GPT; brief: plans/card-brief.md), and the
 -- game's pictures to draw them from.   lovec tools/cardPreview
--- Writes into tools/cardPreview/out/ (git-ignored: the game's sprites are in them):
+-- Writes (where: tools/pictures.lua):
 --   units_x4.png  each German unit's front view (its body, <unit>_dead) and top view (idle, aim), 4x
 --   faces_x4.png  the card's base (faceBase2) with face sets 1-10, no hair, as the cards will get them
 --   cards_x4.png  every look in germanSide.CARDS on four faces, then the two SS cards (script_ssCard.lua);
@@ -26,7 +26,7 @@ local function image(path)
 end
 
 local function save(canvas, name)
-    local out = HERE .. "/out/" .. name
+    local out = dofile(HERE .. "/../pictures.lua") .. "/" .. name
     local f = assert(io.open(out, "wb"))
     f:write(canvas:newImageData():encode("png"):getString())
     f:close()
@@ -168,7 +168,6 @@ local function cardSheet()
 end
 
 function love.load()
-    os.execute('mkdir "' .. (HERE .. "/out"):gsub("/", "\\") .. '" 2>nul')
     lg.setDefaultFilter("nearest", "nearest")
     font = lg.newFont(14)
     base = image(SRC .. "faceBase2.png")

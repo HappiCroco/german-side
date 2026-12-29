@@ -2,7 +2,7 @@
 -- (weaponCreator, urb_engine.lua ~12876: action, rounds, range, damage). The swap tables
 -- are the mod's own (script_weapons.lua), so this shows what the game will do.
 --   lovec tools/weaponPreview [out folder] [game source folder]
--- Writes into tools/iconPreview/out:
+-- Writes (where: tools/pictures.lua):
 --   weapons_compare.png  your side: each US gun (by gun-menu slot) and the German one you get
 --   enemy_guns.png       the attackers: each German gun and the US one they get
 --   gun_menu.png         the gun menu's buttons, the game's and ours, drawn as the game draws them (x2)
@@ -74,7 +74,7 @@ local function save(data, path)
 end
 
 function love.load(args)
-    local out = (args[1] or (HERE .. "/../iconPreview/out")):gsub("[/\\]+$", "")
+    local out = (args[1] or dofile(HERE .. "/../pictures.lua")):gsub("[/\\]+$", "")
     local src = (args[2] or DEFAULT_SRC):gsub("[/\\]+$", "")
     os.execute('mkdir "' .. out:gsub("/", "\\") .. '" 2>nul')
     local lg = love.graphics

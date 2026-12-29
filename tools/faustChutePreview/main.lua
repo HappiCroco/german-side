@@ -3,7 +3,7 @@
 -- zoomed, and the crates on the ground: the game's airdrop crate (cargoCrate) and German supply
 -- crate (supplyCrate), which trade places on the German side (script_costume.lua G.CRATE_DRAW_AS).
 --   lovec tools/faustChutePreview [out folder] [game source folder]
--- Writes faust_chute.png into tools/iconPreview/out.
+-- Writes faust_chute.png (where: tools/pictures.lua).
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local BASE = HERE .. "/../../"
 local DEFAULT_SRC = HERE .. "/../../../../../game-versions/current"
@@ -22,7 +22,7 @@ local function image(path)
 end
 
 function love.load(args)
-    local out = (args[1] or (HERE .. "/../iconPreview/out")):gsub("[/\\]+$", "")
+    local out = (args[1] or dofile(HERE .. "/../pictures.lua")):gsub("[/\\]+$", "")
     local src = (args[2] or DEFAULT_SRC):gsub("[/\\]+$", "")
     os.execute('mkdir "' .. out:gsub("/", "\\") .. '" 2>nul')
     parachute = image(src .. "/sprites/parachute.png")

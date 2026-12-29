@@ -1,7 +1,7 @@
 -- Draws the top of the game's main menu with germanSide's side switch (script_side.lua),
 -- once with each side chosen, using the game's title, fonts and tile icons.
 --   lovec tools/sidePreview [out folder] [game source folder]
--- Writes side_switch.png into tools/iconPreview/out.
+-- Writes side_switch.png (where: tools/pictures.lua).
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local BASE = HERE .. "/../../"
 local DEFAULT_SRC = HERE .. "/../../../../../game-versions/current"
@@ -25,7 +25,7 @@ local function font(src, size)
 end
 
 function love.load(args)
-    local out = (args[1] or (HERE .. "/../iconPreview/out")):gsub("[/\\]+$", "")
+    local out = (args[1] or dofile(HERE .. "/../pictures.lua")):gsub("[/\\]+$", "")
     local src = (args[2] or DEFAULT_SRC):gsub("[/\\]+$", "")
     os.execute('mkdir "' .. out:gsub("/", "\\") .. '" 2>nul')
     nonoFont, bigFont = font(src, 15), font(src, 25)

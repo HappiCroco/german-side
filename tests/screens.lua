@@ -25,6 +25,9 @@ return function(T)
     if (os.getenv("STEPS") or ""):find("pioneers") then T.ORDER[#T.ORDER + 1] = "pioneers" end
     if (os.getenv("STEPS") or ""):find("usside") then T.ORDER[#T.ORDER + 1] = "usside" end
     if (os.getenv("STEPS") or ""):find("grenades") then T.ORDER[#T.ORDER + 1] = "grenades" end
+    if (os.getenv("STEPS") or ""):find("forces") then T.ORDER[#T.ORDER + 1] = "forces" end
+    if (os.getenv("STEPS") or ""):find("stars") then T.ORDER[#T.ORDER + 1] = "stars" end
+    if (os.getenv("STEPS") or ""):find("fields") then T.ORDER[#T.ORDER + 1] = "fields" end
     if (os.getenv("STEPS") or ""):find("hunt") then T.ORDER[#T.ORDER + 1] = "hunt" end
     if (os.getenv("STEPS") or ""):find("longwar") then T.ORDER[#T.ORDER + 1] = "longwar" end
     if (os.getenv("STEPS") or ""):find("ushq") then T.ORDER[#T.ORDER + 1] = "ushq" end
@@ -1559,6 +1562,139 @@ return function(T)
         T.move(640, 600)
         T.frames(8)
         T.shot("volks-tent-moved")
+    end
+
+    -- whose mission it is (script_warForces.lua W.MAIN): the cards, the briefing, two fields, and Berlin's card. STEPS=forces
+    function STEPS.forces()
+        local W, P = germanSide.war, germanSide.warPages
+        pick("german")
+        clickOn("menu_campaign")
+        rested()
+        if P.view ~= "units" then clickOn("menu_back") rested() end
+        clickOn("gsWarUnit_wehr")
+        clickOn("gsWarStart")
+        rested()
+        local war = player.gsWar
+        local function cards(list)
+            for i, c in ipairs(list) do
+                war.offers[i] = W.offer(c[1], war)
+                war.offers[i].level, war.offers[i].forced = c[3], { main = c[2], drop = c[2] == "airborne", scouts = c[2] == "scout" }
+            end
+            war.news = nil
+            T.frames(4)
+        end
+        cards({ { "counter", "airborne", 3 }, { "rearguard", "ranger", 4 }, { "houses", "vg", 2 } })
+        T.shot("forces-cards-1")
+        cards({ { "breakout", "scout", 2 }, { "points", "french", 2 }, { "blitz", "29th", 3 } })
+        T.shot("forces-cards-2")
+        for _, c in ipairs({ { "counter", "airborne" }, { "counter", "vg" }, { "counter", "scout" } }) do
+            cards({ { c[1], c[2], 3 } })
+            clickOn("gsWarTake_1")
+            rested()
+            if c[2] == "airborne" then T.shot("forces-briefing") end
+            for k = 1, 3 do player.bc[k] = { id = 21 } end
+            clickOn("menu_go")
+            T.untilTrue(c[2], 20, function() return player.gameState == 0 end)
+            T.seconds(3)
+            local x, n = 3000, 0
+            for _, d in ipairs(player.deployedTroops) do
+                if d.faction == "axis" then
+                    n = n + 1
+                    d.flagged = 900
+                    if n <= 7 then d.x, d.y, d.targetx, d.targety = x + n * 70, 200 + (n % 3) * 130, x + n * 70, 200 + (n % 3) * 130 end
+                end
+            end
+            player.masterScreenx, player.screenx = x - 400, x - 400
+            T.seconds(0.5)
+            T.shot("forces-field-" .. c[2])
+            war.mission, player.gameState, player.ui_gameStarted, menuPage = nil, 1, 0, 6
+            clearNPCs() -- (as after a mission: the men of the last field stood on the next one)
+            P.show("war")
+            rested()
+        end
+        war.front, war.stand = 332, true
+        W.makeOffers()
+        T.frames(4)
+        T.shot("forces-berlin")
+        war.front, war.stand = 60, nil
+        W.makeOffers()
+    end
+
+    -- three stars for the missions you want (script_warStars.lua). STEPS=stars
+    function STEPS.stars()
+        local W, P = germanSide.war, germanSide.warPages
+        pick("german")
+        clickOn("menu_campaign")
+        rested()
+        if P.view ~= "units" then clickOn("menu_back") rested() end
+        clickOn("gsWarUnit_wehr")
+        clickOn("gsWarStart")
+        rested()
+        player.gsWar.stars, player.gsWar.news = nil, nil
+        T.frames(4)
+        T.shot("stars-missions")
+        clickOn("gsWarStars")
+        rested()
+        T.shot("stars-none")
+        clickOn("gsWarStar_rearguard")
+        clickOn("gsWarStar_rearguard")
+        clickOn("gsWarStar_hold")
+        T.frames(4)
+        T.shot("stars-given")
+        check(player.gsWar.stars.rearguard == 2 and player.gsWar.stars.hold == 1, "two and one")
+        clickOn("menu_back")
+        rested()
+        player.gsWar.news = "Ärmelband Aachen: the front held anyway.\nYou have earned the Ärmelband Ardennen in silver!"
+        T.frames(4)
+        T.shot("stars-news")
+        check(P.view == "war", "back to the missions")
+        player.gsWar.news, player.gsWar.stars = nil, nil
+    end
+
+    -- the three ordinary missions of 2026-12-28 (script_warFields.lua). STEPS=fields
+    function STEPS.fields()
+        local W, P = germanSide.war, germanSide.warPages
+        pick("german")
+        clickOn("menu_campaign")
+        rested()
+        if P.view ~= "units" then clickOn("menu_back") rested() end
+        clickOn("gsWarUnit_wehr")
+        clickOn("gsWarStart")
+        rested()
+        local which = os.getenv("SIX") and tonumber(os.getenv("SIX")) or 0 -- (SIX=1, 2: the second six, script_warFields2.lua)
+        local three = ({ [0] = { "houses", "relief", "guns" }, { "raid", "points", "demo" }, { "escort", "fallback", "hold" } })[which]
+        for i, kind in ipairs(three) do
+            player.gsWar.offers[i] = W.offer(kind, player.gsWar)
+            player.gsWar.offers[i].level = 3
+        end
+        T.frames(4)
+        T.shot("fields-cards" .. which)
+        local keep = player.gsWar.offers
+        local places = { houses = { 1700, 3200 }, relief = { 4060 }, guns = { 2700, 4700 }, raid = { 3700 }, points = { 1700, 4060 }, demo = { 2060, 4500 },
+            escort = { 0, 1700 }, fallback = { 5500, 3600 }, hold = { 3000 } }
+        for i, kind in ipairs(three) do
+            player.gsWar.offers = { keep[1], keep[2], keep[3] }
+            clickOn("gsWarTake_" .. i)
+            rested()
+            for k = 1, 3 do player.bc[k] = { id = 21 } end
+            clickOn("menu_go")
+            T.untilTrue(kind, 20, function() return player.gameState == 0 end)
+            if kind == "relief" then T.seconds(2) T.shot("fields-relief-look") end
+            T.seconds(kind == "guns" and 21 or 4)
+            local m = W.mission()
+            check(m.type == kind, kind .. " runs")
+            for _, d in ipairs(player.deployedTroops) do if d.faction == "axis" then d.flagged = 900 end end
+            for _, v in ipairs(player.deployedVehicles) do v.flagged = 900 end
+            fadeAllRoofs()
+            for k, x in ipairs(places[kind]) do
+                player.masterScreenx, player.screenx = x, x
+                T.seconds(1)
+                T.shot("fields-" .. kind .. k)
+            end
+            player.gsWar.mission, player.gameState, player.ui_gameStarted, menuPage = nil, 1, 0, 6
+            P.show("war")
+            rested()
+        end
     end
 
     -- the Tank Hunt's ambush as it is played (script_warMissions.lua). STEPS=hunt

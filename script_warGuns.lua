@@ -72,13 +72,22 @@ local function fitted(fn, ...) -- fn sees his steps as they are; put back after
 end
 
 local vanillaText = weaponTextSelector
-function weaponTextSelector(...) return fitted(vanillaText, ...) end
+function weaponTextSelector(...)
+    local d = shown()
+    if d and W.gunSteps(d) >= 3 then return "" end -- (nothing better: the game would ask for a fourth gun and stop)
+    return fitted(vanillaText, ...)
+end
 local vanillaMenu = displaySkillMenu
 function displaySkillMenu(...) return fitted(vanillaMenu, ...) end
 local vanillaEngine = buttonEngine
 function buttonEngine(...)
     W.fitPaths()
-    return fitted(vanillaEngine, ...)
+    local d = shown() -- (as fitted does, but calling the game's itself: QuarterMaster's conflict check doesn't see a call through a helper)
+    local real = d and d.weaponUpgrade
+    if d then d.weaponUpgrade = W.gunSteps(d) end
+    local results = { vanillaEngine(...) }
+    if d then d.weaponUpgrade = real end
+    return unpack(results)
 end
 local vanillaSelect = weaponSelectButton
 function weaponSelectButton(...)

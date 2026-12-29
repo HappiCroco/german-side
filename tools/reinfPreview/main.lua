@@ -1,7 +1,7 @@
 -- Draws germanSide's reinforcement bar (script_reinforcements.lua) with the game's icons and
 -- soldier pictures: the group bar, then the job bar of each group, on a battlefield-green strip.
 --   lovec tools/reinfPreview [out folder] [game source folder]
--- Writes reinf_bar.png into tools/iconPreview/out.
+-- Writes reinf_bar.png (where: tools/pictures.lua).
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local BASE = HERE .. "/../../"
 local DEFAULT_SRC = HERE .. "/../../../../../game-versions/current"
@@ -19,7 +19,7 @@ local function image(path)
 end
 
 function love.load(args)
-    local out = (args[1] or (HERE .. "/../iconPreview/out")):gsub("[/\\]+$", "")
+    local out = (args[1] or dofile(HERE .. "/../pictures.lua")):gsub("[/\\]+$", "")
     local src = (args[2] or DEFAULT_SRC):gsub("[/\\]+$", "")
     os.execute('mkdir "' .. out:gsub("/", "\\") .. '" 2>nul')
     for _, n in ipairs({ "spec_rifle", "spec_medic", "spec_engy", "spec_comms", "spec_AT", "spec_gunner", "spec_sniper",

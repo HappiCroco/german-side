@@ -2,7 +2,7 @@
 -- Wehrmacht soldier he is made from, to look at for German Side:  lovec tools/pionierPreview
 -- Boots the unpacked game (<workspace>/game-versions/current, or MNB_VANILLA_DIR) with real drawing
 -- (the headless loader of ../../workspace/mnb-tools/tools/vcBot, its stand-ins put back for graphics),
--- then writes out/pionier.png (git-ignored). Reference only: nothing of the game's art is kept.
+-- then writes pionier.png (where: tools/pictures.lua). Reference only: nothing of the game's art is kept.
 local HERE = love.filesystem.getSource():gsub("[/\\]+$", "")
 local WORKSPACE = HERE:gsub("/GitHub/published/german%-side/tools/pionierPreview$", ""):gsub("\\", "/")
 local VANILLA = os.getenv("MNB_VANILLA_DIR") or (WORKSPACE .. "/game-versions/current")
@@ -89,8 +89,7 @@ for row, kind in ipairs({ "Wehrmacht (the frames he is made from)", "Pionier (ga
     end
 end
 g.setCanvas()
-local dir = HERE .. "/out"
-os.execute('mkdir "' .. dir:gsub("/", "\\") .. '" 2>nul')
+local dir = dofile(HERE .. "/../pictures.lua")
 local out = assert(io.open(dir .. "/pionier.png", "wb"))
 out:write(canvas:newImageData():encode("png"):getString())
 out:close()

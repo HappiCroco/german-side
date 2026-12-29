@@ -2,7 +2,7 @@
 -- so that players "who want to do a bunker line ... have more courage behind it"; first a mock-up, "not actually be part of the code yet"):
 -- a tree for each unit, and the missions page with the points a mission pays. Only pictures: nothing here is in the mod.
 -- Run with the co-op mod's screen test (../../mnb-coop/tests/screentest): MODS=german-side, STEPS=doctrine, STEPS_FILE=<this file>,
--- QM_DUMP=<build.py's folder>, SHOTS_TO=tools/campaignTreePreview/out (git-ignored: the game's art is in them).
+-- QM_DUMP=<build.py's folder>, SHOTS_TO=D:/URB Game Systems/Pictures/german-side (not in git: the game's art is in them).
 return function(T)
     T.ORDER[#T.ORDER + 1] = "doctrine"
     function T.STEPS.doctrine()

@@ -24,6 +24,27 @@ MPs, Panzerfausts), `script_war.lua` `W.NEW_GUNS` (your new men). Tests: `tests/
 
 Nothing is locked: every unit can come on day 1, only the odds change. The difficulty still decides how good a special man is.
 
+## 0. Whose mission it is (2026-12-28, evening; wins over the tables of section 1)
+
+The owner, with all units side by side: "it still feels like we're just engaging mostly 29th and Big Red 1 ... I feel like it should be reorganized." Every mission
+has one **main force** now, named on its card (`script_warForces.lua` `W.MAIN`, the odds in `W.FORCE.main`). Each of yours has its twin over there.
+
+| Main force | Your twin | Day 1-9 | 10-19 | 20-34 | 35-59 | 60+ | What it is |
+|---|---|---|---|---|---|---|---|
+| 29th Division | Wehrmacht | 40% | 36% | 30% | 24% | 20% | The normal fight; in France some bring a third Frenchmen |
+| Big Red One | | 15% | 16% | 18% | 20% | 20% | Better shots, bursts |
+| Replacements | Volksgrenadiers | 15% | 16% | 18% | 20% | 20% | A third more men, poor shots, old rifles |
+| Airborne | Fallschirmjäger | 10% | 11% | 13% | 15% | 15% | Tough, fewer, some always jump where there is room |
+| Rangers | SS | 5% | 7% | 10% | 12% | 15% | A third fewer, all of them Rangers |
+| Scouts | Jäger | 5% | 6% | 8% | 9% | 10% | Fast, some always come from behind |
+| Frenchies | Volkssturm | 10% | 8% | 3% | 0% | 0% | Half more men, half the health; only in France (Replacements elsewhere) |
+
+- A few Rangers or gunners can still be mixed into any of them. MPs guard HQs and bunkers. Commandos stay battle condition 56.
+- The Air Corps (the Luftwaffe's twin) has no mission yet. The owner's idea: a bomber is down, its crew holds out at the wreck, Americans come for them.
+- The nine missions of 2026-12-28 had been left off the lists for extra vehicles, drops and Scouts; they are on them now where it fits.
+- **Berlin** is four blitzes, one after the other: 29th, Big Red One, Rangers, then Airborne with Rangers, gunners and two Shermans (`script_warBerlin.lua`).
+- To try one: `germanSide.war.try(3, "airborne")` on the missions page. Test: `tests/forcesGame`; how hard: `MAIN=ranger PLAY=1 lovec tests/fieldsGame`.
+
 ## 1. Units: how often a mission has them
 
 | Unit | Now | Day 1-9 | 10-19 | 20-34 | 35-59 | 60+ |

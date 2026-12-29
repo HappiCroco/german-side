@@ -1,7 +1,7 @@
 -- Draws germanSide's rank pictures (script_ranks.lua) under the game's US ones they replace,
 -- then the officer ladder (the game's germRank1-11), scaled up.
 --   lovec tools/rankPreview [out folder] [game source folder]
--- Writes ranks_compare.png into tools/iconPreview/out.
+-- Writes ranks_compare.png (where: tools/pictures.lua).
 local HERE = (love.filesystem.getSource():gsub("[/\\]+$", ""))
 local BASE = HERE .. "/../../"
 local DEFAULT_SRC = HERE .. "/../../../../../game-versions/current"
@@ -19,7 +19,7 @@ local function image(path)
 end
 
 function love.load(args)
-    local out = (args[1] or (HERE .. "/../iconPreview/out")):gsub("[/\\]+$", "")
+    local out = (args[1] or dofile(HERE .. "/../pictures.lua")):gsub("[/\\]+$", "")
     local src = (args[2] or DEFAULT_SRC):gsub("[/\\]+$", "")
     os.execute('mkdir "' .. out:gsub("/", "\\") .. '" 2>nul')
     local us = {}

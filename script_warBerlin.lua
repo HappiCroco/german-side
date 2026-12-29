@@ -2,7 +2,7 @@
 -- germanSide: the last stand in Berlin, what the war's cuff titles do, and a command ability given back
 -- (owner, 2026-12-28: "do the last stand", "a ribbon that increases the odds", "the rank should reset so that the command
 -- abilities reset", the ribbons stay)
--- 1. The front at Berlin is no longer the end: one battle is left, no other cards and no day to wait (gsWar.stand). Won,
+-- 1. The front at Berlin is no longer the end: one battle of four blitzes is left, no other cards and no day to wait (gsWar.stand). Won,
 --    the Americans are thrown back to the Rhine and the war goes on. Lost, the war is over: the same unit starts again with a
 --    new commander and new men, and keeps its ribbons (script_war.lua W.again).
 -- 2. Ärmelband Berlin: the tier of an ability on offer is rolled with a ten-sided die, 9 and 10 raise it; +1, +2, +3.
@@ -16,10 +16,25 @@ local G = germanSide
 local W, C, P = G.war, G.coopWar, G.warPages
 
 -- map: the Elbe's last (at 333 the game itself ends a war); back: where the front stands after a win
-W.BERLIN = { map = 331, back = 170, shermans = { 0.35, 0.7 }, from = 5200 }
-W.TYPES.berlin = { name = "LAST STAND", levels = { 5, 6 }, us = 26, friends = 8, friend = "volks", len = 9000, front = -20, hold = true, at = 1500,
-    group = 5, shermans = 2, more = { [120] = 4 }, win = "Back to the Rhine",
-    what = "The Americans are in Berlin. Hold the last street until every one of them is down or has run." }
+-- Four blitzes since 2026-12-28 (owner: "Berlin needs to be more challenging ... think of 4 blitzes worth of units in classic mode. The first one could
+-- be 29th, the second could be the big red one, and the third could be Rangers"); until then 35 or so in groups of five. The fourth is everything
+-- they have left. A blitz comes in surges, `every` seconds apart; the next one `rest` seconds after it is beaten, or `most` seconds after its last men.
+W.BERLIN = { map = 331, back = 170, from = 5200, first = 15, surge = 5, every = 11, rest = 20, most = 80, comrades = 5,
+    blitzes = {
+        { main = "29th", share = 0.30, words = "First blitz: the 29th Division!" },
+        { main = "bro", share = 0.26, shermans = 1, words = "Second blitz: the Big Red One, and a Sherman!" },
+        { main = "ranger", share = 0.19, words = "Third blitz: Rangers!" },
+        { main = "airborne", units = { "ranger", "gunner" }, share = 0.25, shermans = 2, words = "Last blitz: everything they have left!" },
+    } }
+W.TYPES.berlin = { name = "LAST STAND", levels = { 5, 6 }, us = 50, friends = 10, friend = "volks", len = 9000, front = -20, hold = true, at = 1500,
+    blitzes = true, shermans = 3, win = "Back to the Rhine",
+    what = "The Americans are in Berlin. Four blitzes, one after the other. Hold the last street until every one of them is down or has run." }
+
+-- whose blitz it is (script_warForces.lua W.force): m.act
+function W.berlinForce(m)
+    local b = W.BERLIN.blitzes[m.act or 1]
+    return { main = b.main, units = b.units or {} }
+end
 
 local LAST = W.END - 1
 local function coop() return G.coopProfileOpen and G.coopProfileOpen() == "campaign" end
@@ -126,25 +141,69 @@ function W.setField(m, ...)
     return unpack(results)
 end
 
--- their two tanks come down the street once a third and two thirds of the groups are out
+local function sherman(m, k)
+    local before = #player.deployedVehicles
+    spawnPanzer()
+    local v = #player.deployedVehicles > before and player.deployedVehicles[#player.deployedVehicles]
+    if v then
+        v.x, v.y, v.operationalTimer = W.BERLIN.from + (k - 1) * 350, k % 2 == 1 and 300 or 440, 1200
+        v.targetx, v.targety = v.x, v.y
+    end
+    m.tanks[#m.tanks + 1] = v and v.id or 0
+end
+
+-- between two blitzes: a few more of ours, and before the last one a Panzerfaust for whoever has none
+local function breathe(m)
+    local B, squad = W.BERLIN, W.squad()
+    for i = 1, B.comrades do W.friend(m.friend, 900 + randNbr(120), 60 + i * 100) end -- (close behind the trench: from the edge of the field they needed half a minute)
+    local fausts = m.act == #B.blitzes - 1
+    if fausts then
+        for _, d in ipairs(squad) do if d.dead ~= 1 and (tonumber(d.health) or 0) > 10 and (tonumber(d.lootFaust) or 0) == 0 then d.lootFaust = 1 end end
+    end
+    anounceStuff(B.rest .. " seconds! " .. B.comrades .. " more men are coming up" .. (fausts and ", with Panzerfausts" or ""))
+end
+
+-- how many of them come now (script_war.lua W.second, once a second). all: the card's number; m.came: so many are out, m.actMen, m.actCame: of this
+-- blitz; m.lastWave: which surge was the last
+function W.blitz(m, all, fighting)
+    local B = W.BERLIN
+    local function begin(act)
+        local before, share = 0, 0
+        for i = 1, act - 1 do share = share + B.blitzes[i].share end
+        before = math.floor(all * share + 0.5)
+        m.act, m.actCame, m.dressed, m.special, m.restUntil, m.nextSurge = act, 0, 0, {}, nil, m.clock
+        m.actMen = act == #B.blitzes and all - before or math.floor(all * (share + B.blitzes[act].share) + 0.5) - before
+        for k = 1, B.blitzes[act].shermans or 0 do sherman(m, k) end
+        anounceStuff(B.blitzes[act].words)
+    end
+    m.tanks = type(m.tanks) == "table" and m.tanks or {}
+    if not m.act then
+        if m.clock < B.first then return 0 end
+        begin(1)
+    elseif m.actCame >= m.actMen then
+        if m.restUntil then
+            if m.clock < m.restUntil then return 0 end
+            begin(m.act + 1)
+        else
+            if fighting <= 2 or m.clock - (m.sent or 0) >= B.most then
+                m.restUntil = m.clock + B.rest
+                breathe(m)
+            end
+            return 0
+        end
+    end
+    if m.clock < m.nextSurge then return 0 end
+    local n = math.min(B.surge, m.actMen - m.actCame)
+    m.actCame, m.came, m.nextSurge = m.actCame + n, (m.came or 0) + n, m.clock + B.every
+    if m.act == #B.blitzes and m.actCame >= m.actMen then m.lastWave = m.waves + 1 end
+    return n
+end
+
+-- their tanks come down the street
 local plainSecond = W.second
 function W.second(m, ...)
     local results = { plainSecond(m, ...) }
-    if m.type ~= "berlin" or m.done or m.failed then return unpack(results) end
-    local B, waves = W.BERLIN, math.max(1, math.ceil(W.holding(m) / W.TYPES.berlin.group))
-    m.tanks = type(m.tanks) == "table" and m.tanks or {}
-    local n = #m.tanks + 1
-    if B.shermans[n] and m.waves >= waves * B.shermans[n] then
-        local before = #player.deployedVehicles
-        spawnPanzer()
-        local v = #player.deployedVehicles > before and player.deployedVehicles[#player.deployedVehicles]
-        if v then
-            v.x, v.y, v.operationalTimer = B.from, 360, 1200
-            v.targetx, v.targety = v.x, v.y
-            anounceStuff("A Sherman is coming down the street!")
-        end
-        m.tanks[n] = v and v.id or 0
-    end
+    if m.type ~= "berlin" or m.done or m.failed or type(m.tanks) ~= "table" then return unpack(results) end
     for _, v in ipairs(player.deployedVehicles) do
         for _, id in ipairs(m.tanks) do
             if v.id == id and v.dead ~= 1 and math.abs((v.targetx or v.x) - v.x) < 15 then v.targetx = math.max(W.TYPES.berlin.at + 700, v.x - 450) end
@@ -304,7 +363,7 @@ function P.lastStand(x, y, w, h)
     UI.panel(x, y, w, h, { 26, 28, 27, 246 })
     UI.fade(x + 2, y + 2, w - 4, 130, { 99, 23, 20 }, 150)
     UI.text("THE FRONT IS IN BERLIN", x + 30, y + 26, w - 60, UI.font(36), { 247, 245, 238 })
-    UI.text("One battle is left. There are no other missions and no time to wait.", x + 30, y + 78, w - 60, UI.font(18, true), UI.cream)
+    UI.text("One battle is left: four blitzes, one after the other. There are no other missions and no time to wait.", x + 30, y + 78, w - 60, UI.font(18, true), UI.cream)
     local row = y + 150
     for _, r in ipairs({
         { "WIN", "They are thrown back to the Rhine. Your war goes on, with everything you have." },
