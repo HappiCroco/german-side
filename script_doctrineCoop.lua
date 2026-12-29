@@ -111,6 +111,19 @@ end
 local plainEach = Doc.each
 function Doc.each(fn) if Doc.coop() then return Co.turns(fn) end return plainEach(fn) end
 
+-- SQUAD LEADER: the officers of every player who has the step. "Everybody near your officer" is everybody, teammates' men too (owner, 2026-12-29);
+-- a man near two of them is led once
+function Doc.leaders()
+    local out = {}
+    for _, d in ipairs(player.deployedTroops) do
+        if d.faction == "allied" and d.playerControlled == 1 and d.spec == "officer" and d.dead ~= 1 and (tonumber(d.health) or 0) > 10 then
+            local seat = Co.seatOf(d)
+            if entry(seat) and Co.with(seat, W.knows, "SQUAD LEADER") then out[#out + 1] = d end
+        end
+    end
+    return out
+end
+
 -- what is said in his turn is for him alone
 local plainSay = anounceStuff
 function anounceStuff(words, ...)

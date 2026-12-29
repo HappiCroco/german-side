@@ -531,7 +531,8 @@ local function buff(d, rapid, led, m)
 end
 local function buffAll(rapid)
     local men, officers, m = squad(), {}, W.mission()
-    if W.knows("SQUAD LEADER") then
+    if Doc.leaders and Doc.coop() then officers = Doc.leaders() -- (co-op: any player's, for everybody's men: script_doctrineCoop.lua)
+    elseif W.knows("SQUAD LEADER") then
         for _, d in ipairs(men) do if d.spec == "officer" and (tonumber(d.health) or 0) > 10 then officers[#officers + 1] = d end end
     end
     for _, d in ipairs(men) do
