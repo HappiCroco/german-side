@@ -88,7 +88,7 @@ function love.load()
                     d.momentum, d.gsEliteRolled, d.shots = tonumber(os.getenv("MOMENTUM")) or 60, true, 0
                     them[#them + 1] = d
                 end
-                G.sendSpecialists(plain, 0)
+                G.sendSpecialists(plain)
                 for _, d in ipairs(mine) do if d.mortar == nil then d.mortar = 0 end end
                 for _, d in ipairs(them) do if d.gsRole == "mortar" and d.mortar == 0 then d.mortar = 3 end end
             end

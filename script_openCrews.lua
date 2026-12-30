@@ -27,6 +27,7 @@ end
 -- the enemy's M10 or Greyhound, in the fight: "m10", "greyHound" or nil
 function G.openTopped(v)
     if type(v) ~= "table" or v.faction ~= "axis" or v.gsReal or not (G.active and G.active()) then return nil end
+    if v.gsClosed then return nil end -- (a Stuart: script_warAllies.lua)
     if (tonumber(v.health) or 0) <= 0 or (tonumber(v.dead) or 0) ~= 0 then return nil end
     return G.OPEN_TOPPED[v.gsRealTag or v.tag] -- (gsRealTag: in the middle of a burst, script_vehicleWeapons.lua)
 end

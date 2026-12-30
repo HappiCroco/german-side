@@ -8,9 +8,10 @@
 -- 2. The mortarman stays MORTAR.place px from your line and fires as the game lets an attacker with a mortar: at men he can't
 --    see too, 400 to 1000 px away, never from under a roof, a net or a tree. Never at one in or by a hedge or a bush whom nobody
 --    sees (script_build.lua G.mortarTarget). 3 shells, and 3 more with every wave.
--- 3. The radio operator: the planes and shells a big army of yours brings (script_crowd.lua) come through him. The wave gives
---    him its calls; he makes them one by one, standing still with the handset for RADIO_OP.call seconds each. Pin him and he
---    has to start again; kill or take him and there are none until the next one comes, RADIO_OP.again waves later at the soonest.
+-- 3. The radio operator, whatever the size of your army (from wave RADIO_OP.from): the same planes and shells that a big army brings
+--    (script_crowd.lua G.CROWD_CALLS), but his own and besides those (owner, 2026-12-30: "extra calls that should not count towards the
+--    max calls"): one a wave, two from wave RADIO_OP.twice. He makes them one by one, standing still with the handset for RADIO_OP.call seconds
+--    each. Pin him and he has to start again; kill or take him and there are none until the next one comes, RADIO_OP.again waves later at the soonest.
 -- Host only in co-op, and never copied there (coopSide: script_usOfficers.lua G.sendIntel).
 -- =========================================================
 germanSide = germanSide or {}
@@ -21,7 +22,7 @@ G.MEDIC = { from = 10, chance = 40, see = 700, yours = 150, reach = 30, tend = 5
 -- oneIn: each rifleman who arrives (owner, 2026-12-27: "like 1 in 1,000 because he is pretty oppressive ... 3 potential
 -- moments of insta-killing a soldier"; until then 30% a wave, so one was nearly always there)
 G.MORTARMAN = { from = 15, oneIn = 1000, place = 750, slack = 200 }
-G.RADIO_OP = { place = 900, slack = 250, reach = 1350, first = 3, gap = 12, call = 4, most = 3, again = 2 }
+G.RADIO_OP = { place = 900, slack = 250, reach = 1350, first = 3, gap = 12, call = 4, from = 20, twice = 100, again = 2 }
 
 local function on()
     if not (G.active and G.active() and type(player) == "table" and player.gameType == 1 and player.mnb2SubGame ~= 8
@@ -110,30 +111,30 @@ local function radioman()
     for _, d in ipairs(G.roleMen("radio")) do if not d.gsPostX then return d end end
 end
 
--- n calls for the radio operator: the one who is there, or a new one out of `men`. Returns him, or nil
+-- n calls for the radio operator: the one who is there (what he didn't get to last wave doesn't add up), or a new one out of `men`. Returns him, or nil
 function G.giveCalls(n, men)
     if n <= 0 then return nil end
     local R, wave = G.RADIO_OP, tonumber(player.currentWave) or 0
     local man = radioman()
     if man then
-        man.gsCalls = math.min(R.most, (tonumber(man.gsCalls) or 0) + n)
+        man.gsCalls = math.max(n, tonumber(man.gsCalls) or 0)
         return man
     end
     local down = tonumber(player.gsRadioDown)
     if down and wave >= down and wave - down < R.again then return nil end
     man = take(men or {}) or spawnOne()
     if not man then return nil end
-    G.makeRadioman(man, math.min(R.most, n))
+    G.makeRadioman(man, n)
     player.gsRadioUp = true
     return man
 end
 
--- with a wave: `men` are its plain riflemen, `calls` how many calls your army has earned
-function G.sendSpecialists(men, calls)
-    local wave = tonumber(player.currentWave) or 0
+-- with a wave: `men` are its plain riflemen
+function G.sendSpecialists(men)
+    local wave, R = tonumber(player.currentWave) or 0, G.RADIO_OP
     if player.gsRadioUp and not radioman() then player.gsRadioUp, player.gsRadioDown = nil, wave end
     if (tonumber(player.gsRadioDown) or 0) > wave then player.gsRadioDown = nil end -- (a new match)
-    local sent = { radio = G.giveCalls(calls or 0, men) }
+    local sent = { radio = G.giveCalls(wave < R.from and 0 or wave < R.twice and 1 or 2, men) }
     local most = wave >= G.MEN.second and 2 or 1
     if wave >= G.MEDIC.from and #men >= 3 and #G.roleMen("medic") < most and randNbr(100) <= G.MEDIC.chance then
         sent.medic = take(men)
@@ -155,11 +156,10 @@ function spawnMNB2Wave(...)
     if not on() then return vanillaSpawnWave(...) end
     local before = {}
     for _, d in ipairs(player.deployedTroops) do before[d] = true end
-    G.callsWanted = 0
     local results = { vanillaSpawnWave(...) }
     local men = {}
     for _, d in ipairs(player.deployedTroops) do if not before[d] and plain(d) then men[#men + 1] = d end end
-    G.sendSpecialists(men, G.callsWanted)
+    G.sendSpecialists(men)
     return unpack(results)
 end
 

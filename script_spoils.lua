@@ -12,7 +12,7 @@
 --    keeping to cover after it) gives himself up when one of your men reaches him
 --    (SPOILS.captureRange px; a Feldgendarm twice that): "Hände hoch!", he leaves the field (the way the game takes a
 --    man off at the left edge) and you get +2 TP. A wounded American (1-10 health) is taken the
---    same way ("Gefangen!"). (Vehicles take none: the 251 did for a day,
+--    same way ("Gefangen!"). The Volkssturm take nobody (SPOILS.noPrisoners). (Vehicles take none: the 251 did for a day,
 --    owner 2026-12-18: it pulls your spawn forward into the enemy, "the truck should not have
 --    the ability to capture soldiers".)
 -- Not in trench mode, which has its own rules.
@@ -26,7 +26,10 @@ local G = germanSide
 -- captureTp: the same for every prisoner (owner, 2026-12-26: "I kind of wish that the 2TP was more consistent"; it was 1, and 2 for a
 -- medic, mortarman or radio operator, who look like anybody in a crowd). Only the intelligence officer is worth more (G.INTEL.tp).
 G.SPOILS = { beuteChance = 10, beuteTp = 1, beuteLife = 120, captureRange = 50, captureTp = 2,
-    feldCaptureX = 2 } -- the Feldgendarmerie are military police: twice the reach (owner, 2026-12-17)
+    feldCaptureX = 2, -- the Feldgendarmerie are military police: twice the reach (owner, 2026-12-17)
+    mates = 0.5, -- co-op: each teammate's share of a prisoner (2 TP for the captor's player, 1 for the others; owner, 2026-12-30). A crate is the finder's alone
+    -- who takes none (owner, 2026-12-29: "they're not military"). Any other man beside them still takes him
+    noPrisoners = { volks = true } }
 G.BEUTE = "Beute"
 
 local function on()
@@ -39,6 +42,24 @@ end
 
 local function tp(n)
     if type(giveTp) == "function" then giveTp(n) elseif type(player.tp) == "number" then player.tp = player.tp + n end
+end
+
+-- What one man earns (a prisoner, a crate): in co-op n TP for the player he belongs to and `others` for each teammate (the game's giveTp pays every player
+-- in full). mnb_coop's wallet.giveOne, from Co-op 1.21.2 on; an older one, or alone: as ever
+local function earn(d, n, others)
+    local coop = rawget(_G, "mnbCoop")
+    local w = type(coop) == "table" and coop.wallet
+    if type(w) == "table" and type(w.giveOne) == "function" and w.active() then return w.giveOne(G.seatOf(d) or 1, n, others) end
+    return tp(n)
+end
+
+-- the player a man belongs to in co-op Classic (his seat), nil if nobody's or alone
+function G.seatOf(d)
+    local coop = rawget(_G, "mnbCoop")
+    local squad = type(coop) == "table" and coop.squad
+    if type(squad) ~= "table" or type(squad.ownerOf) ~= "function" then return nil end
+    local ok, seat = pcall(squad.ownerOf, d)
+    return ok and tonumber(seat) or nil
 end
 
 local function sound(name)
@@ -81,7 +102,7 @@ end
 local vanillaApplyLoot = applyLoot
 function applyLoot(dude, loot, ...)
     if loot == G.BEUTE then
-        tp(G.SPOILS.beuteTp)
+        earn(dude, G.SPOILS.beuteTp)
         if floatyText then floatyText(dude, "+" .. G.SPOILS.beuteTp .. " TP") end
         sound("buffSoundTPCashed")
         return
@@ -129,7 +150,7 @@ function G.capture(captor, american)
         floatyText(captor, wounded and "Gefangen!" or "Hände hoch!")
         floatyText(american, "+" .. worth .. " TP")
     end
-    tp(worth)
+    earn(captor, worth, math.floor(worth * G.SPOILS.mates))
     sound("buffSoundTPCashed")
     -- off the field, the way the game takes a man off at the left edge (tacDraw)
     american.x, american.y = 10000, 10000
@@ -144,15 +165,22 @@ function G.checkCaptures()
         if a.faction == "axis" and a.dead == 0 and (tonumber(a.health) or 0) > 0 and not a.gsCaptured then
             if a.gsRout then a.gsBroken = true end
             if G.broken(a) or G.wounded(a) then
-                local captor
+                local captor, civilian
                 for _, d in ipairs(troops) do
                     if ours(d) and d.dead == 0 and (tonumber(d.health) or 0) > 10 and distanceCheck2(d, a)
                         < G.SPOILS.captureRange * (d.gsGroup == "feld" and G.SPOILS.feldCaptureX or 1) then
-                        captor = d
-                        break
+                        if not G.SPOILS.noPrisoners[d.gsGroup or ""] then
+                            captor = d
+                            break
+                        end
+                        civilian = d
                     end
                 end
-                if captor then G.capture(captor, a) end
+                if captor then G.capture(captor, a)
+                elseif civilian and not a.gsRefused then -- (said once for each American)
+                    a.gsRefused = true
+                    if floatyText then floatyText(civilian, "I'm no soldier, I can't take prisoners!") end
+                end
             end
         end
     end

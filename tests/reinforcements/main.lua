@@ -109,18 +109,25 @@ function love.load()
     d, n = buy("volks", "rifle")
     check(n == 3 and player.tp == 10 and d.maxHealth == 25 and d.morale == 25 and d.gsGroup == "volks", "3 Volkssturm for 2 TP: 25 health")
     check(d.lootFaust == 1, "the Volkssturm man you bought carries a Panzerfaust")
-    -- his free men: 25% each (over many squads)
-    local withFaust, free = 0, 0
+    -- a second one with a squad in twenty, never a third (over many squads)
+    local squads = { 0, 0, 0 }
     for _ = 1, 400 do
         player.tp = 20
-        local before = #player.deployedTroops
+        local before, n = #player.deployedTroops, 0
         buy("volks", "rifle")
-        for i = before + 2, #player.deployedTroops do
-            free = free + 1
-            if player.deployedTroops[i].lootFaust == 1 then withFaust = withFaust + 1 end
-        end
+        for i = before + 1, #player.deployedTroops do if player.deployedTroops[i].lootFaust == 1 then n = n + 1 end end
+        squads[n] = squads[n] + 1
     end
-    check(withFaust / free > 0.2 and withFaust / free < 0.3, "a free Volkssturm man: a Panzerfaust 25% of the time: " .. withFaust / free)
+    check(squads[1] + squads[2] == 400 and squads[3] == 0 and squads[2] >= 6 and squads[2] <= 38, "Panzerfausts of 400 squads: " .. squads[1] .. " with one, " .. squads[2] .. " with two, " .. squads[3] .. " with three")
+    local faustRoll = randNbr
+    for _, c in ipairs({ { 5, 1 }, { 6, nil } }) do
+        randNbr = function(n) return n == 100 and c[1] or faustRoll(n) end
+        local four = { {}, {}, {}, {} }
+        G.maybeFaust("volks", four)
+        check(four[1].lootFaust == c[2] and not four[2].lootFaust, "a roll of " .. c[1] .. ": " .. tostring(four[1].lootFaust))
+        G.maybeFaust("wehr", four)
+    end
+    randNbr = faustRoll
     d = buy("wehr", "rifle")
     check(not d.lootFaust, "no Panzerfaust for other groups")
     player.tp = 10
@@ -251,7 +258,7 @@ function love.load()
     for job, tp in pairs(game) do
         check(G.price("wehr", job) == tp, "a Wehrmacht " .. job .. ": " .. tp .. " TP, got " .. G.price("wehr", job))
     end
-    -- the other groups at their old prices (the Volkssturm no cheaper than the Wehrmacht)
+    -- the other groups at their old prices
     local groupTP = { wehr = 2, volks = 2, vg = 3, luft = 3, feld = 4, jager = 4, fj = 5, brand = 6, ss = 7 }
     for id, tp in pairs(groupTP) do check(G.GROUP[id].cost == tp, id .. ": " .. tp .. " TP") end
     check(G.GROUP.wehr.men == 3, "a Wehrmacht squad is 3 men")

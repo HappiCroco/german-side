@@ -97,6 +97,7 @@ function love.load()
         local H = W.ALLY.heart
         H.start, H.loss, H.skill, H.dice, H.low, W.MAIN.canadian.pin = 0, 0, 0, 1, 0, 30
     end
+    if os.getenv("BARRAGE") == "0" then W.ALLY.guns.times = {} end -- (MAIN=british BARRAGE=0: their officer calls smoke only, nearly as they were in 0.31.0)
     -- what blasts did to your men, and how many shells the battery sent (GUNS="gap wide tight closer": other numbers for it, to compare)
     local blast = { hurt = 0, down = 0, shells = 0 }
     if os.getenv("PLAY") then
@@ -171,7 +172,7 @@ function love.load()
         end
         local won = menuPage == 4 and "won" or menuPage == 5 and "lost" or "NOT OVER"
         say(("  %s, %s on %s: %s after %d s, %d of 6 up, %d Americans at the start%s"):format(kind, unit, W.LEVELS[level].name, won, s, standingMen(), start,
-            kind == "relief" and ", saved " .. tostring(m.saved) or kind == "houses" and ", houses " .. tostring(m.taken) or ", silent " .. tostring(m.silent)) .. (kind == "guns" and (", %d shells, %d men down by blasts"):format(blast.shells, blast.down) or "") .. (won == "lost" and "; " .. table.concat(said, "|", math.max(1, #said - 2)) or ""))
+            kind == "relief" and ", saved " .. tostring(m.saved) or kind == "houses" and ", houses " .. tostring(m.taken) or ", silent " .. tostring(m.silent)) .. ((kind == "guns" or m.brit) and (", %d shells, %d men down by blasts"):format(blast.shells, blast.down) .. (m.brit and (m.brit.lost and ", officer dead" or ", officer up") or "") or "") .. (won == "lost" and "; " .. table.concat(said, "|", math.max(1, #said - 2)) or ""))
         return won, s
     end
     if os.getenv("BENCH") then -- (BENCH=1: what a frame's thinking costs with so many soldiers in a fight, no drawing; then the most a co-op card brings)

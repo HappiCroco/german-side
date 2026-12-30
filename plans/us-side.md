@@ -176,7 +176,7 @@ Agreed: medic, mortarman, radio operator. (The flamethrower man of the first dra
 |---|---|---|---|
 | **Medic** | Goes to wounded Americans and puts them back on their feet | 10 | Shoot him first, or take the wounded man prisoner before he gets there |
 | **Mortarman** | Shells men he can't see, from 400 to 1000 px. A hit kills, but most shells miss. One at a time, two at most | 15 | He stays back and can't fire from under cover, so go and get him, or shell him |
-| **Radio operator** | The planes and shells against a big army come through him. He carries a radio on his back | whenever a big army brings calls | Kill him and the calls stop until another one comes |
+| **Radio operator** | Calls planes and shells of his own, besides those a big army brings (through him until 2026-12-30). He carries a radio on his back | from wave 20, one call a wave, two from wave 100 | Kill him and his calls stop until another one comes |
 
 They are part of the crowd, not on top of it. A captured specialist is worth 2 TP, like every prisoner since 2026-12-26.
 

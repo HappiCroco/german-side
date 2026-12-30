@@ -3,7 +3,9 @@
 -- regiments on the US side. Maybe even bring on the British and the fucking Canadians ... I just want more units to add more spiciness, maybe more
 -- vehicles ... Instead of trying to squeeze with what we have"). Each is a mission's main force like the others (script_warForces.lua W.MAIN: on the card,
 -- in the briefing, never locked), and each does one thing nobody else does, said out loud when it happens:
---   british    lay smoke in front of them, again and again, and are hard to pin. A Firefly comes with them (a light Stuart in the first days)
+--   british    the set-piece attack (owner, 2026-12-29: "awesome go ahead"): one shell to find the range, smoke, a barrage that walks to where you stood, then
+--              the men behind it. Their officer runs all of it, and while he stands they are hard to pin: kill him and it is over (W.ALLY.guns). A Firefly
+--              comes with them (a light Stuart in the first days)
 --   canadian   the nearest of them charge, all at once, every minute; and Urb's idea (the game's author, 2026-12-30: "Canadian have higher morale than normal troops
 --              but it also take longer for their morale to build up ... if they are outnumbered [a bonus] ... roll two pin dices, if you succeed one of the two then no pin
 --              ... casualties affect them more ... since Canadians are tight"): W.ALLY.heart
@@ -23,7 +25,7 @@ W.SPECIAL.armored = { skill = 4, health = 10 }
 -- first, later: what drives in with them for certain, until day 19 and from day 20 on
 W.MAIN.british = { card = "BRITISH", enemy = "British infantry", kind = "british", worth = 0.2, least = 0.4, kit = true, name = "British rifleman", pin = 45, one = "Tommy", many = "British", land = "British",
     guns = { "springfield", "springfield", "springfield", "springfield", "sten", "sten", "stenMKVI", "bren" }, first = { "stuart" }, later = { "firefly" }, not_ = NOT_IN_LORRIES,
-    talk = "The enemy is British today: they come behind smoke, and it takes a lot to pin them." }
+    talk = "The enemy is British today: their officer calls down smoke and shells, and the men come in behind them. Get him, and it stops." }
 W.MAIN.canadian = { card = "CANADIANS", enemy = "Canadian infantry", kind = "canadian", worth = 0.25, least = 0.4, kit = true, name = "Canadian rifleman", pin = 0, one = "Canadian", many = "Canadians", land = "Canadian",
     guns = { "springfield", "springfield", "springfield", "sten", "sten", "stenMKVI", "bren", "bren" }, not_ = NOT_IN_LORRIES,
     talk = "The enemy is Canadian today: they charge, and fire hardly keeps them down. But they are close, and every man they lose shakes the others." }
@@ -45,12 +47,14 @@ B.which = { { 0, 0, 0, 0, 0, 0, 0, 0, 0 }, { 25, 25, 10, 0, 0, 25, 15, 0, 0 }, {
 B.riders = 4 -- men in a half-track: out of the card's number
 -- one that is another machine underneath: how much of its health, and what it is called
 W.MACHINES = {
-    stuart = { spawn = "spawnPuma", look = "stuart", name = "Stuart", health = 1.3, armor = 1 },
+    -- (armor is the game's class of machine, 2 = a tank, not how thick it is: with 3, as it had until 0.32.0, turretManned says no and it never fired a shot.
+    -- closed: no crew to shoot in an open turret, no Scouts riding on its hull, as on the armoured car underneath)
+    stuart = { spawn = "spawnPuma", look = "stuart", name = "Stuart", health = 1.5, armor = 0, closed = true },
     firefly = { spawn = "spawnPanther", look = "gsFirefly", name = "Sherman Firefly", health = 0.65, armor = 0 }, -- (its gun is the Panther's equal, its armour is not)
     halftrack = { spawn = "spawnSdkfz", name = "half-track" },
     m16 = { spawn = "spawnFlakPanzer", name = "M16" },
 }
-for kind, M in pairs(W.MACHINES) do W.vehicleName(kind, M.name, M.spawn) end
+for kind, M in pairs(W.MACHINES) do W.vehicleName(kind, kind == "firefly" and "Firefly" or M.name, M.spawn) end -- (the whole name ran into the briefing's next line)
 function W.dressMachine(v, kind, riders, m)
     local M = W.MACHINES[kind]
     if not M then return end
@@ -59,6 +63,7 @@ function W.dressMachine(v, kind, riders, m)
         v.maxHealth = math.floor((tonumber(v.maxHealth) or tonumber(v.health) or 300) * M.health)
         v.health, v.armor = v.maxHealth, (tonumber(v.armor) or 0) + M.armor
     end
+    if M.closed then v.gsClosed, v.driver = true, 0 end -- (the game's Puma drives without one: that seat is the four on its hull, pumaDrop)
     if kind == "halftrack" then
         v.passengers = {}
         for k = 1, riders or 0 do v.passengers[k] = 1 end
@@ -97,6 +102,12 @@ end
 -- ---------------------------------------------------------------- what they do
 W.ALLY = {
     smoke = { first = 35, every = 55, near = 1300, ahead = 260 },
+    -- The British officer's barrage, in place of every second smoke. times, shells: by the level, none on EASY. The first round falls ranging px in front of you, the
+    -- others warn seconds later, one every beat seconds from walk[1] px before the place you stood at to walk[2] behind it, up to wide px beside. least: not when
+    -- they are this near themselves. till: he lies pinned that long, and it is called off. men: so many follow. behind, close: how far he keeps behind his
+    -- foremost man, and from you. held: no more than that where you must stay in a trench (a squad that never moved lost 2.4 men a fight to it there, 0.4 elsewhere)
+    guns = { times = { 0, 1, 2, 2, 3, 3 }, held = 1, shells = { 0, 4, 4, 5, 5, 6 }, least = 480, ranging = 260, warn = 11, beat = 2, walk = { 240, -80 }, wide = 90, till = 35, men = 6,
+        behind = 150, close = 500, wait = 15 }, -- (wait: pinned or out of reach when he is due, he may still do it for so many seconds)
     charge = { first = 40, every = 60, men = 5, near = 1000, last = 11, faster = 1.35 },
     -- The Canadians' morale. In a campaign mission an American's never moves (50 all the time, and a near miss pins him if a d100 comes above it). Theirs starts
     -- higher, falls by loss for each of them who dies within reach px, never under least, and climbs back by 1 every slow seconds, quiet seconds after the last loss.
@@ -134,15 +145,121 @@ local function up(f)
 end
 
 local DO = {}
+local function onField(y) return math.max(40, math.min(680, y)) end
+local function byId(id) for _, d in ipairs(player.deployedTroops) do if d.id == id then return d end end end
+local function guided(d) return d.gsGuardX or d.gsSafe end -- (he guards a place)
+
+-- The one who runs it: an officer who is there already, or one of the men nearest to you; one with a post only if there is nobody else. One in a mission
+local function leader(men, foes)
+    local list = {}
+    for _, f in ipairs(foes) do
+        if f.gsArmy == "british" and not f.gsSafe and (tonumber(f.retreating) or 0) ~= 1 then
+            if f.tag == "officer" and not guided(f) then return f end
+            local _, _, far = closest(men, { f })
+            list[#list + 1] = { f, (far or 0) + (guided(f) and 100000 or 0) }
+        end
+    end
+    if #list == 0 then return end -- (none of them has come yet)
+    table.sort(list, function(a, b) return a[2] < b[2] end)
+    for i = math.min(3, #list), #list do if W.makeOfficer(list[i][1]) then return list[i][1] end end -- (not the very first of them)
+    for i = 1, math.min(2, #list) do if W.makeOfficer(list[i][1]) then return list[i][1] end end
+end
+
+local function layShells(m, B, S, o, men, foes)
+    local g = B.fire
+    o.flagged = math.max(tonumber(o.flagged) or 0, 4) -- (he has to stand up and look: you see him)
+    o.targetx, o.targety = o.x, o.y
+    if m.clock > g.at + S.till and g.sent < g.n then B.fire = nil return end
+    if m.clock == g.at + 5 then
+        for _, dy in ipairs({ -110, 0, 110 }) do G.doctrineKit.smoke(g.x + g.way * (S.walk[1] + 160), onField(g.y + dy)) end
+    end
+    if g.sent < g.n then
+        if m.clock < (g.last and g.last + S.beat or g.at + S.warn) or (tonumber(o.pinned) or 0) ~= 0 then return end -- (pinned, he can't call them: they wait)
+        if g.sent == 0 then floatyText(o, "Fire for effect!") end
+        germanArtyFire(g.x + g.way * (S.walk[1] + (S.walk[2] - S.walk[1]) * g.sent / math.max(1, g.n - 1)), onField(g.y + randNbr(2 * S.wide) - S.wide), 1)
+        g.sent, g.last = g.sent + 1, m.clock
+    elseif m.clock >= g.last + 5 then -- (the last one is down)
+        local list = {}
+        for _, f in ipairs(foes) do
+            if f.gsRegiment == "british" and not guided(f) and (tonumber(f.pinned) or 0) == 0 then
+                local far = gap(f, g)
+                if far < 1300 then list[#list + 1] = { f, far } end
+            end
+        end
+        table.sort(list, function(a, b) return a[2] < b[2] end)
+        for i = 1, math.min(S.men, #list) do
+            local f = list[i][1]
+            f.targetx, f.targety = g.x + g.way * (60 + randNbr(100)), onField(g.y + randNbr(240) - 120)
+        end
+        if #list > 1 then
+            floatyText(o, "Forward!")
+            anounceStuff("The British are coming in behind their shells!")
+        end
+        B.fire = nil
+    end
+end
+
 function DO.british(m, A)
-    local S = A.smoke
-    if m.clock < S.first or (m.clock - S.first) % S.every ~= 0 then return end
+    if type(m.brit) ~= "table" or m.clock < m.brit.clock then m.brit = { events = 0, used = 0, free = 0 } end -- (or the same card, fought again)
+    local B, S, R = m.brit, A.smoke, A.guns
+    B.clock = m.clock
+    if B.lost then return end
     local men, foes = sides()
-    local d, f, far = closest(men, foes)
-    if not far or far > S.near or far < 350 then return end
-    local way = d.x < f.x and -1 or 1
+    if #men == 0 then return end
+    local o = B.lead and byId(B.lead)
+    if B.lead and not (o and living(o) and o.faction == "axis" and not o.gsCaptured) then
+        B.lost = true
+        anounceStuff(B.fire and "Their officer is down, and their guns stop!" or "Their officer is down!")
+        B.fire = nil
+        return
+    end
+    if not o then
+        o = leader(men, foes)
+        if not o then return end
+        B.lead = o.id
+    end
+    o.skillCoolDown = 999 -- (the game's own orders of an officer, a retreat among them: he has his hands full)
+    if B.fire then
+        layShells(m, B, R, o, men, foes)
+        if not B.fire then o.gsLast = nil end
+        return
+    end
+
+    -- a little behind the foremost of his men, so that he can see, and you can get at him
+    local d, f, far = closest(men, foes, function(f) return f ~= o end)
+    if far and #foes > 3 and not guided(o) and (tonumber(o.pinned) or 0) == 0 and (tonumber(o.retreating) or 0) ~= 1 then -- (the last few come for you, he too)
+        local you, _, off = closest(men, { o })
+        local want = math.max(R.close, far + R.behind)
+        if off > want + 150 or off < want - 200 then
+            local part = want / math.max(1, off)
+            o.targetx, o.targety = you.x + (o.x - you.x) * part, onField(you.y + (o.y - you.y) * part)
+        end
+    end
+
+    if m.clock >= S.first and (m.clock - S.first) % S.every == 0 then B.due = m.clock end
+    if not B.due then return end
+    if m.clock > B.due + R.wait then B.due = nil return end
+    if not far or far > S.near or far < 350 or (tonumber(o.pinned) or 0) ~= 0 then return end -- (he waits for his chance, not for the next minute)
+    B.due = nil
+    B.events = B.events + 1
+    local way = d.x < f.x and 1 or -1 -- (from you to them)
+    -- (SILENCE THE GUNS has guns enough. Your intelligence, your spotter plane: as with every barrage of theirs)
+    local times = math.min(R.times[m.level] or 0, W.TYPES[m.type].hold and R.held or 9)
+    if B.used < times and B.events >= B.free and far >= R.least and m.type ~= "guns" and (tonumber(player.counterIntelTimer) or 0) <= 0
+        and (tonumber(player.scoutPlaneCover) or 0) <= 0 then
+        local x, y, n = 0, 0, 0
+        for _, o2 in ipairs(men) do if gap(o2, d) < 250 then x, y, n = x + o2.x, y + o2.y, n + 1 end end
+        B.used, B.free = B.used + 1, B.events + 2
+        B.fire = { at = m.clock, x = x / n, y = y / n, way = way, n = R.shells[m.level], sent = 0 }
+        germanArtyFire(B.fire.x + way * R.ranging, onField(B.fire.y), 1)
+        floatyText(o, "One round, for range!")
+        if hasBuffByTag("stealth", o) or hasBuffByTag("camo", o) then unstealth(o) end
+        o.gsLast, o.flagged = true, math.max(tonumber(o.flagged) or 0, 6) -- (a red circle round him, a tick on the minimap, until it is over: script_war.lua eachMarked)
+        anounceStuff("The British are finding the range! Move, or get their officer!")
+        return
+    end
     for _, dy in ipairs({ -110, 0, 110 }) do
-        G.doctrineKit.smoke(f.x + way * math.min(S.ahead, far / 2), math.max(60, math.min(660, f.y + dy)))
+        G.doctrineKit.smoke(f.x - way * math.min(S.ahead, far / 2), math.max(60, math.min(660, f.y + dy)))
     end
     anounceStuff("The British are laying smoke!")
 end
@@ -204,6 +321,7 @@ if type(plainMissed) == "function" then soldierMissed = secondDie(plainMissed) e
 if type(plainMissed2) == "function" then soldierMissed2 = secondDie(plainMissed2) end
 
 function DO.canadian(m, A)
+    if m.clock <= 1 then m.grit, m.shaken = nil, nil end -- (the same card, fought again)
     hearts(m, A.heart)
     local C = A.charge
     for _, d in ipairs(player.deployedTroops) do -- (out of breath)
@@ -237,7 +355,7 @@ function W.second(m, ...)
         local force = W.force(m)
         local act = force and DO[force.main]
         local pin = force and W.MAIN[force.main].pin or 0 -- (hard to pin: every second so many % of those who are get up. The game's own pinResist is made anew from a man's buffs)
-        if pin > 0 then
+        if pin > 0 and not (type(m.brit) == "table" and m.brit.lost) then -- (the British: as long as their officer stands)
             for _, d in ipairs(player.deployedTroops) do if d.gsRegiment and living(d) and (tonumber(d.pinned) or 0) > 0 and randNbr(100) <= pin / 2 then up(d) end end
         end
         if act then

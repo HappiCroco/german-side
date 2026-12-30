@@ -28,7 +28,7 @@ local G = germanSide
 
 -- quiet: no blitz at all up to this wave (owner, 2026-12-25: they can come from wave 12, "you're going
 -- to have enough soldiers to actually hold back"; it was 30 since 2026-12-22, too easy)
-G.BLITZ = { extraRolls = 14, tp = 10, quiet = 11, fewer = 0.15, least = 7 }
+G.BLITZ = { extraRolls = 14, tp = 10, quiet = 11, fewer = 0.4, least = 7 } -- (fewer: 0.15 until 2026-12-30; those who come are stronger)
 G.SCOUT = { ahead = 220, aheadRandom = 140, spread = 50, windUp = 0.3, windUpRandom = 1.5, spare = 1 }
 
 local function on()
@@ -159,16 +159,17 @@ local function possible(b)
     return (tonumber(player.currentWave) or 0) >= (b.from or 0)
 end
 
--- one blitz from the list by weight
-function G.pickBlitz()
+-- one blitz from the list by weight, none of those in `came`
+function G.pickBlitz(came)
     local total = 0
+    local function can(b) return not (came and came[b]) and possible(b) end
     for _, b in ipairs(G.AMERICAN_BLITZES) do
-        if possible(b) then total = total + b.weight end
+        if can(b) then total = total + b.weight end
     end
     if total <= 0 then return nil end
     local roll = randNbr(total)
     for _, b in ipairs(G.AMERICAN_BLITZES) do
-        if possible(b) then
+        if can(b) then
             roll = roll - b.weight
             if roll <= 0 then return b end
         end
@@ -199,12 +200,24 @@ function G.leadBlitz(b, before)
     end
 end
 
-function G.sendBlitz()
-    local b = G.pickBlitz()
+-- run(), and what it brings comes from one side in the co-op's "Defend the middle", with its vehicles: a normal wave gets a twin on the other side there, a
+-- blitz doesn't. The co-op knows the game's blitzes by name (its wrapSpecial); the ones made here it took for part of the wave, and the recon troop was twelve
+-- vehicles, six from each side (owner, 2026-12-30: "it was supposed to only hit one side, especially vehicles")
+function G.oneSide(run, ...)
+    local coop = rawget(_G, "mnbCoop")
+    local D = type(coop) == "table" and coop.defense
+    if type(D) == "table" and type(D.wrapSpecial) == "function" then return D.wrapSpecial(run)(...) end
+    return run(...)
+end
+
+-- came: the kinds this wave has brought already; none comes twice in one
+function G.sendBlitz(came)
+    local b = G.pickBlitz(came)
     if b then
         local before = #player.deployedTroops
-        b.run()
+        G.oneSide(b.run)
         G.leadBlitz(b, before)
+        if came then came[b] = true end
     end
     return b
 end
@@ -212,12 +225,12 @@ end
 -- after the wave: one blitz per game blitz held back, then the extra rolls; returns how many
 function G.americanBlitzes(due)
     if (tonumber(player.currentWave) or 0) <= G.BLITZ.quiet then return 0 end
-    local sent = 0
+    local sent, came = 0, {}
     for _ = 1, due or 0 do
-        if G.sendBlitz() then sent = sent + 1 end
+        if G.sendBlitz(came) then sent = sent + 1 end
     end
     for _ = 1, G.BLITZ.extraRolls do
-        if G.blitzRoll() and G.sendBlitz() then sent = sent + 1 end
+        if G.blitzRoll() and G.sendBlitz(came) then sent = sent + 1 end
     end
     -- (none is certain: until 2026-12-27 the first of a match came between waves 12 and 15 whatever the dice said, and the
     -- owner: "get rid of the guaranteed blitz because that is killing some of the newer players")

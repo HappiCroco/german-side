@@ -72,6 +72,36 @@ function love.load()
     love.update(0.1)
     check(#free == 4, "nor an American's")
 
+    -- only while fewer than 18 of them stand, counted as each one falls: 60 killed in one blast roll 18 times, not 60
+    player.deployedTroops = {}
+    free = {}
+    local horde = {}
+    for i = 1, 60 do horde[i] = man("volks") end
+    for i = 1, 60 do rolls[i] = 1 end
+    for i = 1, 60 do death(horde[i]) end
+    check(60 - #rolls == 18, "60 fall at once: the last 18 of them roll, " .. 60 - #rolls)
+    rolls = {}
+    love.update(0.1)
+    check(#free == 18 * 4, "and their four come: " .. #free)
+    -- co-op: each player's own men count, and the four are the player's whose man fell
+    G.seatOf = function(d) return d.coopOwner or 1 end
+    player.deployedTroops, free = {}, {}
+    local ann = {}
+    for i = 1, 40 do man("volks").coopOwner = 1 end
+    for i = 1, 5 do ann[i] = man("volks") ann[i].coopOwner = 2 end
+    rolls = { 1 }
+    death(player.deployedTroops[1])
+    love.update(0.1)
+    check(#free == 0, "the player with 40 gets none")
+    rolls = { 1 }
+    death(ann[1])
+    love.update(0.1)
+    local hers = 0
+    for _, d in ipairs(player.deployedTroops) do if d.coopOwner == 2 and d.dead == 0 then hers = hers + 1 end end
+    check(#free == 4 and hers == 8, "his teammate with 5 does, and they are hers: " .. hers)
+    G.seatOf = nil
+    player.deployedTroops, free = {}, { 1, 2, 3, 4 }
+
     -- 1b. Volkssturm mimic: half way to a better man's skill within 250 px; join his advance (50%)
     player.deployedTroops = {}
     local ss1 = man("ss", 300, 300); ss1.skill = 26; ss1.targetx, ss1.targety = 900, 320

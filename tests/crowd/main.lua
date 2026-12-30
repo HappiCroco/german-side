@@ -45,9 +45,9 @@ function love.load()
     local ramp = {}
     for _, wave in ipairs({ 1, 5, 20, 40, 60, 200 }) do
         player.currentWave = wave
-        ramp[#ramp + 1] = G.extraForCrowd(30)
+        ramp[#ramp + 1] = G.extraForCrowd(24)
     end
-    check(table.concat(ramp, ",") == "1,1,2,4,5,5", "30 seen by wave 1, 5, 20, 40, 60, 200: " .. table.concat(ramp, ","))
+    check(table.concat(ramp, ",") == "1,1,2,4,5,5", "a power of 24 by wave 1, 5, 20, 40, 60, 200: " .. table.concat(ramp, ","))
     player.currentWave = 60 -- (the rest is all of it)
 
     -- the count: every man of yours alive, half under a cam net; no vehicles, no Americans
@@ -59,15 +59,31 @@ function love.load()
     }
     player.deployedVehicles = { { faction = "allied", health = 200, driver = 1, gunner = 1, x = 300, y = 300 } }
     player.buildings = { { name = "camNet", x = 410, y = 400 } }
-    check(G.strength() == 1.5, "a man under a cam net counts half, vehicles not at all: " .. G.strength())
-    local function strengthOf(group, n)
+    check(math.abs(G.strength() - 1.2) < 1e-9, "two men of the start, 0.8 each, one under a cam net and so half, vehicles not at all: " .. G.strength())
+    -- the one number: every man by his worth, 12 free for each player (the table of 2026-12-30: extra Americans, calls at most from wave 100)
+    local function powerOf(group, n, players)
         player.deployedTroops = {}
         for i = 1, n do player.deployedTroops[i] = { faction = "allied", playerControlled = 1, health = 50, gsGroup = group } end
-        return G.crowd()
+        mnbCoop = players > 1 and { coopClassicRules = function() return true end } or nil
+        coopSizeLimit = function() return math.max(12, 6 * players) end
+        local power = G.armyPower()
+        mnbCoop, coopSizeLimit = nil, nil
+        return power
     end
-    check(strengthOf("ss", 20) == 44 and strengthOf("volks", 60) == 36 and strengthOf("wehr", 20) == 20,
-        "20 SS count as 44 men, 60 Volkssturm as 36")
-    check(G.extraForCrowd(44) == 9 and G.extraForCrowd(36) == 7, "so 9 more Americans, and 7")
+    local function chances(power, wave) local most, per = G.supportPlan(wave) return math.min(most, math.floor(power / per + 0.001)) end
+    for _, c in ipairs({ { "wehr", 45, 3, 0, 0, 0 }, { "wehr", 60, 3, 12, 2, 3 }, { "volks", 60, 3, 36, 7, 6 }, { "volks", 100, 3, 84, 12, 6 }, { "ss", 60, 3, 96, 12, 6 },
+        { "wehr", 20, 1, 4, 1, 1 }, { "wehr", 30, 1, 12, 2, 3 }, { "volks", 60, 1, 60, 12, 6 }, { "volks", 10, 1, 0, 0, 0 }, { nil, 6, 1, 0, 0, 0 } }) do
+        local p = powerOf(c[1], c[2], c[3])
+        check(p == c[4] and G.extraForCrowd(p) == c[5] and chances(p, 100) == c[6],
+            ("%d %s, %d players: power %d, %d Americans, %d calls"):format(c[2], tostring(c[1]), c[3], p, G.extraForCrowd(p), chances(p, 100)))
+    end
+    -- the calls' steps: the same army has 3, 4, 5 and 6 of them; the chance climbs from wave 100 to 125
+    local steps = {}
+    for _, wave in ipairs({ 1, 49, 50, 74, 75, 99, 100, 400 }) do steps[#steps + 1] = chances(24, wave) end
+    check(table.concat(steps, ",") == "3,3,4,4,5,5,6,6", "a power of 24: " .. table.concat(steps, ","))
+    local odds = {}
+    for _, wave in ipairs({ 1, 60, 100, 110, 125, 400 }) do odds[#odds + 1] = select(3, G.supportPlan(wave)) end
+    check(table.concat(odds, ",") == "50,50,50,60,75,75", "each call's chance: " .. table.concat(odds, ","))
     -- they answer the average of the last 3 waves
     local ssArmy, volksArmy = { volks = 0, elite = 1, eliteMen = 12, tanks = 2 }, { volks = 1, elite = 0, eliteMen = 0, tanks = 0 }
     local known = G.knownArmy(ssArmy)
@@ -82,35 +98,71 @@ function love.load()
     player.gsArmySeen, player.currentWave = nil, 30
     G.ramp = function() return 1 end -- (the rest is about all of it, at whatever wave)
     player.buildings, player.deployedVehicles, player.deployedTroops = nil, nil, {}
-    G.strength = function() return seen end -- (the rest of the test sets the count by hand)
+    G.armyPower = function() return seen end -- (the rest of the test sets the power by hand)
 
     -- 1. bigger waves
-    check(G.extraForCrowd(12) == 0 and G.extraForCrowd(13) == 1 and G.extraForCrowd(20) == 3
-        and G.extraForCrowd(35) == 7 and G.extraForCrowd(50) == 11 and G.extraForCrowd(72) == 17 and G.extraForCrowd(200) == 17,
-        "one more American per 3 of your men above 12, less 15%, at most 17")
+    check(G.extraForCrowd(0) == 0 and G.extraForCrowd(1) == 1 and G.extraForCrowd(8) == 2
+        and G.extraForCrowd(23) == 5 and G.extraForCrowd(38) == 8 and G.extraForCrowd(60) == 12 and G.extraForCrowd(200) == 12,
+        "one more American per 3 of your power, less 40%, at most 12")
     heavyMortars, stukaStrafe = counter("mortars"), counter("ground")
     local ours = { faction = "allied", playerControlled = 1, dead = 0, health = 50, x = 900, y = 300 }
     player.deployedTroops = { ours }
-    seen = 20
-    check(#G.waveSupport(20).calls == 0, "20 seen, the roll fails: no call")
+    seen = 13
+    check(G.waveSupport(13).calls == 0, "a power of 13, the roll fails: no call")
     rolls = { 5, 50 } -- (the Big Red One man's gun, then the call)
     spawnMNB2Wave()
-    check(waves == 1 and #player.deployedTroops == 4 and player.deployedTroops[2].x == 2500, "a wave with 20 of yours seen: +3, at the wave's line")
+    check(waves == 1 and #player.deployedTroops == 4 and player.deployedTroops[2].x == 2500, "a wave with a power of 13: +3, at the wave's line")
+    local due = player.delayedAction[1]
+    check(#player.delayedAction == 1 and due.action == "gsArmyCall" and due.timer == 4, "and one call, 4 s after it")
+    player.delayedAction = {}
+    gsArmyCall()
     local gi, bro = player.deployedTroops[2], player.deployedTroops[4]
     check(bro.gsCrowd and bro.morale == 100 and bro.gsEliteRolled,
         "one of the crowd's men is Big Red One: full morale, no elite roll on top")
     check(bro.weapon.tag == "m3" and bro.skill == 41 and gi.weapon.tag == "springfield" and gi.skill == 31,
         "with a gun of his own (a grease gun) and +10 skill, the 29th with neither: " .. bro.weapon.tag .. " " .. bro.skill)
     check(not gi.gsCrowd and gi.morale == 80 and not player.deployedTroops[3].gsCrowd, "the other two are 29th, with morale 80")
-    -- the calls: one per 8 above 12; the weighted pick (its roll at the top: the last, the ground attack)
+    -- the weighted pick (its roll at the top: the last, the ground attack)
     local first, second_ = player.delayedAction[1], player.delayedAction[2]
-    check(first.action == "playStukaSound" and second_.action == "stukaStrafe" and second_.timer - first.timer == 9,
-        "the ground attack: its siren 9 s ahead")
-    check(#said == 0, "no text says a call is coming")
+    check(first.action == "playStukaSound" and second_.action == "stukaStrafe" and second_.timer - first.timer == 9 and first.timer == 8 + G.SUPPORT.lead,
+        "the ground attack: its siren 9 s ahead, all of it a little later than on its own")
+    check(#said == 0, "without a Jäger or a scout no text says a call is coming")
     check(calls.wp == nil, "never white phosphorus")
-    seen, player.deployedTroops, said, calls = 10, { ours }, {}, {}
+    seen, player.deployedTroops, said, calls, player.delayedAction = 0, { ours }, {}, {}, {}
     spawnMNB2Wave()
-    check(#player.deployedTroops == 1 and #said == 0 and next(calls) == nil, "10 seen: no one extra, no call")
+    check(#player.deployedTroops == 1 and #said == 0 and next(calls) == nil and #player.delayedAction == 0, "no power: no one extra, no call")
+
+    -- who notices: a Jäger or a scout near the front, on his feet, 30% each
+    local function lookout(group, spec, x) return { faction = "allied", playerControlled = 1, dead = 0, health = 50, x = x or 900, y = 300, gsGroup = group, spec = spec } end
+    local j1, j2 = lookout("jager"), lookout("jager")
+    player.deployedTroops = { ours, j1, j2 }
+    rolls = { 31, 30 }
+    check(G.notice("Artillery!") == j2 and said[1] == "Artillery!" and #said == 1, "the second of two Jäger notices, and it is said once")
+    rolls = { 31, 31 }
+    check(G.notice("Artillery!") == nil and #said == 1, "or neither does")
+    for _, c in ipairs({ { lookout("wehr", "scout"), true, "a scout" }, { lookout("wehr", "rifle"), false, "a rifleman" }, { lookout("jager", "", 390), false, "a Jäger far back" },
+        { lookout("jager", "", 410), true, "a Jäger 590 px back" } }) do
+        player.deployedTroops, rolls = { ours, c[1] }, { 1 }
+        check((G.notice("x") ~= nil) == c[2], c[3])
+    end
+    j1.pinned, j2.health = 1, 5
+    player.deployedTroops, rolls = { ours, j1, j2 }, { 1, 1 }
+    check(G.notice("x") == nil, "one pinned, one down: nobody")
+    rolls = {}
+    -- a vehicle: said once, a blitz's not (it is announced)
+    player.deployedTroops, said, player.deployedVehicles = { lookout("jager") }, {}, {}
+    G.noticeVehicles()
+    player.deployedVehicles[1] = { faction = "axis", health = 100, maxMorale = 97 }
+    rolls = { 1 }
+    G.noticeVehicles()
+    check(#said == 0, "a blitz's vehicle: nothing more is said")
+    player.deployedVehicles[2] = { faction = "axis", health = 100 }
+    G.noticeVehicles()
+    rolls = { 1 }
+    G.noticeVehicles()
+    check(#said == 1 and said[1] == "A vehicle is coming!", "another: once")
+    player.deployedVehicles, player.deployedTroops, said, rolls = {}, { ours }, {}, {}
+    G.noticeVehicles()
 
     -- 2. support with the wave: no rolls between waves, nothing at all from the update
     seen = 200
@@ -118,17 +170,28 @@ function love.load()
     check(love.update(1) == "updated", "the update returns the game's result")
     check(next(calls) == nil and #said == 0 and #player.deployedTroops == 1, "a huge crowd: nothing between waves")
     rolls = { 1, 1 }
-    local done = G.waveSupport(30)
-    check(done.vehicle == 0 and done.commandos == 0 and #done.calls == 2, "30 seen: two calls, no commandos, no vehicle")
-    calls = {}
-    rolls = { 1, 1, 1, 1, 1, 1, 1, 1, 1 } -- (the shells' misses roll too)
+    local done = G.waveSupport(18)
+    check(done.vehicle == 0 and done.commandos == 0 and done.calls == 2, "a power of 18: two calls, no commandos, no vehicle")
+    calls, player.delayedAction, player.currentWave = {}, {}, 100
+    rolls = { 1, 1, 1, 1, 1, 1 }
     done = G.waveSupport(500)
-    check(#done.calls == 3 and calls.wp == nil, "500 seen: at most 3 calls a wave")
-    check(done.calls[1] ~= done.calls[2] and done.calls[2] ~= done.calls[3] and done.calls[1] ~= done.calls[3],
-        "three different kinds: " .. table.concat(done.calls, ", "))
+    check(done.calls == 6 and calls.wp == nil, "at wave 100 at most 6 calls: " .. done.calls)
+    local when = {}
+    for _, a in ipairs(player.delayedAction) do if a.action == "gsArmyCall" then when[#when + 1] = a.timer end end
+    check(table.concat(when, ",") == "4,12,20,28,36,44", "one after the other: " .. table.concat(when, ","))
+    local came, one = {}, G.oneCall
+    G.oneCall = function(...) local name = one(...) came[#came + 1] = tostring(name) return name end
+    for _ = 1, 6 do rolls = { 1, 1, 1 } gsArmyCall() end
+    G.oneCall = one
+    local kindsSeen = {}
+    for _, n in ipairs(came) do kindsSeen[n] = true end
+    local many = 0
+    for _ in pairs(kindsSeen) do many = many + 1 end
+    check(#came == 6 and many == 6 and not kindsSeen["nil"], "six different kinds: " .. table.concat(came, ", "))
+    player.delayedAction, player.currentWave = {}, 30
     rolls = { 100, 1, 100 }
-    check(#G.waveSupport(500).calls == 1, "one roll of three comes up: one call")
-    rolls = {}
+    check(G.waveSupport(500).calls == 1, "one roll of three comes up: one call")
+    rolls, player.delayedAction = {}, {}
     -- every kind can come (the pick's roll set by hand), each aimed at your man
     local kinds = {}
     local realRoll = randNbr
@@ -140,7 +203,7 @@ function love.load()
     local aimedToo = false
     for roll = 1, 11 do
         function randNbr(n) if n == 11 then return roll end return n end
-        if G.pickCall(nil, { volks = 0.8, bunched = 20 })[1] == "an aimed strafing run"
+        if G.pickCall(nil, { volks = 0.8, bunched = 14 })[1] == "an aimed strafing run"
             or G.pickCall(nil, { volks = 0, bunched = 7 })[1] == "an aimed strafing run" then aimedToo = true end
     end
     check(not aimedToo, "no aimed strafe against a Volkssturm army, nor at fewer than 8 men together")
@@ -211,9 +274,8 @@ function love.load()
         "a shout 5 s ahead, the first rocket lands as the plane comes over")
     -- a man under a cam net isn't seen: nothing to aim at
     player.buildings = { { name = "camNet", x = 920, y = 310 } }
-    calls, said, rolls = {}, {}, { 1, 1, 1 }
-    done = G.waveSupport(100)
-    check(#done.calls == 0 and #said == 0, "your only man under a cam net: no call")
+    player.delayedAction = {}
+    check(G.oneCall() == nil and #player.delayedAction == 0, "your only man under a cam net: no call")
     player.buildings = nil
     -- the calls aim where your men in the open stand thickest; a net hides the thickest bunch
     local lone = { faction = "allied", playerControlled = 1, dead = 0, health = 50, x = 2000, y = 600 }
@@ -245,12 +307,12 @@ function love.load()
     local g2, r2 = G.answerFor(10, { volks = 0, elite = 1 })
     check(g1 == 3 and r1 == 0 and g2 == 0 and r2 == 5, "10 extra men: at most 3 gunners against Volkssturm, 5 Rangers against the SS")
     player.deployedTroops, player.deployedVehicles, rolls = {}, {}, { 50, 51, 51 }
-    G.reinforceWave(42, { volks = 1, elite = 0 })
-    local came = 0
+    G.reinforceWave(45, { volks = 1, elite = 0 })
+    came = 0
     for _, d in ipairs(player.deployedTroops) do if d.spec == "gunner" then came = came + 1 end end
     check(came == 1 and #player.deployedTroops == 9, "each gunner is a 50% roll, the others come as riflemen")
     player.deployedTroops, player.deployedVehicles, rolls = {}, {}, { 1, 1 }
-    G.reinforceWave(42, { volks = 0.5, elite = 0.5 })
+    G.reinforceWave(45, { volks = 0.5, elite = 0.5 })
     local gunners, rangers, bros, gis = 0, 0, 0, 0
     for _, d in ipairs(player.deployedTroops) do
         if d.spec == "gunner" then gunners = gunners + 1; check(d.weapon.tag == "m1919" or d.weapon.tag == "bar", "a gunner's gun: " .. d.weapon.tag)
@@ -267,12 +329,12 @@ function love.load()
     player.deployedVehicles = {}
     player.deployedTroops, player.currentWave = {}, 20
     local fourTanks = { volks = 0, elite = 0, eliteMen = 0, tanks = 4, vehicles = 4 }
-    done = G.waveSupport(5, fourTanks)
+    done = G.waveSupport(0, fourTanks)
     check(done.bazookas == 2 and player.deployedTroops[2].shrek == 1 and player.deployedTroops[2].shrekShot == 1,
         "4 tanks and few men: 2 loaded bazookas")
-    check(G.waveSupport(5, fourTanks).bazookas == 0, "both alive: no more the next wave")
+    check(G.waveSupport(0, fourTanks).bazookas == 0, "both alive: no more the next wave")
     player.deployedTroops[1].dead = 1
-    check(G.waveSupport(5, fourTanks).bazookas == 1, "one killed: the next wave brings one")
+    check(G.waveSupport(0, fourTanks).bazookas == 1, "one killed: the next wave brings one")
     -- they do their job themselves: a bazooka man fires at a crewed vehicle, a gunner sets up
     local hunter = player.deployedTroops[2]
     hunter.x, hunter.y, hunter.state = 1500, 300, "idle"
@@ -319,8 +381,8 @@ function love.load()
     player.noEnemyTanks = 0
     player.currentWave = 60
     function G.army() return { volks = 0, elite = 0.2, eliteMen = 6, tanks = 0 } end
-    done = G.waveSupport(40)
-    check(done.commandos == 1 and done.vehicle == 0, "6 elite men: one commando; no vehicle below 45 men")
+    done = G.waveSupport(32)
+    check(done.commandos == 1 and done.vehicle == 0, "6 elite men: one commando; no vehicle below a power of 33")
     player.currentWave = 70
     function G.army() return { volks = 1, elite = 0, eliteMen = 0, tanks = 0 } end
     check(G.waveSupport(40).commandos == 0, "no commandos against Volkssturm")
@@ -392,13 +454,11 @@ function love.load()
     for _ = 1, 30 do love.update(1) end
     check(zook.shrekShot == 0, "not reloaded while still firing")
 
-    -- co-op Classic (mnb_coop): the team may field twice the crowd, so it counts as one share
-    seen = 30
-    check(G.crowdScale() == 1 and G.crowd() == 30, "no co-op: 30 seen count as 30")
+    -- how many players (mnb_coop)
+    check(G.crowdScale() == 1, "no co-op: one")
     mnbCoop = { coopClassicRules = function() return true end }
     function coopSizeLimit() return 12 end
-    check(G.crowdScale() == 2 and G.crowd() == 15, "co-op Classic (size limit 12): 30 seen count as 15")
-    check(G.extraForCrowd(G.crowd()) == 1, "so the team's 30 men bring 1 more American a wave, not 6")
+    check(G.crowdScale() == 2, "co-op Classic (size limit 12): two")
     mnbCoop.coopClassicRules = function() return false end
     check(G.crowdScale() == 1, "co-op mod on, but not a co-op Classic battle: no scaling")
     mnbCoop, coopSizeLimit = nil, nil

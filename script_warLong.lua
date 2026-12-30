@@ -126,7 +126,7 @@ function W.machines(m, all)
     for _, kind in ipairs(force and force.vehicles or {}) do n[kind] = (n[kind] or 0) + 1 end
     for _, kind in ipairs(ORDER) do
         local name = NAME[kind] or kind
-        if (n[kind] or 0) > 1 then name = kind == "firefly" and "Sherman Fireflies" or name .. "s" end
+        if (n[kind] or 0) > 1 then name = kind == "firefly" and "Fireflies" or name .. "s" end
         if (n[kind] or 0) > 0 then list[#list + 1], sum = n[kind] .. " " .. name, sum + n[kind] end
     end
     if #list > 2 and not all then return sum .. " vehicles", true end
@@ -156,6 +156,17 @@ local function hold(n)
     for i = 1, n do gone[list[i]] = true end
     for i = #player.deployedTroops, 1, -1 do if gone[player.deployedTroops[i]] then table.remove(player.deployedTroops, i) end end
     return n
+end
+
+-- a plain man of theirs becomes their officer, with the health and the skill he had; false if he can't
+function W.makeOfficer(d)
+    if not plain(d) then return false end
+    local health, skill = d.maxHealth, d.skill
+    d.gsCrowd, d.gsMain, d.gsRanger, d.gsScout, d.tag = nil, nil, nil, nil, "axis"
+    d.gsRegiment, d.modularVariant = nil, nil
+    officify(d)
+    d.maxHealth, d.health, d.skill = health, health, skill
+    return true
 end
 
 local function guard(m, d)
@@ -200,14 +211,7 @@ function W.setField(m, ...)
     if not (t.hold or t.waves) then
         if force.officer then
             for _, d in ipairs(player.deployedTroops) do
-                if plain(d) then
-                    local health, skill = d.maxHealth, d.skill
-                    d.gsCrowd, d.gsMain, d.gsRanger, d.gsScout, d.tag = nil, nil, nil, nil, "axis"
-                    d.gsRegiment, d.modularVariant = nil, nil
-                    officify(d)
-                    d.maxHealth, d.health, d.skill = health, health, skill
-                    break
-                end
+                if W.makeOfficer(d) then break end
             end
         end
         if force.drop then

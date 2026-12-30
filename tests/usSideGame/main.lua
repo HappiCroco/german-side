@@ -125,7 +125,7 @@ function love.load()
     local men = { gi(1900, 200), gi(1900, 360), gi(1900, 500) }
     local radio = G.giveCalls(2, men)
     check(radio and radio.gsRole == "radio" and radio.spec == "comms" and radio.gsCalls == 2 and #men == 2, "one of the wave's men gets the radio and two calls")
-    check(G.giveCalls(5, men) == radio and radio.gsCalls == G.RADIO_OP.most, "more calls go to the same man, three at most")
+    check(G.giveCalls(1, men) == radio and radio.gsCalls == 2 and G.giveCalls(2, men) == radio and radio.gsCalls == 2, "the next wave's go to the same man, what he hasn't made doesn't add up")
     radio.gsCalls, radio.health, radio.maxHealth = 2, 1e6, 1e6
     local calling = 0
     run(90, function() holdFire() if radio.gsCalling then calling = calling + 1 end end)
@@ -140,7 +140,7 @@ function love.load()
     check(not radio.gsCalling and #called == 2, "pinned, he breaks off")
     radio.health = 0
     death(radio)
-    G.sendSpecialists({}, 0)
+    G.sendSpecialists({})
     check(G.giveCalls(1, men) == nil, "he is dead: no calls")
     player.currentWave = player.currentWave + 1
     check(G.giveCalls(1, men) == nil, "nor with the next wave")
@@ -157,7 +157,7 @@ function love.load()
         local plain = {}
         for i = 1, 6 do plain[i] = gi(1900, i * 100) end
         local n = #player.deployedTroops
-        for role in pairs(G.sendSpecialists(plain, 1)) do jobs[role] = jobs[role] + 1 end
+        for role in pairs(G.sendSpecialists(plain)) do jobs[role] = jobs[role] + 1 end
         extraMen = extraMen + #player.deployedTroops - n
     end
     say(("in 60 waves: %d medics, %d mortarmen, %d radio operators, %d men more"):format(jobs.medic, jobs.mortar, jobs.radio, extraMen))
@@ -168,19 +168,26 @@ function love.load()
     local rolled, got = randNbr, 0
     for _ = 1, 20000 do
         for i = #player.deployedTroops, 1, -1 do if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end end
-        if G.sendSpecialists({ gi(1900, 100) }, 0).mortar then got = got + 1 end
+        if G.sendSpecialists({ gi(1900, 100) }).mortar then got = got + 1 end
     end
     say("mortarmen among 20000 riflemen: " .. got)
     check(got >= 8 and got <= 40, "one in a thousand: " .. got)
     for i = #player.deployedTroops, 1, -1 do if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end end
     local four = { gi(1900, 100), gi(1900, 200), gi(1900, 300), gi(1900, 400) } -- (made with real dice)
     function randNbr(n) return n == G.MORTARMAN.oneIn and 1 or rolled(n) end
-    check(G.sendSpecialists(four, 0).mortar ~= nil and #G.roleMen("mortar") == 1, "one at a time")
+    check(G.sendSpecialists(four).mortar ~= nil and #G.roleMen("mortar") == 1, "one at a time")
     randNbr = rolled
     player.currentWave = 9
     for i = 1, 40 do
-        local sent = G.sendSpecialists({ gi(1900, 100), gi(1900, 200), gi(1900, 300) }, 0)
-        if i == 1 or sent.medic or sent.mortar then check(not sent.medic and not sent.mortar, "none before wave 10") end
+        local sent = G.sendSpecialists({ gi(1900, 100), gi(1900, 200), gi(1900, 300) })
+        if i == 1 or sent.medic or sent.mortar or sent.radio then check(not sent.medic and not sent.mortar and not sent.radio, "none before wave 10") end
+    end
+    -- the radio operator's own calls: from wave 20, two from wave 100, whatever your army
+    for _, c in ipairs({ { 19, 0 }, { 20, 1 }, { 99, 1 }, { 100, 2 }, { 300, 2 } }) do
+        for i = #player.deployedTroops, 1, -1 do if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end end
+        player.currentWave, player.gsRadioDown, player.gsRadioUp = c[1], nil, nil
+        local op = G.sendSpecialists({ gi(1900, 100), gi(1900, 200) }).radio
+        check((op and op.gsCalls or 0) == c[2], "wave " .. c[1] .. ": " .. tostring(op and op.gsCalls) .. " calls of his")
     end
 
     -- ---------------------------------------------------------------- the teams

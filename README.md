@@ -21,7 +21,7 @@ vehicles its card names: no American jeeps or half-tracks called by radio or pas
 three others, for one to three days and some ground; your men train through them and gain a little XP. Win three or more in a
 row and the Americans send better men, until you lose one. A command ability can be given back on the Career page, for five days.
 The card also says whose mission it is: the 29th, the Big Red One, green replacements, the Airborne, Rangers, Scouts, the British
-(smoke, and a Sherman Firefly), the Canadians (they charge and are hard to pin, but their losses shake them), the 2nd Armored (half-tracks and Shermans) or, in France,
+(their officer calls down shells and smoke, and they come in behind them; a Sherman Firefly), the Canadians (they charge and are hard to pin, but their losses shake them), the 2nd Armored (half-tracks and Shermans) or, in France,
 partisans. The longer a war goes, the better their guns and the more vehicles they bring. When the front reaches Berlin, one last
 stand against four blitzes decides whether the war goes on.
 Once you have more than one war going, the arrows beside the back button (Campaign, Doctrine, Squad, Career) switch
@@ -68,11 +68,11 @@ through to them.
   | Group | TP | Men | What they are |
   |---|---|---|---|
   | Wehrmacht | 2 | 3 | the plain German soldier, every job |
-  | Volkssturm | 2 | 3 | old men and boys with Panzerfausts: half health and morale; a dead one may bring 4 more, they follow better troops |
+  | Volkssturm | 2 | 3 | old men and boys with a Panzerfaust: half health and morale; a dead one may bring 4 more, they follow better troops |
   | Volksgrenadier | 3 | 4 | late-war infantry, many with assault rifles |
   | Luftwaffe | 3 | 3 | airmen on foot: tougher, poorer shots, they hold fast and steady the men round them |
   | Feldgendarmerie | 4 | 2 | military police: very tough; standing in the open on a road they may wave in a vehicle (tanks too), likelier the more of them there are, up to two a wave; one vehicle at a time for every two of them |
-  | Jäger | 4 | 3 | light infantry: quick, sharp-eyed |
+  | Jäger | 4 | 3 | light infantry: quick, sharp-eyed; near the front they may call out strikes and vehicles before they arrive, likelier the more of them there are (a scout of any group may too) |
   | Fallschirmjäger | 5 | 3 | paratroopers: tougher, better shots and guns |
   | Brandenburger | 6 | 2 | commandos: endless grenades, hard to pin down |
   | SS | 7 | 3 | tough, good shots, better guns, feared; spoil the enemy's artillery and answer it |
@@ -128,7 +128,7 @@ through to them.
   (tan coat, olive cap) may stand behind them and turn your own artillery and planes on you: kill him, or reach him and
   he gives himself up, for 5 TP.
 - **Men worth shooting first:** a medic (red cross) gets wounded men back on their feet, a rare mortarman shells you from far back (not men hidden in a hedge or bush),
-  and the planes and shells against a big army come through a radio operator: kill him and they stop until another one
+  and from wave 20 a radio operator who calls planes and shells of his own: kill him and those stop until another one
   comes. From wave 15 their riflemen come in teams: down the side your men can't see into, one half
   shooting while the other runs, and a beaten team falls back.
 - **Their headquarters:** from wave 25 a tent may go up far in front of you. It isn't announced and you don't see it until your

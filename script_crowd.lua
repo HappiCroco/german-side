@@ -8,13 +8,16 @@
 -- Americans count your men and get stronger the more there are. No rolls, no events between
 -- waves (owner, 2026-12-16: "the more units the US soldiers see, the stronger it becomes.
 -- That's all"; random fire missions brought vehicles three times in a row).
+-- ONE number says how big your army is, and everything that scales asks it (owner, 2026-12-30: "so that we only depend on one kind
+-- of value for scaling"): G.armyPower(), every man of yours by his worth, less CROWD.free for every player. The "men" and "strength"
+-- below are that number.
 -- Every man counts, by his worth (G.WORTH), and under a cam net by half of it (owner, 2026-12-27: "Camnet should make the head
 -- count be cut in half. So SS inside of Camnet ... counts as if it was a Wehrmacht in the open"; until then a net changed
 -- nothing here), but not vehicles (owner: the Feldgendarmerie's are for pushing to the
 -- front). A cam net also hides a man from the calls below, and keeps them off him (script_camNets.lua).
 -- What the count brings grows in over the waves (G.RAMP; owner, same day: "for earlier waves, the spam is way too hard ... it
 -- scales way too fast with how many units the player spawns"): the extra men, the commandos and the calls came in full from
--- wave 1, on a wave of one man. Each wave, by your men at that moment above CROWD.from:
+-- wave 1, on a wave of one man. Each wave, by your army's power at that moment:
 -- 1. Bigger waves: one more American per CROWD.perExtra men (at most CROWD.maxExtra; CROWD.share of
 --    that since 2026-12-25). One rifleman in four is Big Red One (owner, 2026-12-18: so you see which Americans
 --    your big army brought): the game's own Big Red One riflemen, the sergeant model (script_costume.lua
@@ -24,11 +27,11 @@
 --    them (script_usOfficers.lua).
 -- 2. Support with the wave: a commando per CROWD.commandoPer elite men of yours, at most every
 --    CROWD.commandoEvery waves; from CROWD.vehicleFrom men one vehicle, at most every
---    CROWD.vehicleEvery waves (never under the no-tanks directive); and the Americans' radio
---    calls (G.CROWD_CALLS): one chance of a call (CROWD.callChance%; owner, 2026-12-22: "random and a
---    bit weaker") per CROWD.callPer men above CROWD.from, at most CROWD.callMax a wave, never the
---    same kind twice in one, each aimed where your men in the open stand thickest (CROWD.cluster
---    px round one of them: a big army bunched up is what a spotter calls fire on). The owner picked the kinds
+--    CROWD.vehicleEvery waves (never under the no-tanks directive); and the calls of their headquarters
+--    (G.CROWD_CALLS; how many: G.SUPPORT), never the
+--    same kind twice in one wave, each aimed where your men in the open stand thickest (CROWD.cluster
+--    px round one of them: a big army bunched up is what a spotter calls fire on). Until 2026-12-30 their radio operator
+--    made these; now he makes his own, besides (script_usMen.lua). The owner picked the kinds
 --    (2026-12-16, after a crowd's plain shelling: "artillery strike, heavy mortars, airburst
 --    is fine... strafe run is cool... ground attack on location is all right, or at least the
 --    translation of it"; white phosphorus "kind of mid"; the airburst went on 2026-12-22): the game's enemy-side planes and shells, so
@@ -37,7 +40,7 @@
 --    Since 2026-12-22 what comes answers what you field, not only how many (owner: "change the
 --    tactics of the US depending on what your crowd is"; G.ANSWER, G.army): machine gunners against
 --    Volkssturm, Rangers and commandos against the SS, bazookas against tanks, the aimed strafe
---    against the rest. Nothing is announced: you hear the planes and see who comes.
+--    against the rest. Nothing is announced unless one of your Jäger or scouts notices it (G.notice).
 -- 3. British commandos (owner, 2026-12-22; American until then): the engine's red-beret commando
 --    kit (script_costume.lua G.COMMANDO), more health and skill, British guns (one Bren a team,
 --    the others a Sten, some the silenced one), grenades that don't run out, hard to pin, and
@@ -52,21 +55,33 @@
 germanSide = germanSide or {}
 local G = germanSide
 
--- The "men" below are your army's strength in Wehrmacht men, not heads (owner, 2026-12-22, after a
--- sanity check: no tactic is punished, and 20 SS must matter: by heads they brought 3 more
--- Americans, 40 cheaper Volkssturm 10). A man's worth: the root of skill x health of his group
--- (script_reinforcements.lua G.GROUPS) next to the Wehrmacht's.
-G.WORTH = { volks = 0.6, wehr = 1, vg = 0.9, luft = 1.1, jager = 1.1, fj = 1.5, feld = 1.4, brand = 1.8, ss = 2.2 }
+-- What a man of each group is worth (a man of no group, those you start with: a Wehrmacht man). The better ones by the root of skill x
+-- health of their group next to the Wehrmacht's (script_reinforcements.lua G.GROUPS; owner, 2026-12-22: 20 SS must matter); the
+-- Wehrmacht 0.8 and the Volkssturm 1.2 are the owner's (2026-12-30: it is their number that counts).
+G.WORTH = { wehr = 0.8, vg = 0.8, luft = 1.1, jager = 1.1, volks = 1.2, feld = 1.4, fj = 1.5, brand = 1.8, ss = 2.2 }
 
 G.CROWD = {
-    from = 12, perExtra = 3, maxExtra = 20,                 -- bigger waves
-    share = 0.85,                                           -- ... that many of them (owner, 2026-12-25: "toning down ... maybe 15%")
+    free = 12,                                              -- for every player: these bring nothing
+    perExtra = 3, maxExtra = 20,                            -- bigger waves
+    share = 0.6,                                            -- ... that many of them: fewer since 2026-12-30 (it was 0.85), and each one stronger (script_usHard.lua)
     bigRedOne = 0.25,                                       -- of the riflemen: the rest are 29th (same day: "they're extras, but still less than the 29")
     officerFrom = 5, officerTwo = 10, officerChance = 50,   -- an officer with this many extra men, a second one with that many: never more alive
     commandoPer = 4, commandoMax = 4, commandoEvery = 2,    -- commandos: one per 4 elite men of yours (G.ANSWER)
-    vehicleFrom = 45, vehicleEvery = 3,                     -- a vehicle
-    callPer = 8, callMax = 3, callChance = 50, cluster = 150, -- radio calls on your men (each comes callChance% of the time)
+    vehicleFrom = 33, vehicleEvery = 3,                     -- a vehicle
+    cluster = 150,                                          -- px: who stands together
 }
+-- The calls of their headquarters. From a wave on: `most` a wave at most, one chance for every `per` of your army's power, each coming `chance` % of the
+-- time (the last row's is reached evenly from the row before it). The same army that has 3 chances before wave 50 has 4, 5 and 6 of them later
+-- (owner, 2026-12-30: "slowly scale between 50, 75, and then 100. So the player can get used to along the way"). They come one after the other, the first
+-- after `first` s, `gap` s apart. lead: s added to each before it lands, so that who is warned (G.notice) has some 8 s to move.
+G.SUPPORT = {
+    { from = 0, most = 3, per = 8, chance = 50 }, { from = 50, most = 4, per = 6, chance = 50 }, { from = 75, most = 5, per = 4.8, chance = 50 },
+    { from = 100, most = 6, per = 4, chance = 50 }, { from = 125, most = 6, per = 4, chance = 75 },
+    first = 4, gap = 8, lead = 2.5,
+}
+-- Who notices what is coming (owner, 2026-12-30: "the odds of calling it out should increase with the number of Jaegers you have"): each of your Jäger, and
+-- each scout of any group, on his feet and within `near` px of the front of your line, has `chance` % for each thing
+G.LOOKOUT = { chance = 30, near = 600 }
 -- the crowd's men: the least morale they come with. The Big Red One's is the game's most, the 29th's a little less
 G.CROWD_MAN = { morale = 100, morale29 = 80, skill = 10 }
 -- The Big Red One's guns (owner, 2026-12-25: they were only "a reskin of the 29"; "Garands and Sten guns and ... the grease
@@ -147,9 +162,7 @@ function G.strafeRun(x, y, kind)
     end
 end
 
-local function beside(x, miss)
-    return x + (randNbr(2) == 1 and -1 or 1) * (miss + randNbr(100))
-end
+local function beside(x, miss) return x + (randNbr(2) == 1 and -1 or 1) * (miss + randNbr(100)) end
 
 -- The enemy's rocket plane (the game's Me 262, the P-38 on this side) flies over your men as its
 -- rockets walk through them from the right. Not the game's me262Strike: there the plane passes
@@ -301,13 +314,12 @@ function G.knownArmy(army)
     return known
 end
 
--- the strength of your men alive in Wehrmacht men (G.WORTH; the starting men and the Sarge count as one each), half
--- under a cam net
+-- all your men alive by their worth (G.WORTH), half under a cam net
 function G.strength()
     local n, list = 0, nets()
     for _, d in ipairs(player.deployedTroops) do
         if d.faction == "allied" and d.playerControlled == 1 and (tonumber(d.health) or 0) > 0 then
-            n = n + (G.WORTH[d.gsGroup] or 1) * (netted(d, list) and G.NET_COUNT or 1)
+            n = n + (G.WORTH[d.gsGroup] or G.WORTH.wehr) * (netted(d, list) and G.NET_COUNT or 1)
         end
     end
     return n
@@ -321,9 +333,8 @@ function G.ramp()
     return math.max(R.least, math.min(1, R.least + (1 - R.least) * (wave - R.from) / (R.full - R.from)))
 end
 
--- Co-op Classic (the mnb_coop mod) allows the whole team a bigger crowd: its size rule starts
--- at coopSizeLimit() (12) instead of the game's 6. The crowd here scales the same way: the men
--- seen count as one player's share, seen / (limit / 6). 1 outside co-op.
+-- How many players' army this is: co-op Classic's (the mnb_coop mod) size rule starts
+-- at coopSizeLimit() (6 a player, at least 12) instead of the game's 6. So limit / 6; 1 outside co-op.
 function G.crowdScale()
     local coop = rawget(_G, "mnbCoop")
     if type(coop) ~= "table" or type(coop.coopClassicRules) ~= "function" then return 1 end
@@ -333,16 +344,17 @@ function G.crowdScale()
     return math.max(1, (okL and limit or 12) / 6)
 end
 
--- the crowd the rules below see: your army's strength, as one player's share in co-op
-function G.crowd()
-    return math.floor(G.strength() / G.crowdScale() + 0.5)
+-- The one number everything here goes by: what your army is worth, less what is free for each player. 0: nothing special comes. (Until 2026-12-30 the
+-- whole army was divided by the players.)
+function G.armyPower()
+    return math.max(0, math.floor(G.strength() - G.CROWD.free * G.crowdScale() + 0.5))
 end
 
 -- ---------------------------------------------------------------- 1. bigger waves
-function G.extraForCrowd(seen)
+function G.extraForCrowd(power)
     local C = G.CROWD
-    if seen <= C.from then return 0 end
-    local all = math.max(1, math.floor(math.min(C.maxExtra, math.ceil((seen - C.from) / C.perExtra)) * C.share + 0.5))
+    if power <= 0 then return 0 end
+    local all = math.max(1, math.floor(math.min(C.maxExtra, math.ceil(power / C.perExtra)) * C.share + 0.5))
     return math.floor(all * G.ramp() + 0.5)
 end
 
@@ -419,9 +431,12 @@ end
 -- a gunner who sees one of your men stops for SPECIALISTS.hold seconds, bipod down, then moves up again
 function G.setUpGun(d)
     local S = G.SPECIALISTS
-    local man = nearest(d, player.deployedTroops, S.gunRange, yourMan)
+    if d.gsAway then return false end
+    local reach, hold = S.gunRange, S.hold
+    if G.gunReach then local r, h = G.gunReach() reach, hold = r or reach, h or hold end -- (late in a match from further back, and longer: script_usHard.lua)
+    local man = nearest(d, player.deployedTroops, reach, yourMan)
     if not man or (los2 and not los2(d, man)) then return false end
-    d.gsHold, d.gsHoldX, d.gsHoldY = S.hold, d.x, d.y
+    d.gsHold, d.gsHoldX, d.gsHoldY = hold, d.x, d.y
     d.targetx, d.targety, d.moving = d.x, d.y, 0
     if d.bipod ~= 1 then
         if type(buffer) == "function" and type(d.buff) == "table" then buffer(d, "bipod") end
@@ -483,8 +498,8 @@ function G.answerFor(extra, army)
     return gunners, math.min(rangers, most - gunners)
 end
 
-function G.reinforceWave(seen, army)
-    local extra = G.extraForCrowd(seen or G.crowd())
+function G.reinforceWave(power, army)
+    local extra = G.extraForCrowd(power or G.armyPower())
     if extra <= 0 or type(spawnAxisTroops) ~= "function" then return 0 end
     local most, rangers = G.answerFor(extra, army or G.army())
     local gunners = 0
@@ -607,8 +622,8 @@ end
 -- open within CROWD.cluster px (a tie: any of them; none in the open: no call). The men under a
 -- cam net (within 100 px of one, as the game's squadSizer counts) aren't seen, nor the men inside
 -- a tree or bush (within its radius: no one sees into it, the game's los; owner, 2026-12-18, the
--- Gebüsch you plant: script_build.lua).
-function G.crowdTarget()
+-- Gebüsch you plant: script_build.lua). away: { x, y, px }, nobody within so many px of there.
+function G.crowdTarget(away)
     local nets = {}
     for _, b in ipairs(player.buildings or {}) do
         if b.name == "camNet" and type(b.x) == "number" then nets[#nets + 1] = b end
@@ -617,7 +632,7 @@ function G.crowdTarget()
     for _, d in ipairs(player.deployedTroops) do
         if d.faction == "allied" and d.playerControlled == 1 and (d.dead or 0) == 0 and (tonumber(d.health) or 0) > 0
             and type(d.x) == "number" and type(d.y) == "number" then
-            local hidden = false
+            local hidden = away and (d.x - away.x) ^ 2 + (d.y - away.y) ^ 2 < away.px ^ 2 or false
             for _, n in ipairs(nets) do
                 if math.sqrt((n.x - d.x) ^ 2 + ((tonumber(n.y) or 0) - d.y) ^ 2) < 100 then hidden = true; break end
             end
@@ -662,7 +677,15 @@ function G.pickCall(used, army)
     return left[1]
 end
 
--- one call, none of the kinds in `used`, on your men in the open; its name, or nil with nobody there
+-- what your lookout says about each (G.notice)
+local NOTICED = {
+    ["artillery"] = "Artillery coming in!", ["heavy mortars"] = "Mortars coming in!", ["smoke"] = "Smoke! They'll come through it!",
+    ["a strafing run"] = "Fighters! A strafing run!", ["an aimed strafing run"] = "Fighters! They're coming right at us!",
+    ["a rocket run"] = "A P-38 with rockets!", ["a ground attack"] = "Bombers coming in!",
+}
+
+-- one call, none of the kinds in `used`, on your men in the open; its name, or nil with nobody there. It lands G.SUPPORT.lead s later than it would on
+-- its own, where they stood when it was made
 function G.oneCall(used, army)
     local target, bunched = G.crowdTarget()
     if not target then return nil end
@@ -670,49 +693,115 @@ function G.oneCall(used, army)
     army.bunched = bunched
     local call = G.pickCall(used, army)
     if not call then return nil end
+    local queue = type(player.delayedAction) == "table" and player.delayedAction or {}
+    local before = #queue
     call[3](target.x, target.y)
+    for i = before + 1, #queue do queue[i].timer = (tonumber(queue[i].timer) or 0) + G.SUPPORT.lead end
+    G.notice(NOTICED[call[1]] or "They're calling something in!")
     return call[1]
 end
 
--- what this wave's support brings for this many men (returned for the tests)
--- (army: what they know of yours, G.knownArmy; now: yours at this moment, for the calls)
-function G.waveSupport(seen, army, now)
-    local C, A = G.CROWD, G.ANSWER
+-- ---------------------------------------------------------------- who notices what is coming
+-- your Jäger, and the scouts of any group, who can: on their feet, near the front of your line (in the co-op's "Defend the middle" either end of it: its
+-- west end is where the others of yours stand)
+function G.lookouts()
+    local list, west = {}, nil
+    local coop = rawget(_G, "mnbCoop")
+    local D = type(coop) == "table" and coop.defense
+    local both = type(D) == "table" and type(D.active) == "function" and D.active()
+    for _, d in ipairs(player.deployedTroops) do
+        if d.faction == "allied" and d.playerControlled == 1 and (d.dead or 0) == 0 and (tonumber(d.health) or 0) > 10 and type(d.x) == "number" then
+            if d.spec == "scout" or d.gsGroup == "jager" then
+                if (tonumber(d.pinned) or 0) == 0 then list[#list + 1] = d end
+            elseif both then west = math.min(west or d.x, d.x) end
+        end
+    end
+    local front, near = frontLine(), {}
+    for _, d in ipairs(list) do
+        if d.x >= front - G.LOOKOUT.near or west and d.x <= west + G.LOOKOUT.near then near[#near + 1] = d end
+    end
+    return near
+end
+-- one of them notices it, or nobody does. He says it himself, and it is announced (in co-op to everybody). Returns him
+function G.notice(words)
+    for _, d in ipairs(G.lookouts()) do
+        if randNbr(100) <= G.LOOKOUT.chance then
+            if floatyText then floatyText(d, words) end
+            local announce = G.announceOwn or anounceStuff
+            if announce then announce(words) end
+            return d
+        end
+    end
+end
+
+-- their vehicles, once for all that turned up together (a blitz's are announced as it is: maxMorale 97)
+local known, knownList = setmetatable({}, { __mode = "k" }), nil
+function G.noticeVehicles()
+    local list = player.deployedVehicles
+    if type(list) ~= "table" then return end
+    local new = 0
+    for _, v in ipairs(list) do
+        if v.faction == "axis" and not known[v] then
+            known[v] = true
+            if v.maxMorale ~= 97 and (tonumber(v.dead) or 0) == 0 and (tonumber(v.health) or 0) > 0 then new = new + 1 end
+        end
+    end
+    if list ~= knownList then knownList = list return end -- (a battle begun or loaded: they were there already)
+    if new > 0 then G.notice(new == 1 and "A vehicle is coming!" or "Vehicles are coming!") end
+end
+
+-- ---------------------------------------------------------------- the calls of their headquarters
+-- at this wave: how many at most, the power for each, and the chance (%) of each
+function G.supportPlan(wave)
+    local S, k = G.SUPPORT, 1
+    wave = wave or tonumber(player.currentWave) or 0
+    while S[k + 1] and wave >= S[k + 1].from do k = k + 1 end
+    local row, last = S[k], S[#S]
+    local chance = row.chance
+    if row == S[#S - 1] then chance = chance + (last.chance - chance) * (wave - row.from) / (last.from - row.from) end
+    return row.most, row.per, chance
+end
+local madeThisWave = {} -- (the kinds that came: none twice in one wave)
+function gsArmyCall() -- (a name the game's queue can call, also from a save)
+    if not on() then return end
+    local name = G.oneCall(madeThisWave)
+    if name then madeThisWave[name] = true end
+end
+
+-- what this wave's support brings for an army of this power (returned for the tests)
+-- (army: what they know of yours, G.knownArmy; now: yours at this moment)
+function G.waveSupport(power, army, now)
+    local C, S = G.CROWD, G.SUPPORT
     army = army or G.army()
     now = now or army
-    local done = { vehicle = 0, commandos = 0, bazookas = 0, calls = {} }
+    local done = { vehicle = 0, commandos = 0, bazookas = 0, calls = 0 }
     -- by what you field, at any army size
     done.bazookas = G.spawnBazookas(G.bazookasWanted(now) - G.bazookasHere())
     local team = math.min(C.commandoMax, math.floor(army.eliteMen / G.crowdScale() / C.commandoPer * G.ramp() + 0.01))
     if team > 0 and due("gsCrowdCommandos", C.commandoEvery) then done.commandos = G.spawnCommandos(team) end
-    if seen <= C.from then return done end
-    local calls = math.min(C.callMax, math.floor((seen - C.from) / C.callPer))
-    if calls > 0 then
-        local used = {}
-        for _ = 1, calls do
-            if randNbr(100) <= C.callChance * G.ramp() then
-                if G.giveCalls then -- (their radio operator makes them, one after the other: script_usMen.lua)
-                    G.callsWanted = (G.callsWanted or 0) + 1
-                else
-                    local name = G.oneCall(used, now)
-                    if name then used[name], done.calls[#done.calls + 1] = true, name end
-                end
-            end
+    madeThisWave = {}
+    if power <= 0 then return done end
+    local most, per, chance = G.supportPlan()
+    for _ = 1, math.min(most, math.floor(power / per + 0.001)) do
+        if randNbr(100) <= chance * G.ramp() then
+            later("gsArmyCall", S.first + done.calls * S.gap)
+            done.calls = done.calls + 1
         end
     end
-    if seen >= C.vehicleFrom and (tonumber(player.noEnemyTanks) or 0) <= 0 and due("gsCrowdVehicle", C.vehicleEvery) then
+    if power >= C.vehicleFrom and (tonumber(player.noEnemyTanks) or 0) <= 0 and due("gsCrowdVehicle", C.vehicleEvery) then
         local spawn = randNbr(2) == 1 and rawget(_G, "spawnOpel") or rawget(_G, "spawnPanzer")
         if type(spawn) == "function" then spawn(); done.vehicle = 1 end
     end
     return done
 end
 
--- each wave: the men seen right now decide both
+-- each wave: your army right now decides both
 function G.answerCrowd()
-    local seen, now = G.crowd(), G.army()
+    local power, now = G.armyPower(), G.army()
     local known = G.knownArmy(now)
-    local extra = G.reinforceWave(seen, known)
-    local done = G.waveSupport(seen, known, now)
+    local extra = G.reinforceWave(power, known)
+    local done = G.waveSupport(power, known, now)
+    done.bursts = G.pileBursts and G.pileBursts() or 0 -- (script_usHard.lua)
     if G.sendIntel then done.intel = G.sendIntel() and 1 or 0 end -- (the intelligence officer: script_usOfficers.lua)
     done.extra = extra
     return done
@@ -801,6 +890,7 @@ function love.update(dt, ...)
         G.reloadBazookas(dt)
         if on() then
             G.updatePush(dt)
+            G.noticeVehicles()
             G.watchSpecialists(dt)
         end
     end

@@ -51,7 +51,7 @@ local clock = 0
 
 -- somebody else has him right now
 local function busy(d)
-    return d.gsRout or d.gsRun or d.gsStand or d.gsHold or d.gsHolding or d.gsWork or (tonumber(d.onFire) or 0) > 0
+    return d.gsRout or d.gsRun or d.gsStand or d.gsHold or d.gsHolding or d.gsWork or d.gsAway or (tonumber(d.onFire) or 0) > 0
 end
 
 local function plain(d)

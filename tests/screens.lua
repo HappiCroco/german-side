@@ -28,6 +28,7 @@ return function(T)
     if (os.getenv("STEPS") or ""):find("grenades") then T.ORDER[#T.ORDER + 1] = "grenades" end
     if (os.getenv("STEPS") or ""):find("forces") then T.ORDER[#T.ORDER + 1] = "forces" end
     if (os.getenv("STEPS") or ""):find("allies") then T.ORDER[#T.ORDER + 1] = "allies" end
+    if (os.getenv("STEPS") or ""):find("pile") then T.ORDER[#T.ORDER + 1] = "pile" end
     if (os.getenv("STEPS") or ""):find("stars") then T.ORDER[#T.ORDER + 1] = "stars" end
     if (os.getenv("STEPS") or ""):find("fields") then T.ORDER[#T.ORDER + 1] = "fields" end
     if (os.getenv("STEPS") or ""):find("hunt") then T.ORDER[#T.ORDER + 1] = "hunt" end
@@ -1719,6 +1720,29 @@ return function(T)
             player.masterScreenx, player.screenx = x - 100, x - 100
             T.seconds(0.4)
             T.shot("allies-field-" .. main)
+            if main == "british" then -- (the set-piece attack: the round for range, the shells, the men behind them)
+                m.clock, m.brit = 33, nil
+                for i = 1, 6 do local d = player.deployedTroops[i] d.health, d.x, d.y, d.targetx, d.targety = 5000, x - 650, 120 + i * 70, x - 650, 120 + i * 70 end
+                player.masterScreenx, player.screenx = x - 750, x - 750
+                T.untilTrue("the round for range", 10, function() return type(m.brit) == "table" and m.brit.fire end)
+                T.seconds(0.7)
+                T.shot("allies-british-range")
+                for _, d in ipairs(player.deployedTroops) do
+                    if d.id == m.brit.lead then
+                        print(("  their officer: %d, %d; your men %d; state %s, flagged %s"):format(d.x, d.y, player.deployedTroops[1].x, tostring(d.state), tostring(d.flagged)))
+                        player.masterScreenx, player.screenx = d.x - 640, d.x - 640
+                    end
+                end
+                T.seconds(0.2)
+                T.shot("allies-british-officer")
+                player.masterScreenx, player.screenx = x - 750, x - 750
+                T.untilTrue("the barrage", 40, function() return m.brit.fire and m.brit.fire.sent >= 4 end)
+                T.seconds(0.5)
+                T.shot("allies-british-barrage")
+                T.untilTrue("they follow", 40, function() return not m.brit.fire end)
+                T.seconds(0.7)
+                T.shot("allies-british-forward")
+            end
             war.mission, player.gameState, player.ui_gameStarted, menuPage = nil, 1, 0, 6
             clearNPCs()
             P.show("war")
@@ -1755,6 +1779,67 @@ return function(T)
         T.shot("stars-news")
         check(P.view == "war", "back to the missions")
         player.gsWar.news, player.gsWar.stars = nil, nil
+    end
+
+    -- a pile of Volkssturm, the airburst it brings and a Jäger who calls it out (script_usHard.lua), then a late wave. STEPS=pile
+    function STEPS.pile()
+        toMenu()
+        if germanSide.chosenSide() ~= "german" then pick("german") end
+        clickOn("menu_classic")
+        rested()
+        clickOn("mnb2SubDeploy1")
+        T.untilTrue("the battle", 20, function() return player.gameState == 0 end)
+        T.seconds(1)
+        local G, ox = germanSide, player.screenx
+        player.forest, player.currentWave, player.deployTimer = {}, 60, 0
+        for i = #player.deployedTroops, 1, -1 do if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end end
+        for _, p in ipairs({ { 560, 250 }, { 560, 480 }, { 720, 250 }, { 720, 480 } }) do createMNB2Trench(ox + p[1], p[2]) end
+        for _ = 1, 100 do G.enlistFree("volks", "rifle") end
+        local n = 0
+        for _, d in ipairs(player.deployedTroops) do
+            if d.faction == "allied" then
+                n = n + 1
+                d.x, d.y, d.selected = ox + 500 + (n % 10) * 30, 180 + math.floor((n - 1) / 10) * 36, false
+                d.targetx, d.targety = d.x, d.y
+            end
+        end
+        player.masterScreenx, player.screenx = ox, ox
+        T.seconds(0.5)
+        T.shot("pile-before")
+        local function up() local k = 0 for _, d in ipairs(player.deployedTroops) do if d.faction == "allied" and d.dead ~= 1 and d.health > 10 then k = k + 1 end end return k end
+        -- twelve Jäger at the front: one of them calls it out
+        for i = 1, 12 do
+            G.enlistFree("jager", "rifle")
+            local d = player.deployedTroops[#player.deployedTroops]
+            d.x, d.y, d.selected = ox + 900 + (i % 2) * 40, 100 + i * 40, false
+            d.targetx, d.targety = d.x, d.y
+        end
+        local before, sent = up(), G.pileBursts()
+        check(sent == 2, "two airbursts due for a pile of 100: " .. sent)
+        for _, a in ipairs(player.delayedAction) do if a.action == "gsPileBurst" then a.timer = 0.5 end end
+        T.seconds(1.5)
+        T.shot("pile-warning")
+        T.untilTrue("the burst", 20, function()
+            player.deployTimer = 0
+            for _, a in ipairs(player.delayedAction) do if a.action == "gsPileBurstNow" then return false end end
+            return true
+        end)
+        T.frames(6)
+        T.shot("pile-burst")
+        T.seconds(3)
+        T.shot("pile-after")
+        local pinned, far = 0, 0
+        for _, d in ipairs(player.deployedTroops) do if d.pinned == 1 then if d.gsGroup == "jager" then far = far + 1 else pinned = pinned + 1 end end end
+        check(up() < before - 15, "it hurts: " .. before .. ", " .. up())
+        check(up() > before / 3 and far == 0, "but only those under it: " .. up() .. ", Jäger pinned " .. far)
+        -- a late wave with everything: the calls one after the other
+        player.currentWave, player.delayedAction = 130, {}
+        spawnMNB2Wave()
+        for k = 1, 5 do
+            for _ = 1, 9 do player.deployTimer, player.mnb2Miss = 0, 0 T.seconds(1) end
+            T.shot("pile-late-" .. k)
+        end
+        check(player.gameState == 0 or up() == 0, "the battle runs on")
     end
 
     -- the three ordinary missions of 2026-12-28 (script_warFields.lua). STEPS=fields

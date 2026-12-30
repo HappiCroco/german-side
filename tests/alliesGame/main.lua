@@ -59,7 +59,7 @@ function love.load()
     local card = { type = "counter", map = 60, level = 3, friend = "wehr", us = 18, day = 30, forced = { main = "armored", brings = true } }
     check(P.rows(card)[2][1] == "2ND ARMORED" and P.rows(card)[2][2]:find("2 Shermans, 1 half%-track", 1), "the card: " .. P.rows(card)[2][1] .. ", " .. P.rows(card)[2][2])
     card.forced = { main = "british", brings = true }
-    check(P.rows(card)[2][2]:find("1 Sherman, 1 Sherman Firefly") and W.rumour(card):find("behind smoke"), "the British: " .. P.rows(card)[2][2])
+    check(P.rows(card)[2][2]:find("1 Sherman, 1 Firefly") and W.rumour(card):find("their officer calls down smoke and shells"), "the British: " .. P.rows(card)[2][2])
 
     card.forced = { main = "canadian", unit = "ranger" }
     check(W.rumour(card):find("talk about commandos", 1, true) and not W.rumour(card):find("Ranger"), "the elite among them are commandos: " .. W.rumour(card))
@@ -72,12 +72,126 @@ function love.load()
     local m = begin("counter", "british")
     for s = 1, 42 do
         yours(2000)
-        for i, d in ipairs(foes()) do d.x, d.targetx, d.health = 2900 + i * 20, 2900 + i * 20, 300 end
+        for i, d in ipairs(foes()) do d.x, d.targetx, d.health, d.pinned = 2900 + i * 20, 2900 + i * 20, 300, 0 end -- (quiet: a pinned man would never get up)
         quiet()
         frames(30)
     end
-    check(smokes == 3 and heard("The British are laying smoke!"), "smoke in front of them: " .. smokes)
-    local man = foes()[3]
+    check(smokes == 3 and heard("The British are finding the range!"), "smoke, five seconds after the first round: " .. smokes .. ", clock " .. tostring(m.clock) .. ", events " .. tostring(m.brit.events) .. ", used " .. tostring(m.brit.used)
+        .. (m.brit.lost and ", officer lost" or "") .. ", counter-intelligence " .. tostring(player.counterIntelTimer) .. ": " .. table.concat(said, " | "))
+    -- the set-piece attack, second by second, with nobody shooting: how often they do it, how many shells, where, and that it hangs on their officer
+    do
+        local Q, S = W.ALLY.guns, W.ALLY.smoke
+        local shells, plainFire = {}, germanArtyFire
+        germanArtyFire = function(x, y) shells[#shells + 1] = { x = x, y = y, at = m.clock } end
+        local function attack(level, far, kind)
+            m = begin(kind or "counter", "british")
+            m.level, m.clock, m.brit, shells, smokes, said = level, 0, nil, {}, 0, {}
+            yours(2000)
+            for i, d in ipairs(foes()) do d.x, d.y, d.targetx, d.targety, d.pinned, d.gsGuardX = 2000 + far + i * 20, 200 + i * 15, 2000 + far + i * 20, 200 + i * 15, 0, nil end
+        end
+        local function go(from, to)
+            for c = from, to do
+                m.clock = c - 1 -- (W.second counts it up)
+                for _, d in ipairs(foes()) do d.pinned = d.gsTestPin and 1 or 0 end
+                W.second(m)
+            end
+        end
+        local function boss() for _, d in ipairs(T()) do if m.brit and d.id == m.brit.lead then return d end end end
+        attack(3, 900)
+        go(1, 34)
+        local o = boss()
+        check(o and o.tag == "officer" and o.gsArmy == "british" and #shells == 0 and smokes == 0, "one of them is their officer: " .. tostring(o and o.tag))
+        local officers = 0
+        for _, d in ipairs(foes()) do if d.tag == "officer" then officers = officers + 1 end end
+        check(officers >= 1 and officers <= 2, "and only one: " .. officers) -- (the game makes one man in a hundred one by itself)
+        go(35, 35)
+        local n = #shells
+        check(n == 1 and math.abs(shells[1].x - 2000 - Q.ranging) < 5 and heard("finding the range"), "one round in front of you: " .. (shells[1] and shells[1].x or "none"))
+        check(o.gsLast and o.flagged > 0, "and you see who called it")
+        go(36, 45)
+        check(#shells == 1 and smokes == 3, "ten seconds to move, and smoke: " .. #shells .. ", " .. smokes)
+        for _, d in ipairs(foes()) do d.targetx = d.x end
+        local midst = m.brit.fire.y
+        go(46, 70)
+        check(#shells == 1 + Q.shells[3] and shells[2].x > 2200 and shells[#shells].x < 2000, ("the barrage: %d shells, %d to %d"):format(#shells - 1, shells[2].x, shells[#shells].x))
+        for i = 2, #shells do check(math.abs(shells[i].y - midst) <= Q.wide + 1 and (i == 2 or shells[i].x < shells[i - 1].x and shells[i].at >= shells[i - 1].at + Q.beat), "it walks: " .. math.floor(shells[i].x)) end
+        local coming = 0
+        for _, d in ipairs(foes()) do if d.targetx < 2300 then coming = coming + 1 end end
+        check(coming == Q.men and heard("behind their shells"), "and they come in behind it: " .. coming)
+        check(o.targetx > 2400 and not o.gsLast, "he does not, and he is one of many again: " .. o.targetx)
+        go(71, 90)
+        check(#shells == 1 + Q.shells[3] and smokes == 6 and heard("laying smoke"), "next time only smoke: " .. smokes)
+        go(91, 400)
+        check(#shells == 2 * (1 + Q.shells[3]), "and no more than " .. Q.times[3] .. " in a mission: " .. #shells)
+        for level = 1, 6 do
+            attack(level, 900)
+            go(1, 500)
+            check(#shells == Q.times[level] * (1 + Q.shells[level]) and smokes > 0, "level " .. level .. ": " .. #shells .. " shells, " .. smokes .. " smokes")
+        end
+        attack(6, 900, "guns")
+        W.OWN.guns.second, m.keep = function() end, W.OWN.guns.second -- (their battery's own shells)
+        go(1, 200)
+        check(#shells == 0 and smokes > 0, "beside a battery of theirs: only smoke")
+        W.OWN.guns.second = m.keep
+        m.keep = nil
+        attack(3, 400)
+        go(1, 90)
+        check(#shells == 0 and smokes > 0, "too near themselves: only smoke")
+        -- pinned he can't call them; and dead he never does again
+        attack(4, 900)
+        go(1, 45)
+        boss().gsTestPin = true
+        go(46, 60)
+        check(#shells == 1, "pinned, he can't call them: " .. #shells)
+        boss().gsTestPin = nil
+        go(61, 63)
+        check(#shells == 3, "up again, he can: " .. #shells)
+        do -- pinned in the very second he is due: a little later, not a minute
+            local keep, before, clouds = m.brit, shells, smokes
+            m.brit, shells = nil, {}
+            go(1, 34)
+            boss().gsTestPin = true
+            go(35, 40)
+            check(#shells == 0, "pinned when he is due: not now")
+            boss().gsTestPin = nil
+            go(41, 41)
+            check(#shells == 1, "but as soon as he is up: " .. #shells)
+            m.brit, shells, smokes = keep, before, clouds
+        end
+        boss().health, boss().dead = -20, 1
+        go(64, 400)
+        check(#shells == 3 and smokes == 3 and heard("Their officer is down, and their guns stop!"), "dead: " .. #shells .. " shells, " .. smokes .. " smokes")
+        for _, d in ipairs(foes()) do d.pinned, d.state = 1, "pinned" end
+        for _ = 1, 8 do W.second(m) end
+        local rose = 0
+        for _, d in ipairs(foes()) do if d.pinned == 0 then rose = rose + 1 end end
+        check(rose == 0, "and they stay down like anybody: " .. rose)
+        m.clock = 0
+        go(1, 2)
+        check(boss() and boss().dead ~= 1 and not m.brit.lost, "the same card fought again: another officer")
+        germanArtyFire = plainFire
+        do -- nobody has come yet
+            attack(3, 900)
+            for i = #player.deployedTroops, 1, -1 do if T()[i].faction == "axis" then table.remove(player.deployedTroops, i) end end
+            local wrong, plainPrint = 0, print
+            print = function(s, ...) if tostring(s):find("british: ", 1, true) then wrong = wrong + 1 end return plainPrint(s, ...) end
+            go(1, 3)
+            print = plainPrint
+            check(wrong == 0 and not m.brit.lead and not m.brit.lost, "nobody there yet: no officer, and no error")
+        end
+        -- in every mission they come to there is one, and he stays within reach
+        for kind in pairs(W.TYPES) do
+            if not ({ hunt = 1, ambush = 1, berlin = 1, alliance = 1, turncoat = 1, drop = 1 })[kind] then
+                m = begin(kind, "british")
+                for _ = 1, 26 do yours(T()[1].x > 0 and T()[1].x or 500) frames(30) end
+                check(m.unaware or m.brit and m.brit.lead, kind .. ": an officer")
+            end
+        end
+        m = begin("counter", "british")
+        for _ = 1, 3 do frames(30) end
+    end
+    local man
+    for _, d in ipairs(foes()) do if d.gsRegiment then man = d end end
     check(man.gsRegiment == "british" and man.tag == "axis" and man.gsArmy == "british", "a British man: " .. tostring(man.gsRegiment))
     local captain = { tag = "officer", faction = "axis", weapon = man.weapon, health = 100, maxHealth = 100, skill = 20 }
     W.dress(m, captain)
@@ -89,8 +203,9 @@ function love.load()
     local rose = 0
     for _, d in ipairs(foes()) do d.pinned, d.state = 1, "pinned" end
     for _ = 1, 8 do W.second(m) end
-    for _, d in ipairs(foes()) do if d.pinned == 0 then rose = rose + 1 end end
-    check(rose >= #foes() / 2, "hard to pin: " .. rose .. " of " .. #foes() .. " up again in 8 s")
+    local plainMen = 0 -- (of the regiment: not the officer, nor who else the battle's dice brought)
+    for _, d in ipairs(foes()) do if d.gsRegiment then plainMen = plainMen + 1 if d.pinned == 0 then rose = rose + 1 end end end
+    check(plainMen >= 5 and rose >= plainMen / 2, "hard to pin: " .. rose .. " of " .. plainMen .. " up again in 8 s" .. (m.brit.lost and "; officer lost" or ""))
     -- the words the game puts on the screen
     local function shown(words) plainSay(words) return player.textCue[#player.textCue].name end
     for _, c in ipairs({ { "3 Americans left", "3 British left" }, { "One American is still near the tent!", "One Tommy is still near the tent!" }, { "Clear the American HQ!", "Clear the British HQ!" }, { "Vorwärts!", "Vorwärts!" } }) do
@@ -122,7 +237,7 @@ function love.load()
         for i, d in ipairs(men) do d.x, d.y, d.targetx, d.targety, d.pinned = 4000 + i * 5, 300, 4000 + i * 5, 300, 0 end
         m.clock = 1
         W.second(m)
-        check(men[1].morale == H.start and men[#men].morale == H.start, "their morale: " .. men[1].morale)
+        check(men[1].morale >= H.start and men[#men].morale >= H.start, "their morale: " .. men[1].morale)
         -- so many near misses: how many pin him, with one die (another army's man) and with two
         local function pinned(d, army, morale)
             local n, was = 0, d.gsArmy
@@ -192,6 +307,16 @@ function love.load()
         local v
         for _, o in ipairs(player.deployedVehicles) do if o.faction == "axis" and o.tag == c[2] then v = o end end
         check(v and v.gsName == c[3] and (not c[3] or v.health == v.maxHealth and v.health > 100), c[1] .. ": " .. (v and v.tag .. ", " .. tostring(v.health) .. " health" or "none"))
+        check(turretManned(v), c[1] .. ": its turret turns") -- (the Stuart's didn't until 0.32.0: it never fired a shot)
+        if c[1] == "stuart" then
+            check(v.armor == 2 and not G.openTopped(v) and v.driver == 0, "a closed tank: no crew to shoot, no Scouts on it")
+            v.x, v.targetx, v.y, v.targety = 2700, 2700, 360, 360
+            local shots, plainHit, plainMissed = 0, soldierHit2, soldierMissed2
+            soldierHit2, soldierMissed2 = function() shots = shots + 1 end, function() shots = shots + 1 end
+            for _ = 1, 45 do yours(2000) for _, d in ipairs(foes()) do d.x, d.targetx = 5000, 5000 end frames(30) end
+            soldierHit2, soldierMissed2 = plainHit, plainMissed
+            check(shots > 0, "and it fires: " .. shots .. " shots of its machine gun in 45 s")
+        end
         for _ = 1, 5 do yours(2000) frames(30) end
         check(ProfileStore.save("saveMNB3.lua", player), c[1] .. ": saved")
     end

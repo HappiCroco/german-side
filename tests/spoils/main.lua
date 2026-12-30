@@ -123,6 +123,36 @@ function love.load()
     love.update(0.1)
     check(fled.gsCaptured and not fled2.gsCaptured, "a Feldgendarm takes him at 80 px; a rifleman doesn't")
 
+    -- the Volkssturm take nobody, broken, wounded or the intelligence officer; a soldier beside them does
+    local broke, bled, spy = american(300, 300), american(600, 300), american(900, 300)
+    broke.gsRout, bled.health, spy.gsIntel = 5, 6, true
+    local men = { broke, bled, spy }
+    for _, x in ipairs({ 300, 600, 900 }) do for k = 1, 3 do local v = mine(x + k * 5, 300) v.gsGroup = "volks" men[#men + 1] = v end end
+    player.deployedTroops, player.tp, floaty = men, 0, {}
+    love.update(0.1)
+    love.update(0.1)
+    check(not broke.gsCaptured and not bled.gsCaptured and not spy.gsCaptured and player.tp == 0, "nine Volkssturm take no prisoner, no TP")
+    check(#floaty == 3 and floaty[1]:find("no soldier"), "they say why, once for each: " .. #floaty)
+    men[#men + 1] = mine(320, 300)
+    love.update(0.1)
+    check(broke.gsCaptured and not bled.gsCaptured and player.tp == 2, "a Wehrmacht man among them does")
+
+    -- co-op: 2 for the player whose man took him, 1 for each teammate; the intelligence officer 5 and 2; a crate is the finder's
+    local paid = {}
+    mnbCoop = { squad = { ownerOf = function(d) return d.coopOwner end },
+        wallet = { active = function() return true end, giveOne = function(...) paid[#paid + 1] = { ... } return true end } }
+    G.INTEL = { tp = 5 }
+    for _, spyToo in ipairs({ false, true }) do
+        local a, his = american(300, 300), mine(320, 300)
+        a.gsRout, a.gsIntel, his.coopOwner = 5, spyToo or nil, 2
+        player.deployedTroops, player.tp = { a, his }, 0
+        love.update(0.1)
+    end
+    applyLoot({ coopOwner = 3, x = 0, y = 0 }, "Beute")
+    check(#paid == 3 and table.concat(paid[1], " ") == "2 2 1" and table.concat(paid[2], " ") == "2 5 2", "the captor's player gets 2, the others 1; the spy 5 and 2")
+    check(paid[3][1] == 3 and paid[3][2] == 1 and paid[3][3] == nil and player.tp == 0, "a crate: 1, for the finder alone")
+    mnbCoop, G.INTEL = nil, nil
+
     -- vehicles take no prisoners (the 251 did for a day: it pulled the spawn into the enemy)
     local r1 = american(1000, 300); r1.gsRout = 5
     player.deployedTroops = { r1 }

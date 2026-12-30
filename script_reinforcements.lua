@@ -52,7 +52,8 @@ end
 -- there", the others priced by their worth next to it: sqrt(skill x health) x men, plus their
 -- traits). Owner, 2026-12-18: the Wehrmacht's 3 men for 2 TP, the Volksgrenadiers and the
 -- Luftwaffe 3, the rest kept (the Volkssturm 2 like the Wehrmacht: three half-strength men are no
--- better a buy, their Panzerfausts and refills are why you take them).
+-- better a buy, their Panzerfausts and refills are why you take them). They are the panic button (owner, 2026-12-30), so they stay at 2:
+-- bodies and a Panzerfaust at once when a line breaks, nothing to live on (no prisoners: script_spoils.lua).
 -- skill: the group's combat skill, a plain roll between the two (G.rollSkill, script_hardMode.lua;
 -- since 2026-12-17, owner: "a straightforward number", no rare sharpshooter), then the job's
 -- change (medic and crew half, sniper and officer +5). The levels (owner, 2026-12-14: "buying a
@@ -60,7 +61,7 @@ end
 -- Fallschirmjäger 20-25, Brandenburger ~30; the Jäger's and the SS's are ours), each +-3.
 -- The game's own Germans are nearly all skill 6, so these differences are ours, kept on purpose.
 -- The infantry tree (2026-12-16, owner; plans/steps.md step 20): the Volkssturm's dead may bring
--- 4 more for free, the game's own Volkssturm rule (script_groups.lua); the Luftwaffe's hold fast
+-- 4 more for free, the game's own Volkssturm rule at its own 4% (script_groups.lua); the Luftwaffe's hold fast
 -- spreads (script_groups.lua).
 -- Jobs (owner, 2026-12-17: the Wehrmacht "the only one" with the mortar, the marksman "and so
 -- on"; the others are bought for what they do themselves): the sniper and the mortar are the
@@ -79,11 +80,11 @@ G.GROUPS = {
     { id = "volks", name = "Volkssturm", cost = 2, men = 3, look = "volks", healthX = 0.5, moraleX = 0.5, skill = { 7, 13 },
       guns = { chance = 40, "g98", "g98", "g98", "vg15", "vg15", "mp40", "m38", "g43", "stg44" },
       noJobs = { gunner = true, sniper = true, mortar = true, engy = true },
-      -- one Panzerfaust (the game's loot faust, right click to fire): the man you buy always,
-      -- each free man faustChance % (owner, 2026-12-18: "a reason to buy some of them for that
-      -- single shot rocket launcher")
-      faustChance = 25,
-      tip = "old men and boys with Panzerfausts: half health and morale, poor shots, their dead may be replaced" },
+      -- one Panzerfaust (the game's loot faust, right click to fire) with the man you buy (owner, 2026-12-18: "a reason to buy some of them for that
+      -- single shot rocket launcher"), and secondFaust % that one of his free men has the second; never a third (2026-12-29; until then 25% for each free
+      -- man). Four who come for a dead one: the same one roll
+      secondFaust = 5,
+      tip = "old men and boys with one Panzerfaust: half health and morale, poor shots, take no prisoners, their dead may be replaced" },
     -- Volksgrenadiers (owner, 2026-12-16: "we're missing the Volksgrenadier"): the game's own
     -- (createVolksGrenadier, ai.lua:2357) are Wehrmacht numbers in bigger groups, 30% with a
     -- better gun from its list; "eager, inexperienced" (its unit text): a little more morale,
@@ -104,7 +105,7 @@ G.GROUPS = {
       tip = "military police: very tough, poor shots, wave in vehicles from a road, take prisoners at twice the reach" },
     { id = "jager", name = "Jäger", cost = 4, men = 3, look = "jager", speed = 10, detectX = 2, skill = { 15, 21 },
       guns = { chance = 100, "g33", "g33", "g33", "mp40", "mp40", "fg42" },
-      noJobs = { gunner = true, at = true, sniper = true, mortar = true }, tip = "light infantry: quick, sharp-eyed" },
+      noJobs = { gunner = true, at = true, sniper = true, mortar = true }, tip = "light infantry: quick, sharp-eyed, they warn you of what is coming" },
     { id = "fj", name = "Fallschirmjäger", cost = 5, men = 3, look = "fj", health = 25, skill = { 19, 25 }, morale = 25,
       guns = { chance = 100, "mp40", "mp40", "mp40", "m38", "g43", "g43", "stg44", "stg44", "fg42", "fg42", "fg42", "fg42" },
       noJobs = { at = true, sniper = true, mortar = true },
@@ -259,8 +260,8 @@ local function recruitFree(jobType)
 end
 
 -- One man through the game's recruit (it takes the TP), then German numbers and the
--- group; the new soldier, or nil if the game made none. A group with faustChance: the man paid
--- for always gets a Panzerfaust, a free man by that chance.
+-- group; the new soldier, or nil if the game made none. A group with secondFaust: the man paid
+-- for always gets a Panzerfaust.
 local function enlist(g, jobId, cost)
     local before = #player.deployedTroops
     if cost == 0 then recruitFree(JOB[jobId].type) else mnb2CallReinfButton(JOB[jobId].type, cost) end
@@ -268,10 +269,16 @@ local function enlist(g, jobId, cost)
     local d = player.deployedTroops[#player.deployedTroops]
     if G.reverseOwn then G.reverseOwn(d) end
     G.applyGroup(d, g, jobId)
-    if g.faustChance and (cost > 0 or randNbr(100) <= g.faustChance) then
+    if g.secondFaust and cost > 0 then
         d.lootFaust = 1 -- (the game's men carry one: its loot only gives one to a man with none)
     end
     return d
+end
+
+-- the one roll for a Panzerfaust among men who came for free (a squad's others, or four Volkssturm for a dead one: script_groups.lua)
+function G.maybeFaust(groupId, men)
+    local g = GROUP[groupId]
+    if g and g.secondFaust and #men > 0 and randNbr(100) <= g.secondFaust then men[1].lootFaust = 1 end
 end
 
 -- A free man (an officer's "reinforcements" order, script_ranks.lua): the game's recruit at
@@ -293,11 +300,12 @@ function G.recruit(groupId, jobId)
     local leader = enlist(g, jobId, G.price(groupId, jobId))
     if leader then
         -- the Eichenlaub's chance of one more man (script_ribbons.lua G.extraMan)
-        local men = (g.men or 1) + (G.extraMan and G.extraMan() or 0)
+        local men, others = (g.men or 1) + (G.extraMan and G.extraMan() or 0), {}
         for k = 2, men do
             local vc = player.mnb2vcDeploy
             local d = enlist(g, G.extraJob(groupId), 0)
             if d then
+                others[#others + 1] = d
                 -- side by side with the man you chose, not on top of him
                 local dy = (k % 2 == 0 and 1 or -1) * 30 * math.floor(k / 2)
                 d.y = (leader.y or 500) + dy
@@ -306,6 +314,7 @@ function G.recruit(groupId, jobId)
                 if type(vc) == "number" and type(player.mnb2vcDeploy) == "number" then player.mnb2vcDeploy = vc end
             end
         end
+        G.maybeFaust(groupId, others)
     end
 end
 

@@ -208,6 +208,70 @@ function love.load()
         check(came > 100, "else it comes: " .. came .. " of 3000")
     end
 
+    -- none comes twice in one wave; what one pays: 10 in any wave, the game's own and ours, and the words say so
+    do
+        local pick, giving = G.pickBlitz, giveTp
+        local came, kinds, twice = {}, 0, false
+        player.currentWave, player.airSuperiority = 150, 0
+        for _ = 1, 40 do
+            local b = G.pickBlitz(came)
+            if b then twice = twice or came[b] came[b], kinds = true, kinds + 1 end
+        end
+        check(not twice and kinds == #G.AMERICAN_BLITZES, "each kind once in a wave: " .. kinds)
+        for _, b in ipairs(G.AMERICAN_BLITZES) do
+            for _, c in ipairs({ { 100, 10 }, { 300, 10 } }) do
+                player.currentWave, player.tp, player.textCue, player.airSuperiority = c[1], 0, {}, 0
+                G.pickBlitz = function() return b end
+                G.sendBlitz()
+                local words = ""
+                for _, cue in ipairs(player.textCue) do words = words .. tostring(cue.name) .. "|" end
+                check(player.tp == c[2], b.id .. " in wave " .. c[1] .. ": +" .. player.tp .. " TP")
+                check(words:find("%f[%d]" .. c[2] .. "tp"), b.id .. ": " .. words)
+            end
+        end
+        check(giveTp == giving, "and everything else pays as ever")
+        G.pickBlitz, player.delayedAction = pick, {}
+    end
+
+    -- co-op, "Defend the middle" (mnb-coop/coop_defense.lua): a normal wave comes from both sides, a blitz from one, its vehicles too
+    do
+        local MOD = BASE .. "../mnb-coop/"
+        for _, n in ipairs({ "coop_codec", "coop_profile", "coop_mods", "coop_net", "coop_defense" }) do
+            package.preload["includes/mods/mnb_coop/" .. n] = function() return assert(loadfile(MOD .. n .. ".lua"))() end
+        end
+        local D = require("includes/mods/mnb_coop/coop_defense")
+        local names = { "mnb2CreateJagers", "mnb2CreateFJ", "mnb2CreateSS", "mnb2CreateWerBossWave", "mnb2CreatePanzerBossWave", "mnb2CreateSniperBossWave", "mnb2CreateAirDropBossWave",
+            "mnb2CreateVolksBossWave", "mnb2CreateGrenadierBossWave", "mnb2CreateLuftBossWave", "mnb2CreateFeldBossWave" }
+        local plain = {}
+        for _, n in ipairs(names) do plain[n] = _G[n] _G[n] = D.wrapSpecial(_G[n]) end -- (as mnb_coop_main.lua)
+        mnbCoop = { defense = D }
+        D.on, D.radarX = true, 6300
+        local men, machines = player.deployedTroops, player.deployedVehicles
+        local function side(list) local l, r, none = 0, 0, 0 for _, o in ipairs(list) do if o.faction == "axis" then if o.coopSide == "L" then l = l + 1 elseif o.coopSide == "R" then r = r + 1 else none = none + 1 end end end return l, r, none end
+        local own = {}
+        for _, d in ipairs(men) do if d.faction == "allied" then own[#own + 1] = d d.x, d.targetx = 6300, 6300 end end
+        for _, b in ipairs(G.AMERICAN_BLITZES) do
+            if b.id ~= "maverick" and b.id ~= "airborne" then -- (planes; men who are still in the air)
+                for _ = 1, 2 do
+                    player.deployedTroops, player.deployedVehicles, player.tp = {}, {}, 0
+                    for i, d in ipairs(own) do player.deployedTroops[i] = d end
+                    local pick = G.pickBlitz
+                    G.pickBlitz = function() return b end
+                    D.wrapWave(function() G.sendBlitz() end)()
+                    G.pickBlitz = pick
+                    local ml, mr = side(player.deployedTroops)
+                    local vl, vr = side(player.deployedVehicles)
+                    print(("co-op, both sides: %-15s %2d men left, %2d right, %d vehicles left, %d right"):format(b.id, ml, mr, vl, vr))
+                    check((ml + vl == 0) ~= (mr + vr == 0), b.id .. ": from one side only")
+                    if b.id == "recon" then check(vl + vr == 6, "six vehicles, not twelve: " .. vl + vr) end
+                end
+            end
+        end
+        for n, fn in pairs(plain) do _G[n] = fn end
+        D.on, mnbCoop = false, nil
+        player.deployedTroops, player.deployedVehicles = men, machines
+    end
+
     -- a match's first 11 waves for real, every blitz roll coming up: nothing special
     player.currentWave, player.logicalWaveCounter, said = 0, 0, {}
     local realRoll, lastQuiet, firstBlitz = randNbr, 0, nil

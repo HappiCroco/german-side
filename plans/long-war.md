@@ -45,7 +45,7 @@ taken out:
 
 | Main force | Day 1-9 | 10-19 | 20-34 | 35-59 | 60+ | What it does | Drives in with it |
 |---|---|---|---|---|---|---|---|
-| British | 8% | 9% | 10% | 10% | 11% | Smoke in front of them every 55 s, hard to pin | Stuart, from day 20 a Sherman Firefly |
+| British | 8% | 9% | 10% | 10% | 11% | The set-piece attack, as long as their officer stands (below) | Stuart, from day 20 a Sherman Firefly |
 | Canadians | 6% | 7% | 8% | 9% | 10% | The nearest five charge every minute; two dice against being pinned, but losses shake them (below) | |
 | 2nd Armored | 2% | 4% | 6% | 9% | 9% | Few men, submachine guns | A half-track with 4 of them, from day 20 a Sherman too |
 
@@ -53,6 +53,13 @@ taken out:
 is rolled a second time against his morale (pins 6% instead of 50%; what a perk or an order holds down stays down). Each of them who dies takes 12 from those within 450 px,
 and it comes back slowly: 1 every 3 s, from 10 s after the last loss. While more of yours than of them are within 600 px, +8 skill (Urb said XP, which does nothing for an
 enemy). Simple squad on HARD, 54 fights each (`MAIN=canadian PLAY=1 lovec tests/fieldsGame`, `HEART=0` for the old ones): 5 won, 4 before, 10 against the 29th.
+
+**The British set-piece attack** (after 0.31.0, the owner: "awesome go ahead"; numbers in `W.ALLY.guns`). The opposite of the Canadians: slow, by the book, and one man
+runs it. Every mission of theirs has an officer, who keeps a little behind his foremost man. From second 35 on: one round 260 px in front of you, smoke 5 s later, after 11 s
+4 to 6 shells that walk to where you stood, then six men behind them. None on EASY, once on NORMAL, 2 on HARD, 3 on the hardest two, once where you hold a trench, never in Silence the
+Guns; every second time (55 s) only smoke. Pinned, he can't call the shells and they wait; dead, there is no smoke, no shell, and nobody is hard to pin any more. He
+gives away where he stands while he directs. Simple squad on HARD, 36 fights: 14 won, 13 without the shells (`MAIN=british PLAY=1 KINDS="relief counter rearguard"
+lovec tests/fieldsGame`, `BARRAGE=0`).
 
 New vehicles for anybody late in the war: Stuart, half-track, M16 (four .50s), Firefly. Test: `tests/alliesGame`; pictures: tests/screens.lua STEPS=allies, `SET=regiments
 lovec tools/elitePreview`. To try one: `germanSide.war.try(3, "canadian")`. Not done: British voices.

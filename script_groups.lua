@@ -27,8 +27,9 @@ germanSide = germanSide or {}
 local G = germanSide
 
 -- chance % per dead man (the game's own is randNbr(100) < 5, really 4%; owner, 2026-12-18: 10,
--- about 0.4 men back per death, so the gamble matters without the squad never running out)
-G.VOLKS_REFILL = { chance = 10, men = 4 }
+-- about 0.4 men back per death, so the gamble matters without the squad never running out).
+-- below: only while his player has fewer of them than this, counted as he falls (owner, 2026-12-30)
+G.VOLKS_REFILL = { chance = 10, men = 4, below = 18 }
 G.VOLKS_MIMIC = { every = 2, range = 250, share = 0.5, advance = 150, join = 50, spread = 60 }
 G.LUFT_STEADY = { every = 10, perMan = 5, max = 50, range = 250 }
 G.SS_INTEL = { perMan = 10, max = 50 }
@@ -61,19 +62,24 @@ end
 G.countGroup = count
 
 -- ---------------------------------------------------------------- 1. Volkssturm
-local pendingVolks = 0
+local pendingVolks = {} -- (one entry for each four on their way: the co-op player they belong to, or false)
+local function playerOf(d) return G.seatOf and G.seatOf(d) or false end -- (script_spoils.lua)
 
-function G.volksReinforce()
+-- four of them for this player (co-op: his seat)
+function G.volksReinforce(seat)
     local R = G.VOLKS_REFILL
     local y = randNbr(100) < 50 and 5 or 715
-    local made = 0
+    local made, came = 0, {}
     for _ = 1, R.men do
         local d = G.enlistFree and G.enlistFree("volks", "rifle")
         if d then
             d.y, d.targety = y, randNbr(720)
+            if seat then d.coopOwner = seat end
             made = made + 1
+            came[made] = d
         end
     end
+    if G.maybeFaust then G.maybeFaust("volks", came) end
     if made > 0 then
         sound("volksReinf")
         local announce = G.announceOwn or anounceStuff -- (yours: not the Americans' French Resistance)
@@ -86,9 +92,14 @@ local vanillaDeath = death
 function death(dude, ...)
     local was = type(dude) == "table" and dude.dead == 0
     local results = { vanillaDeath(dude, ...) }
-    if was and dude.dead == 1 and ours(dude) and dude.gsGroup == "volks" and on()
-        and randNbr(100) <= G.VOLKS_REFILL.chance then
-        pendingVolks = pendingVolks + 1 -- made in the update, not in the middle of the game's loop
+    if was and dude.dead == 1 and ours(dude) and dude.gsGroup == "volks" and on() then
+        local seat, left = playerOf(dude), 0
+        for _, d in ipairs(player.deployedTroops) do
+            if d ~= dude and ours(d) and d.gsGroup == "volks" and alive(d) and playerOf(d) == seat then left = left + 1 end
+        end
+        if left < G.VOLKS_REFILL.below and randNbr(100) <= G.VOLKS_REFILL.chance then
+            pendingVolks[#pendingVolks + 1] = seat -- made in the update, not in the middle of the game's loop
+        end
     end
     return unpack(results)
 end
@@ -198,10 +209,7 @@ function love.update(dt, ...)
     local results = { vanillaUpdate(dt, ...) }
     if G.paused and G.paused() then return unpack(results) end
     if on() then
-        while pendingVolks > 0 do
-            pendingVolks = pendingVolks - 1
-            G.volksReinforce()
-        end
+        while #pendingVolks > 0 do G.volksReinforce(table.remove(pendingVolks)) end
         steadyTimer = steadyTimer + (dt or 0)
         if steadyTimer >= G.LUFT_STEADY.every then
             steadyTimer = 0
@@ -213,7 +221,7 @@ function love.update(dt, ...)
             G.volksMimic()
         end
     else
-        pendingVolks, steadyTimer, mimicTimer, barrages = 0, 0, 0, 0
+        pendingVolks, steadyTimer, mimicTimer, barrages = {}, 0, 0, 0
     end
     return unpack(results)
 end

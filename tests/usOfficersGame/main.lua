@@ -324,7 +324,7 @@ function love.load()
         local sent, came, led = blitz(id)
         print(("%s: %d men, %d come, %d of them officers"):format(id, sent, came, led))
         if id == "engineers" then check(came == sent, "the engineers all come")
-        else check(came < sent + led and came >= math.floor(sent * 0.8), id .. ": fewer of them") end
+        else check(came < sent + led and came >= math.floor(sent * (1 - G.BLITZ.fewer) * 0.94), id .. ": fewer of them") end
         if id ~= "resistance" and id ~= "scouts" and id ~= "engineers" then check(led >= 1, id .. ": with an officer") end
     end
     -- co-op copies every man of a wave who has no side yet (mnb-coop coop_defense.lua; the real thing: its tests/screentest
