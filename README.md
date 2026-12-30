@@ -21,7 +21,7 @@ vehicles its card names: no American jeeps or half-tracks called by radio or pas
 three others, for one to three days and some ground; your men train through them and gain a little XP. Win three or more in a
 row and the Americans send better men, until you lose one. A command ability can be given back on the Career page, for five days.
 The card also says whose mission it is: the 29th, the Big Red One, green replacements, the Airborne, Rangers, Scouts, the British
-(smoke, and a Sherman Firefly), the Canadians (they charge), the 2nd Armored (half-tracks and Shermans) or, in France,
+(smoke, and a Sherman Firefly), the Canadians (they charge and are hard to pin, but their losses shake them), the 2nd Armored (half-tracks and Shermans) or, in France,
 partisans. The longer a war goes, the better their guns and the more vehicles they bring. When the front reaches Berlin, one last
 stand against four blitzes decides whether the war goes on.
 Once you have more than one war going, the arrows beside the back button (Campaign, Doctrine, Squad, Career) switch

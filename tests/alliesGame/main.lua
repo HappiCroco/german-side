@@ -111,6 +111,68 @@ function love.load()
     for _ = 1, 14 do W.second(m) end
     for _, d in ipairs(foes()) do check(not d.gsRush and (not before[d.id] or d.speed == before[d.id]), "and gets his breath back: " .. tostring(d.speed)) end
 
+    -- their morale, as Urb would have it: higher, two dice against being pinned, a loss shakes them, it climbs back slowly, and outnumbered they fight harder
+    do
+        local H = W.ALLY.heart
+        m = begin("counter", "canadian")
+        yours(500)
+        for _, d in ipairs(T()) do if d.faction == "allied" then d.x, d.targetx = 500, 500 end end
+        local men = {}
+        for _, d in ipairs(foes()) do if d.gsArmy == "canadian" then men[#men + 1] = d end end
+        for i, d in ipairs(men) do d.x, d.y, d.targetx, d.targety, d.pinned = 4000 + i * 5, 300, 4000 + i * 5, 300, 0 end
+        m.clock = 1
+        W.second(m)
+        check(men[1].morale == H.start and men[#men].morale == H.start, "their morale: " .. men[1].morale)
+        -- so many near misses: how many pin him, with one die (another army's man) and with two
+        local function pinned(d, army, morale)
+            local n, was = 0, d.gsArmy
+            d.gsArmy = army
+            for _ = 1, 1500 do
+                d.pinned, d.state, d.morale, d.health, d.onFire, d.retreating, d.pinResist = 0, "idle", morale, 100, 0, 0, 0
+                soldierMissed(T()[1].id, d.id, 0)
+                if d.pinned ~= 0 then n = n + 1 end
+                player.particles, player.deco = {}, {}
+            end
+            d.gsArmy, d.pinned, d.state = was, 0, "idle"
+            return n / 15
+        end
+        local one, two = pinned(men[1], "british", 50), pinned(men[1], "canadian", 50)
+        check(math.abs(one - 50) < 6 and math.abs(two - 25) < 5, ("a near miss pins: %.0f%% with one die, %.0f%% with two"):format(one, two))
+        men[1].gsArmy, men[1].morale = "canadian", H.start
+        say(("  Canadians: a near miss pins %.0f%% of them, %.0f%% of the others"):format(pinned(men[1], "canadian", H.start), one))
+        men[1].morale, men[1].pinned, men[1].state = H.start, 0, "idle"
+        men[1].gsDown, men[1].pinned = player.missionTime + 10, 1
+        soldierMissed(T()[1].id, men[1].id, 0)
+        check(men[1].pinned == 1, "who is held down stays down")
+        men[1].gsDown, men[1].pinned = nil, 0
+        -- one dies
+        men[2].health, men[2].dead = -20, 1
+        m.clock = 2
+        W.second(m)
+        check(men[1].morale == H.start - H.loss, "one dead beside him: " .. men[1].morale)
+        W.second(m)
+        check(men[1].morale == H.start - H.loss, "once")
+        local low = men[1].morale
+        for c = 3, 11 do m.clock = c W.second(m) end
+        check(men[1].morale == low, "nothing back for " .. H.quiet .. " seconds: " .. men[1].morale)
+        for c = 12, 41 do m.clock = c W.second(m) end
+        check(men[1].morale > low + 7 and men[1].morale < low + 12, "then 1 every " .. H.slow .. " s: " .. men[1].morale)
+        for i = 3, #men - 1 do men[i].health, men[i].dead = -20, 1 end
+        W.second(m)
+        check(men[1].morale == H.least and heard("they are shaken!"), "nearly all dead: " .. men[1].morale)
+        -- alone among yours
+        local skill = men[1].skill
+        check(not men[1].gsGrit, "nobody of yours near")
+        men[1].x, men[1].targetx = 600, 600
+        W.second(m)
+        check(men[1].skill == skill + H.skill and heard("outnumbered"), "outnumbered: " .. skill .. " to " .. men[1].skill)
+        W.second(m)
+        check(men[1].skill == skill + H.skill, "not twice")
+        men[1].x, men[1].targetx = 6000, 6000
+        W.second(m)
+        check(men[1].skill == skill, "and back: " .. men[1].skill)
+    end
+
     -- ---------------------------------------------------------------- the 2nd Armored, and every vehicle
     m = begin("counter", "armored", 25)
     local n, ride = #foes(), m.long.ride

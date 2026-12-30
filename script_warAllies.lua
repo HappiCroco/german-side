@@ -4,7 +4,9 @@
 -- vehicles ... Instead of trying to squeeze with what we have"). Each is a mission's main force like the others (script_warForces.lua W.MAIN: on the card,
 -- in the briefing, never locked), and each does one thing nobody else does, said out loud when it happens:
 --   british    lay smoke in front of them, again and again, and are hard to pin. A Firefly comes with them (a light Stuart in the first days)
---   canadian   the nearest of them charge, all at once, every minute
+--   canadian   the nearest of them charge, all at once, every minute; and Urb's idea (the game's author, 2026-12-30: "Canadian have higher morale than normal troops
+--              but it also take longer for their morale to build up ... if they are outnumbered [a bonus] ... roll two pin dices, if you succeed one of the two then no pin
+--              ... casualties affect them more ... since Canadians are tight"): W.ALLY.heart
 --   armored    few men, but a half-track full of them and Shermans
 -- (A Highland regiment with a piper was there for a day; the owner had it taken out again, 2026-12-29.)
 -- How they look: script_allyLooks.lua. Vehicles by name: W.BRINGS.kinds; one that wears a look of its own has v.gsLook (script_vehicleLooks.lua).
@@ -22,9 +24,9 @@ W.SPECIAL.armored = { skill = 4, health = 10 }
 W.MAIN.british = { card = "BRITISH", enemy = "British infantry", kind = "british", worth = 0.2, least = 0.4, kit = true, name = "British rifleman", pin = 45, one = "Tommy", many = "British", land = "British",
     guns = { "springfield", "springfield", "springfield", "springfield", "sten", "sten", "stenMKVI", "bren" }, first = { "stuart" }, later = { "firefly" }, not_ = NOT_IN_LORRIES,
     talk = "The enemy is British today: they come behind smoke, and it takes a lot to pin them." }
-W.MAIN.canadian = { card = "CANADIANS", enemy = "Canadian infantry", kind = "canadian", worth = 0.25, least = 0.4, kit = true, name = "Canadian rifleman", pin = 30, one = "Canadian", many = "Canadians", land = "Canadian",
+W.MAIN.canadian = { card = "CANADIANS", enemy = "Canadian infantry", kind = "canadian", worth = 0.25, least = 0.4, kit = true, name = "Canadian rifleman", pin = 0, one = "Canadian", many = "Canadians", land = "Canadian",
     guns = { "springfield", "springfield", "springfield", "sten", "sten", "stenMKVI", "bren", "bren" }, not_ = NOT_IN_LORRIES,
-    talk = "The enemy is Canadian today. Don't let them get close: they charge." }
+    talk = "The enemy is Canadian today: they charge, and fire hardly keeps them down. But they are close, and every man they lose shakes the others." }
 W.MAIN.armored = { card = "2ND ARMORED", enemy = "2nd Armored Division", kind = "armored", worth = 0.6, least = 0.7, kit = true, name = "Armored infantryman", pin = 0,
     guns = { "m3", "m3", "tommy", "m1Carbine", "m1", "m1" }, first = { "halftrack" }, later = { "halftrack", "sherman" }, not_ = NOT_IN_LORRIES,
     talk = "This is the 2nd Armored: few men, but they don't come on foot." }
@@ -96,6 +98,10 @@ end
 W.ALLY = {
     smoke = { first = 35, every = 55, near = 1300, ahead = 260 },
     charge = { first = 40, every = 60, men = 5, near = 1000, last = 11, faster = 1.35 },
+    -- The Canadians' morale. In a campaign mission an American's never moves (50 all the time, and a near miss pins him if a d100 comes above it). Theirs starts
+    -- higher, falls by loss for each of them who dies within reach px, never under least, and climbs back by 1 every slow seconds, quiet seconds after the last loss.
+    -- skill: while more of yours than of them are within round px of him (Urb said XP, but XP does nothing for an enemy)
+    heart = { start = 75, loss = 12, reach = 450, least = 15, slow = 3, quiet = 10, round = 600, skill = 8, low = 40, dice = 2 },
 }
 local function living(d) return d.dead ~= 1 and (tonumber(d.health) or 0) > 10 end
 local function yours(d) return d.faction == "allied" and d.playerControlled == 1 and living(d) end
@@ -140,7 +146,65 @@ function DO.british(m, A)
     end
     anounceStuff("The British are laying smoke!")
 end
+-- one of them, his officer and his engineers too
+local function canuck(d) return d.gsArmy == "canadian" and d.faction == "axis" and not d.gsCaptured end
+local function hearts(m, H)
+    local men, dead = {}, {}
+    for _, d in ipairs(player.deployedTroops) do
+        if canuck(d) then
+            if living(d) then
+                men[#men + 1] = d
+                if not d.gsHeart then d.gsHeart, d.morale = true, math.max(tonumber(d.morale) or 0, H.start) end
+            elseif d.gsHeart then -- (once for each)
+                d.gsHeart = nil
+                dead[#dead + 1] = d
+            end
+        end
+    end
+    local sum = 0
+    for _, d in ipairs(men) do
+        for _, o in ipairs(dead) do
+            if gap(d, o) < H.reach then d.morale, d.gsGrief = math.max(H.least, d.morale - H.loss), m.clock end
+        end
+        if d.morale < H.start and m.clock - (tonumber(d.gsGrief) or -99) >= H.quiet and m.clock % H.slow == 0 then d.morale = d.morale + 1 end
+        sum = sum + d.morale
+        local us, them = 0, 0
+        for _, o in ipairs(player.deployedTroops) do
+            if living(o) and gap(d, o) < H.round then
+                if o.faction == "allied" then us = us + 1 elseif canuck(o) then them = them + 1 end
+            end
+        end
+        if us > them and not d.gsGrit then
+            d.gsGrit, d.skill = H.skill, (tonumber(d.skill) or 0) + H.skill
+            if not m.grit then m.grit = true anounceStuff("The Canadians are outnumbered, and fight all the harder!") end
+        elseif us <= them and d.gsGrit then
+            d.skill, d.gsGrit = d.skill - d.gsGrit, nil
+        end
+    end
+    if #men > 1 and #dead > 0 and sum / #men < H.low and not m.shaken then
+        m.shaken = true
+        anounceStuff("The Canadians have lost too many: they are shaken!")
+    end
+end
+-- The second die against being pinned: a near miss has pinned him, and he rolls again. Only that: what one of your steps or orders holds down (gsDown) stays down
+local function secondDie(missed)
+    return function(shooter, target, ...)
+        local d = player.deployedTroops[convertedId(target)]
+        if not (d and W.ALLY.heart.dice > 1 and canuck(d) and (tonumber(d.pinned) or 0) == 0) then return missed(shooter, target, ...) end
+        local state, aim = d.state, d.aim
+        local results = { missed(shooter, target, ...) }
+        if (tonumber(d.pinned) or 0) ~= 0 and (tonumber(d.gsDown) or 0) <= (tonumber(player.missionTime) or 0) and randNbr(100) <= (tonumber(d.morale) or 0) then
+            d.pinned, d.state, d.aim = 0, state, aim
+        end
+        return unpack(results)
+    end
+end
+local plainMissed, plainMissed2 = soldierMissed, soldierMissed2 -- (a man's shot, a vehicle's)
+if type(plainMissed) == "function" then soldierMissed = secondDie(plainMissed) end
+if type(plainMissed2) == "function" then soldierMissed2 = secondDie(plainMissed2) end
+
 function DO.canadian(m, A)
+    hearts(m, A.heart)
     local C = A.charge
     for _, d in ipairs(player.deployedTroops) do -- (out of breath)
         if d.gsRush and m.clock >= d.gsRush then d.speed, d.gsRush, d.gsRushed = d.gsRushed or d.speed, nil, nil end

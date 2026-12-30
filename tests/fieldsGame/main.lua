@@ -93,6 +93,10 @@ function love.load()
     end
     local tally = { on = 0, lead = 0, s = 0, men = 0 }
     if os.getenv("OLD") then W.friendsFollow, W.makeRoom = W.oldFollow, function() end end -- (OLD=1: the friends as they were until 2026-12-28)
+    if os.getenv("HEART") == "0" then -- (MAIN=canadian HEART=0: the Canadians as they were in 0.30.0, without Urb's morale)
+        local H = W.ALLY.heart
+        H.start, H.loss, H.skill, H.dice, H.low, W.MAIN.canadian.pin = 0, 0, 0, 1, 0, 30
+    end
     -- what blasts did to your men, and how many shells the battery sent (GUNS="gap wide tight closer": other numbers for it, to compare)
     local blast = { hurt = 0, down = 0, shells = 0 }
     if os.getenv("PLAY") then

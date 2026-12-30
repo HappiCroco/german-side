@@ -46,8 +46,13 @@ taken out:
 | Main force | Day 1-9 | 10-19 | 20-34 | 35-59 | 60+ | What it does | Drives in with it |
 |---|---|---|---|---|---|---|---|
 | British | 8% | 9% | 10% | 10% | 11% | Smoke in front of them every 55 s, hard to pin | Stuart, from day 20 a Sherman Firefly |
-| Canadians | 6% | 7% | 8% | 9% | 10% | The nearest five charge every minute | |
+| Canadians | 6% | 7% | 8% | 9% | 10% | The nearest five charge every minute; two dice against being pinned, but losses shake them (below) | |
 | 2nd Armored | 2% | 4% | 6% | 9% | 9% | Few men, submachine guns | A half-track with 4 of them, from day 20 a Sherman too |
+
+**The Canadians' morale** (Urb's idea, the game's author, after 0.30.0; numbers in `W.ALLY.heart`): 75 of 100 where an American has 50; a near miss that would pin one
+is rolled a second time against his morale (pins 6% instead of 50%; what a perk or an order holds down stays down). Each of them who dies takes 12 from those within 450 px,
+and it comes back slowly: 1 every 3 s, from 10 s after the last loss. While more of yours than of them are within 600 px, +8 skill (Urb said XP, which does nothing for an
+enemy). Simple squad on HARD, 54 fights each (`MAIN=canadian PLAY=1 lovec tests/fieldsGame`, `HEART=0` for the old ones): 5 won, 4 before, 10 against the 29th.
 
 New vehicles for anybody late in the war: Stuart, half-track, M16 (four .50s), Firefly. Test: `tests/alliesGame`; pictures: tests/screens.lua STEPS=allies, `SET=regiments
 lovec tools/elitePreview`. To try one: `germanSide.war.try(3, "canadian")`. Not done: British voices.
