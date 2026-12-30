@@ -6,6 +6,22 @@ HQ tent calls), tested by mnb-coop/tests/doctrinetest (nine pairs, every action)
 The owner saw the map for the SS ("holy shit, that's pretty good") and asked for the rest: "spend some time thinking on the benefits, perks, the amount of
 points, the balancing".
 
+- **The map as roads (2026-12-29, released in 0.30.0).** The owner: "since it's symmetrical, whenever I want to add one perk, I need to add 300 more to
+  make everything symmetrical". Of three mock-ups (tools/perkMockups: honeycomb, roads, columns) they took the roads: "basically the old version, but not structured in a
+  way that I have to worry about symmetry ... it allows us to actually make even more specific, like, loadouts". Every road of before is still there, so no save loses
+  a step. (Six new crossroads between topics lasted a day: the owner wants it "linear, outwards", so a topic leads outwards. What may join two topics is a step that belongs to both, `from` one and `to` the other; the owner's
+  example: out of LESSONS LEARNED, on to DIG IN, "because now it isn't symmetrical any more". That one is built: HARD LESSON, 2 points, the men start dug in after a lost mission (in co-op each player's own war counts; paratroopers dig
+  once all are down). The owner's next: ANTI-TANK GRENADE, 2 points, out of STICK GRENADES and on to FULL CANTEENS, the twin of FULL POCKETS on the other side: two of the game's own
+  anti-tank grenades lie before the men. FIRST AID KIT and FULL POCKETS changed places the same day, their idea; `was` keeps the
+  step of who had learned it the old way.) **To add a step:** one line at the end of its topic in script_doctrineData.lua, `from` if it should hang
+  on something else than the last one; then `lovec tools/doctrineMap` keeps its place (script_doctrinePlaces.lua). Nothing else moves; tests/doctrineGame adds three to
+  prove it. `ALL=1` lays everything out anew. The first roads lay on two soft patches of colour, and the owner missed the circles ("it misses out on the green and red
+  circle benefits ... the gap could actually be pretty nice"): so everybody's steps stand inside a green circle, a unit's own in a red ring round it
+  (`Doc.CIRCLE`; the ring is as wide as its steps need, `map.outer`). The two touch: by the gap they meant room between the steps, not a strip of bare map. A new step keeps to its
+  ground by itself. **Every topic is a lane outwards, its steps at the same distances as the others'** (GROUP and BRANCH in script_doctrine.lua, WISH in the tool for the few that
+  differ), and a step leaves its place only if something is in its way: moved about freely they were "really confusing ... the others are really odd". The owner on the first of these ("way too clustered together ... the roads look way too fucking thick ... how it's scaling ... is super wrong"): the tool now
+  pushes steps apart, keeps roads into one step from lying on each other and leaves the OR free; roads are thin and straight, in the ring they follow it (`Doc.road`);
+  from far away borders and roads shrink with the map and the team's sign is left out. All nine units side by side: `PART=<file>` for each, then `PARTS=<a,b,...>`. When the green circle is full, make CIRCLE bigger and lay the units out anew (`ALL=1 ONLY=units`). Next idea, not built: roads for one kind of squad (a gunner's, a scout's...), see the parked one in the notes.
 - **In the code:** script_doctrineData.lua (words, prices, numbers; `M.BUILT` switches a unit's own steps on), script_doctrine.lua (rules, what the steps
   do), script_doctrinePage.lua (page, battle button), script_warWaits.lua (the numbers). To build a unit: write what its steps do in
   script_doctrine.lua (`W.knows(name)`, `ACTS[name]`), then `M.BUILT.ss = true`. Tests: tests/doctrineGame, tests/screens.lua STEPS=doctrine.

@@ -85,8 +85,7 @@ local function often(n)
 end
 
 -- ---------------------------------------------------------------- where you look
-local HOME = { x = 0, y = 36, zoom = 0.55 } -- (all of everybody's circle)
-local FULL = 2 * Doc.RING + 120 -- the whole map, across
+local HOME = { x = 0, y = 36, zoom = 0.66 } -- (the middle, with every name to be read)
 local view = { x = HOME.x, y = HOME.y, zoom = HOME.zoom, pick = nil, unit = nil }
 Page.view = view
 local VX, VY = 640, 400 -- the map's middle on the screen
@@ -104,11 +103,19 @@ end
 local function screen(n) return VX + (n.x - view.x) * view.zoom, VY + (n.y - view.y) * view.zoom end
 local function radius(n) -- (from further away they shrink less than the map, until all of it is on the screen)
     local z = view.zoom
-    return (n.kind == "trait" and 36 or n.last and 31 or 25) * (z >= 0.5 and math.max(0.72, z) or math.max(0.4, z * 1.44))
+    return (n.kind == "trait" and 36 or n.last and 31 or 25) * (z >= 0.5 and math.max(0.72, z) or math.max(0.42, z * 1.44))
 end
+local function rim() return math.max(0.4, math.min(1, view.zoom * 1.5)) end -- (what is round a step shrinks with it: borders of one size made them lie on each other)
 local function clampView()
-    view.zoom = math.max(0.19, math.min(1.5, view.zoom))
-    view.x, view.y = math.max(-1400, math.min(1400, view.x)), math.max(-1400, math.min(1400, view.y))
+    local box = Doc.mapOf(player).box -- (as far as its roads go: script_doctrine.lua)
+    view.zoom = math.max(math.min(0.19, 264 / box[4]), math.min(1.5, view.zoom)) -- (all of it on the screen, however wide the ring)
+    view.x, view.y = math.max(box[1], math.min(box[3], view.x)), math.max(box[2], math.min(box[4], view.y))
+end
+-- the small map: where a place of the big one is on it
+local function small(map)
+    local box = map.box
+    local k = math.min((MINI[3] - 10) / (box[3] - box[1]), (MINI[4] - 10) / (box[4] - box[2]))
+    return MINI[1] + MINI[3] / 2 - (box[1] + box[3]) / 2 * k, MINI[2] + MINI[4] / 2 - (box[2] + box[4]) / 2 * k, k
 end
 local function on(b, mx, my) return mx >= b[1] and mx < b[1] + b[3] and my >= b[2] and my < b[2] + b[4] end
 local function overPanel(mx, my)
@@ -190,8 +197,8 @@ function Page.click(mx, my)
         return ok
     end
     if on(MINI, mx, my) then
-        local k = (MINI[4] - 8) / FULL
-        view.x, view.y = (mx - MINI[1] - MINI[3] / 2) / k, (my - MINI[2] - MINI[4] / 2) / k
+        local ox, oy, k = small(Doc.mapOf(player))
+        view.x, view.y = (mx - ox) / k, (my - oy) / k
         clampView()
     elseif not overPanel(mx, my) then
         view.pick, view.why = nodeAt(mx, my), nil
@@ -217,18 +224,30 @@ local function ground()
 end
 
 local function link(a, b, state)
-    local x1, y1 = screen(a)
-    local x2, y2 = screen(b)
-    local z = math.max(0.6, view.zoom)
+    local line = Doc.road(a, b)
+    for i = 1, #line, 2 do line[i], line[i + 1] = VX + (line[i] - view.x) * view.zoom, VY + (line[i + 1] - view.y) * view.zoom end
+    local z = math.max(0.45, view.zoom)
+    g.setLineJoin("bevel")
     if state == "on" then
-        g.setLineWidth(7 * z) UI.color(ink, 170) g.line(x1, y1, x2, y2)
-        g.setLineWidth(4 * z) UI.color({ 236, 232, 216 }) g.line(x1, y1, x2, y2)
+        g.setLineWidth(5 * z) UI.color(ink, 170) g.line(line)
+        g.setLineWidth(3 * z) UI.color({ 236, 232, 216 }) g.line(line)
     else
-        g.setLineWidth(6 * z) UI.color(ink, 150) g.line(x1, y1, x2, y2)
-        g.setLineWidth((state == "open" and 3 or 2.5) * z)
+        g.setLineWidth(4 * z) UI.color(ink, 150) g.line(line)
+        g.setLineWidth((state == "open" and 2.8 or 2.2) * z)
         UI.color(state == "open" and { 196, 158, 92 } or { 132, 132, 116 })
-        g.line(x1, y1, x2, y2)
+        g.line(line)
     end
+    g.setLineWidth(1)
+end
+
+-- everybody's green circle and the unit's own red ring round it (Doc.CIRCLE, map.outer). ox, oy: the middle; z: how big
+local function circles(map, ox, oy, z, ring, circle)
+    local inner, outer = Doc.CIRCLE * z, map.outer * z
+    UI.color(ring[1], ring[2])
+    g.setLineWidth(outer - inner)
+    g.circle("line", ox, oy, (outer + inner) / 2, 200)
+    UI.color(circle[1], circle[2])
+    g.circle("fill", ox, oy, Doc.CIRCLE * z, 160)
     g.setLineWidth(1)
 end
 
@@ -261,17 +280,22 @@ local function drawNode(map, n, left, hover, part)
     if picked then glow(x, y, r * 2.2, UI.brass, 0.5) end
     local edge = picked and UI.brass or (lit or hover) and white or open and hue.rim or hue.dull
     local fill = n == map.root and { 92, 70, 34 } or lit and hue.on or open and hue.open or hue.far
-    g.setLineWidth((picked or hover or lit) and 3 or 2)
+    local e = rim()
+    g.setLineWidth(math.max(1, ((picked or hover or lit) and 3 or 2) * e))
     if n.kind == "act" then
-        UI.color(ink) g.rectangle("fill", x - r - 5, y - r - 5, r * 2 + 10, r * 2 + 12, 9)
-        UI.color(fill) g.rectangle("fill", x - r - 2, y - r - 2, r * 2 + 4, r * 2 + 4, 7)
-        UI.color(edge) g.rectangle("line", x - r - 2, y - r - 2, r * 2 + 4, r * 2 + 4, 7)
+        local a, b = r + 2 * e, r + 5 * e
+        UI.color(ink) g.rectangle("fill", x - b, y - b, b * 2, b * 2 + 2 * e, 9 * e)
+        UI.color(fill) g.rectangle("fill", x - a, y - a, a * 2, a * 2, 7 * e)
+        UI.color(edge) g.rectangle("line", x - a, y - a, a * 2, a * 2, 7 * e)
     else
-        UI.color(ink) g.circle("fill", x, y + 1, r + 7, 48)
-        UI.color(fill) g.circle("fill", x, y, r + 3, 48)
-        UI.color(edge) g.circle("line", x, y, r + 3, 48)
+        UI.color(ink) g.circle("fill", x, y + e, r + 7 * e, 48)
+        UI.color(fill) g.circle("fill", x, y, r + 3 * e, 48)
+        UI.color(edge) g.circle("line", x, y, r + 3 * e, 48)
     end
-    if n.last or n == map.root then
+    if (n.last or n == map.root) and view.zoom < 0.42 then
+        g.setLineWidth(1)
+        g.circle("line", x, y, r + 7 * e, 48)
+    elseif n.last or n == map.root then
         g.setLineWidth(1.5)
         g.circle("line", x, y, r + 9, 48)
         for k = 0, 7 do
@@ -281,7 +305,7 @@ local function drawNode(map, n, left, hover, part)
     end
     g.setLineWidth(1)
     icon(n.icon, x, y, r * 2 - 4, (lit or picked or hover or open) and 1 or 0.86)
-    if n.team then two(x - r * 0.95, y - r * 0.86, math.max(0.75, view.zoom) * 1.25, lit and { 190, 224, 255 } or blue) end
+    if n.team and (view.zoom >= 0.42 or picked or hover) then two(x - r * 0.95, y - r * 0.86, math.max(0.75, view.zoom) * 1.25, lit and { 190, 224, 255 } or blue) end
 end
 
 local function words(s, x, y, size, c) -- (over the ground, dark round the edges)
@@ -295,12 +319,11 @@ local function drawGround(map, left, over)
     g.setScissor(0, 80, 1280, 640)
     UI.rect(0, 80, 1280, 640, { 16, 18, 15 })
     ground()
-    -- the unit's own ring, red, and everybody's circle in the middle of it, green
     local cx, cy, z = VX - view.x * view.zoom, VY - view.y * view.zoom, view.zoom
-    UI.color({ 92, 32, 25 }, 96) g.circle("fill", cx, cy, Doc.RING * z, 160)
-    g.setLineWidth(2) UI.color(OWN.dull, 150) g.circle("line", cx, cy, Doc.RING * z, 160)
-    UI.color({ 40, 48, 37 }, 216) g.circle("fill", cx, cy, Doc.CIRCLE * z, 128)
-    UI.color(EVERYBODY.rim, 150) g.circle("line", cx, cy, Doc.CIRCLE * z, 128)
+    circles(map, cx, cy, z, { { 92, 32, 25 }, 112 }, { { 40, 48, 37 }, 216 })
+    g.setLineWidth(2)
+    UI.color(OWN.dull, 170) g.circle("line", cx, cy, map.outer * z, 200)
+    UI.color(EVERYBODY.rim, 170) g.circle("line", cx, cy, Doc.CIRCLE * z, 160)
     g.setLineWidth(1)
     local function write(x, y, least, fn) g.push() g.translate(cx + x * z, cy + y * z) g.scale(math.max(least, z)) fn() g.pop() end
     if z > 0.7 then for _, gr in ipairs(map.groups) do write(gr[2], gr[3], 0, function() text(gr[1], -100, -11, 200, font(19), EVERYBODY.words, "center") end) end end
@@ -308,7 +331,7 @@ local function drawGround(map, left, over)
     local built, name = M.BUILT[map.unit.id], W.unitOf().name
     local far = z < 0.42 -- (all of it on the screen: the small words would be too small)
     for _, b in ipairs(map.regions) do
-        write(b[2], b[3], 0.44, function()
+        write(far and b[4] or b[2], far and b[5] or b[3], 0.44, function()
             if not far then words(name .. " ONLY", 0, -58, 24, { 236, 226, 200 }) end
             words(b[1], 0, -32, 46, OWN.words)
             if not built then words("NOT BUILT YET", 0, 24, far and 34 or 27, UI.rust) end
@@ -324,9 +347,9 @@ local function drawGround(map, left, over)
             end
         end
     end
-    for _, n in pairs(map.branch) do -- (one or the other)
-        local x1, y1 = screen(n[7])
-        local x2, y2 = screen(n[8])
+    for _, two_ in ipairs(map.pairs) do -- (one or the other)
+        local x1, y1 = screen(two_[1])
+        local x2, y2 = screen(two_[2])
         local x, y = (x1 + x2) / 2, (y1 + y2) / 2
         if z >= 0.42 then
             UI.color(ink, 220) g.circle("fill", x, y, 17 * z + 2, 32)
@@ -387,11 +410,9 @@ end
 local function drawMini(map)
     local x, y, w, h = unpack(MINI)
     UI.panel(x, y, w, h, steel)
-    local k = (h - 8) / FULL
-    local ox, oy = x + w / 2, y + h / 2
+    local ox, oy, k = small(map)
     g.setScissor(x + 2, y + 2, w - 4, h - 4)
-    UI.color(OWN.open) g.circle("fill", ox, oy, Doc.RING * k, 64)
-    UI.color(EVERYBODY.open) g.circle("fill", ox, oy, Doc.CIRCLE * k, 48)
+    circles(map, ox, oy, k, { OWN.open, 255 }, { EVERYBODY.open, 255 })
     for _, n in ipairs(map.nodes) do
         local state = Doc.state(n)
         local hue = n.own and OWN or EVERYBODY

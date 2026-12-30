@@ -8,8 +8,8 @@
 -- An action has no clock (owner, 2026-12-26): uses = how often in one mission, all of them back for the next; none given: an order, any time.
 -- What it costs goes by where it stands: M.COST (cost: a dearer one). icon: ours (G.icon), a picture of the game's by its global name (":1.4": how
 -- much bigger), or @ and a file in sprites/.
--- A unit: line, trait (what it is today, except the Wehrmacht's: G.war.UNITS), and the ring round everybody's circle: four branches (left, up,
--- right, down) of eight steps, the last two of them one or the other, and four steps between two branches (left/up, up/right, right/down, down/left).
+-- A unit: line, trait (what it is today, except the Wehrmacht's: G.war.UNITS), and its own roads: four branches (left, up, right, down) of eight steps or
+-- more, the seventh and eighth of them one or the other, and four steps between two branches (left/up, up/right, right/down, down/left).
 -- =========================================================
 germanSide = germanSide or {}
 local M = {}
@@ -18,7 +18,7 @@ germanSide.DOCTRINE = M
 M.BUILT = { generic = true, volks = true, ss = true, fj = true, brand = true, wehr = true, vg = true, luft = true, jager = true, feld = true } -- the 32 everybody has; a unit's own: its id (script_doctrine<Unit>.lua)
 
 -- Points in one war, at most: CAP, BY_DAY more for every day held and BY_RANK for every rank of the commander above the first (13 in all), up to all that
--- can be had on the map (204 points of steps, 184 of them: the last two of a branch are one or the other). Owner, 2026-12-28, on day 107 with 50
+-- can be had on the map (208 points of steps, 188 of them: the last two of a branch are one or the other). Owner, 2026-12-28, on day 107 with 50
 -- points: "using the career rank, but also using the days passed ... in a year at most of days, I would have like almost the entire" map. Day 365 as a
 -- general: 185. Until then 40, and 1 more for every 10 days, up to 60.
 M.CAP, M.BY_DAY, M.BY_RANK = 40, 0.3, 3
@@ -54,7 +54,9 @@ M.GENERIC = {
         { "SQUAD LEADER", "on", "Everybody near your officer hits a third more often.", "spec_officer" },
         { "VOLUNTEERS", "on", "A mission you win on HARD or harder brings 1 point more.", "sitRepIcon" },
         { "ONE MORE TIME", "on", "Each action from the green circle can be used one more time per mission.", "playerSkillIcon11", cost = 3 },
-        { "BATTLE HARDENED", "on", "Your men get a quarter more XP.", "gsAkademie", cost = 3 } },
+        { "BATTLE HARDENED", "on", "Your men get a quarter more XP.", "gsAkademie", cost = 3 },
+        { "HARD LESSON", "on", "After a mission you lose, your men start the next one dug in.", "defensivePostureIcon", cost = 2,
+            from = { "LESSONS LEARNED" }, to = { "DIG IN" } } }, -- (the first that joins two topics)
     { at = 90, name = "COVER",
         { "FRESH CLIP", "on", "Your men reload twice as fast.", "spec_gunner" },
         { "BARBED WIRE", "act", "A line of barbed wire where you click. It catches your own men too.", "entanglementIcon", uses = 2 },
@@ -63,10 +65,16 @@ M.GENERIC = {
         { "CAMOUFLAGE", "on", "3 times in 10, an American doesn't notice your man standing still in cover.", "tree6:0.9", cost = 3 } },
     { at = 180, name = "SUPPLY",
         { "FIELD POST", "on", "A parcel lies at your start in every mission. What is in it stays with the man who takes it.", "loot_loveLetter:1.2" },
-        { "STICK GRENADES", "on", "Three men bring a grenade each, to throw where you want it.", "loot_frag:1.3" },
-        { "FULL POCKETS", "on", "One dead American in five leaves something: bandages, rations, grenades.", "perk_7" },
-        { "FIRST AID KIT", "on", "One man always brings a first aid kit. It gets a fallen man back up.", "loot_medKit:1.2" },
-        { "FULL CANTEENS", "on", "A man nobody has hit for 5 seconds gets back 2 health a second.", "loot_ration:1.2", cost = 3 } },
+        { "STICK GRENADES", "on", "3 grenades lie in front of your men in every mission, to throw where you want them.", "loot_frag:1.3" },
+        { "FIRST AID KIT", "on", "A first aid kit lies in front of your men in every mission. It gets a fallen man back up.", "loot_medKit:1.2" }, -- (changed places with
+        -- FULL POCKETS on 2026-12-29, the owner's idea: the parcel leads to the kit. was: the way in it had until then, for who learned it that way)
+        { "FULL POCKETS", "on", "One dead American in five leaves something: bandages, rations, grenades.", "perk_7",
+            was = { "FIELD POST", "STICK GRENADES" }, cut = { "STICK GRENADES" } }, -- (cut: no road from there any more, that side goes on to ANTI-TANK GRENADE)
+        { "FULL CANTEENS", "on", "A man nobody has hit for 5 seconds gets back 2 health a second.", "loot_ration:1.2", cost = 3,
+            was = { "FIRST AID KIT" } }, -- (that stood where FULL POCKETS stands now)
+        -- (the owner's, 2026-12-29: what FULL POCKETS is on the one side, on the other: a second way to FULL CANTEENS)
+        { "ANTI-TANK GRENADE", "on", "2 anti-tank grenades lie in front of your men in every mission. For cars, halftracks and tanks up close.", "loot_atGrenade:1.2", cost = 2,
+            from = { "STICK GRENADES" }, to = { "FULL CANTEENS" } } },
     { at = 270, name = "FIRST AID",
         { "TOURNIQUETS", "on", "A man who goes down doesn't bleed for the first minute.", "perk_9" },
         { "GOOD MEDIC", "on", "Your medic heals twice as fast.", "spec_medic" },
@@ -83,7 +91,7 @@ M.GENERIC = {
     { at = 135, name = "WEAPONS",
         { "SPARE MAGAZINES", "on", "Your men wait half as long between two shots.", "loot_ammo:1.2" },
         -- (the second one: a Volkssturm squad has six already, and the step did nothing for it)
-        { "PANZERFAUST", "on", "One man always brings a Panzerfaust. If everybody has one, he brings two.", "loot_panzerFaust:1.4" },
+        { "PANZERFAUST", "on", "A Panzerfaust lies in front of your men in every mission.", "loot_panzerFaust:1.4" },
         { "RAPID FIRE", "act", "For 20 seconds your men shoot twice as fast.", "@side_mp40:1.6", uses = 2 },
         -- (CLEAN GUNS, "never jam", until the owner saw it: "makes the SVT just a straight up upgrade to the G43": 18 jams in 1000 shots against
         -- 8. So a gun jams as often as ever; but a new man clears it with 10% a try, and stands there with it for a long time)
@@ -102,6 +110,15 @@ M.GENERIC = {
         { "BIG PLANS", "on", "Every mission gets a 4th battle condition, a good one: pick 1 of 2 on the briefing.", "loot_journal:1.2", cost = 3 },
         { "LISTENING POST", "on", "Hidden Americans within 500 px of your men are found and marked.", "radarIcon", cost = 3 } },
 }
+
+-- Every topic goes outwards. (For a day, 2026-12-29, six bare crossroads joined two topics each, FIRST AID KIT and GOOD FOOD for one; the owner saw them on the
+-- map: "linear, outwards ... without these somewhat strange crossroads".) What may join two topics is a step of its own that belongs to both: HARD LESSON, out of
+-- LESSONS LEARNED and on to DIG IN, which was their example.
+-- HOW TO ADD A STEP: write it at the end of its topic or branch, and that is all: it hangs on the step before it, or on the ones it names itself:
+--   { "TOW ROPE", "act", "What it does.", "icon", cost = 3, uses = 1, from = { "TANK, HERE!", "FIELD WORKSHOP" } }
+-- and to = { "DIG IN" } makes it a way to steps that are there already: DIG IN can then be learned from it too, and it stands between the two.
+-- Where it stands is found by itself, on a free spot beside those, and nothing else moves. `lovec tools/doctrineMap` then writes its place down
+-- (script_doctrinePlaces.lua). A topic can have as many as it likes.
 
 M.UNITS = {}
 local function unit(id, u) u.id = id M.UNITS[#M.UNITS + 1] = u end
@@ -189,7 +206,7 @@ unit("volks", { line = "The town is all they have.",
         { "THICK WALLS", "on", "+20% chance that a house saves a man of yours.", "build_bigHouse" },
         { "EVERY WINDOW", "on", "In a house they wait half as long between two shots.", "build_cityBlock" },
         { "FORTRESS TOWN", "on", "Where you hold a place, a bunker and 4 barricades already stand.", "woodBunkerIcon" },
-        { "MOLOTOVS", "on", "Every man has one, in every mission.", "loot_molotov:1.2" } },
+        { "MOLOTOVS", "on", "One for each man lies in front of them in every mission.", "loot_molotov:1.2" } },
     { "TWO EACH", "on", "Every man of yours brings one Panzerfaust more: 2, and 3 for a Tank Hunt.", "loot_panzerFaust:1.4" },
     { "SOMEBODY'S AUNT", "on", "Men who come in new have 75 health, not 50.", "loot_medPack:1.2" },
     { "GARDEN WALLS", "on", "Sandbags stand in front of your tent and behind it.", "defensivePositionIcon" },

@@ -6,6 +6,7 @@ return function(T)
     for _, name in ipairs({ "pick", "classic", "campaign", "battle", "skills", "globals" }) do T.ORDER[#T.ORDER + 1] = name end
     if (os.getenv("STEPS") or ""):find("upgrades") then T.ORDER[#T.ORDER + 1] = "upgrades" end
     if (os.getenv("STEPS") or ""):find("doctrine") then T.ORDER[#T.ORDER + 1] = "doctrine" end
+    if (os.getenv("STEPS") or ""):find("lay") then T.ORDER[#T.ORDER + 1] = "lay" end
     if (os.getenv("STEPS") or ""):find("volks") then T.ORDER[#T.ORDER + 1] = "volks" end
     if (os.getenv("STEPS") or ""):find("steps") then T.ORDER[#T.ORDER + 1] = "steps" end
     if (os.getenv("STEPS") or ""):find("shermans") then T.ORDER[#T.ORDER + 1] = "shermans" end
@@ -26,6 +27,7 @@ return function(T)
     if (os.getenv("STEPS") or ""):find("usside") then T.ORDER[#T.ORDER + 1] = "usside" end
     if (os.getenv("STEPS") or ""):find("grenades") then T.ORDER[#T.ORDER + 1] = "grenades" end
     if (os.getenv("STEPS") or ""):find("forces") then T.ORDER[#T.ORDER + 1] = "forces" end
+    if (os.getenv("STEPS") or ""):find("allies") then T.ORDER[#T.ORDER + 1] = "allies" end
     if (os.getenv("STEPS") or ""):find("stars") then T.ORDER[#T.ORDER + 1] = "stars" end
     if (os.getenv("STEPS") or ""):find("fields") then T.ORDER[#T.ORDER + 1] = "fields" end
     if (os.getenv("STEPS") or ""):find("hunt") then T.ORDER[#T.ORDER + 1] = "hunt" end
@@ -1358,6 +1360,8 @@ return function(T)
         local map, view = Doc.mapOf(player), P.doctrine.view
         local function at(name) local n = map.byName[name] return 640 + (n.x - view.x) * view.zoom, 400 + (n.y - view.y) * view.zoom end
         local function learn(name)
+            view.x, view.y = map.byName[name].x, map.byName[name].y -- (the map moved there: not all of them are on the first screen)
+            T.frames(2)
             local x, y = at(name)
             T.click(x, y)
             rested()
@@ -1368,12 +1372,14 @@ return function(T)
         end
         for _, name in ipairs({ "DRILL", "GET UP!", "BANDAGES", "GOOD BOOTS", "DIG IN", "SMOKE", "SPARE MAGAZINES", "RAPID FIRE", "QUICK ORDERS", "RUNNER", "SCOUT REPORT", "BIG PLANS",
             "FRESH CLIP", "BARBED WIRE", "TOURNIQUETS", "SCHNAPPS" }) do learn(name) end
+        view.x, view.y, view.pick = 0, 36, nil
         T.move(640, 690)
+        T.frames(3)
         T.shot("doctrine-learned")
         view.x, view.y, view.zoom, view.pick = 0, 24, 0.8, nil
         T.frames(3)
         T.shot("doctrine-closer")
-        view.x, view.y, view.zoom, view.pick = 0, 0, 0.24, nil
+        view.x, view.y, view.zoom, view.pick = 0, 0, math.min(0.19, 264 / map.box[4]), nil -- (as far out as the wheel goes)
         T.frames(3)
         T.shot("doctrine-all-of-it")
         view.x, view.y, view.zoom = 0, 30, 0.8
@@ -1499,6 +1505,50 @@ return function(T)
     end
 
     -- what the Volkssturm's own steps put on the field (script_doctrineVolks.lua). STEPS=volks
+    -- what perks and missions bring lies in front of the men, and one picks it up with the mouse (script_war.lua W.layOut). STEPS=pick,lay
+    function STEPS.lay()
+        local G = germanSide
+        local W, P = G.war, G.warPages
+        pick("german")
+        clickOn("menu_campaign")
+        rested()
+        if P.view ~= "units" then clickOn("menu_back") rested() end
+        clickOn("gsWarUnit_wehr")
+        clickOn("gsWarStart")
+        rested()
+        for _, name in ipairs({ "PANZERFAUST", "STICK GRENADES", "FIRST AID KIT" }) do player.gsWar.doctrine.has[name] = true end
+        player.gsWar.offers[1] = W.offer("breakout", player.gsWar)
+        clickOn("gsWarTake_1")
+        rested()
+        for i = 1, 3 do player.bc[i] = { id = 21 } end
+        clickOn("menu_go")
+        T.untilTrue("the mission", 20, function() return player.gameState == 0 end)
+        T.seconds(1)
+        T.move(640, 40)
+        T.shot("lay-start")
+        local d, kit = player.deployedTroops[1], nil
+        for _, l in ipairs(player.lootables) do if l.name == "loot_medKit" then kit = l end end
+        if not check(kit and d.medicBag == 0, "the kit lies there, not in his hands") then return end
+        local function to(name)
+            local l
+            for _, o in ipairs(player.lootables) do if o.name == name then l = o end end
+            if not check(l, name .. " is there") then return end
+            T.click(d.x - player.screenx, d.y - player.screeny)
+            T.frames(6)
+            check(d.selected, "he is selected")
+            T.click(l.x - player.screenx, l.y - player.screeny)
+        end
+        to("loot_medKit")
+        T.untilTrue("he picks it up", 15, function() return d.medicBag == 1 end)
+        T.seconds(1)
+        T.shot("lay-kit")
+        to("loot_panzerFaust")
+        T.untilTrue("the Panzerfaust instead", 15, function() return d.lootFaust == 1 end)
+        check(d.medicBag == 0, "and the kit is on the ground again")
+        T.seconds(1)
+        T.shot("lay-swapped")
+    end
+
     function STEPS.volks()
         local G = germanSide
         local W, P, Doc = G.war, G.warPages, G.doctrine
@@ -1620,6 +1670,62 @@ return function(T)
         W.makeOffers()
     end
 
+    -- the three regiments of 2026-12-29 and their vehicles (script_warAllies.lua): the cards, a briefing, each on the field. STEPS=allies
+    function STEPS.allies()
+        local W, P = germanSide.war, germanSide.warPages
+        pick("german")
+        clickOn("menu_campaign")
+        rested()
+        if P.view ~= "units" then clickOn("menu_back") rested() end
+        clickOn("gsWarUnit_wehr")
+        clickOn("gsWarStart")
+        rested()
+        local war = player.gsWar
+        local function cards(list)
+            for i, c in ipairs(list) do
+                war.offers[i] = W.offer(c[1], war)
+                war.offers[i].level, war.offers[i].day, war.offers[i].forced = c[3], 25, { main = c[2], brings = true }
+            end
+            war.news = nil
+            T.frames(4)
+        end
+        cards({ { "counter", "british", 3 }, { "hold", "canadian", 4 }, { "breakout", "armored", 2 } })
+        T.shot("allies-cards")
+        for _, main in ipairs({ "british", "canadian", "armored" }) do
+            cards({ { "counter", main, 3 } })
+            clickOn("gsWarTake_1")
+            rested()
+            if main == "british" then T.shot("allies-briefing") end
+            for k = 1, 3 do player.bc[k] = { id = 21 } end
+            clickOn("menu_go")
+            T.untilTrue(main, 20, function() return player.gameState == 0 end)
+            T.seconds(2)
+            local m = W.mission()
+            local x, n = 3000, 0
+            for _ = 1, 3 do m.clock = 1000 W.longSecond(m) end
+            local k = 0
+            for _, v in ipairs(player.deployedVehicles) do
+                if v.faction == "axis" then k = k + 1 v.x, v.y, v.targetx, v.targety, v.flagged, v.rotation = x + 130 + k * 200, 560, x + 130 + k * 200, 560, 900, math.rad(90) v.turretCurrentAngle, v.turretTargetAngle = v.rotation, v.rotation end
+            end
+            for _, d in ipairs(player.deployedTroops) do
+                if d.faction == "axis" then
+                    n = n + 1
+                    d.flagged = 900
+                    if n == 7 then d.gsArmy, d.gsRegiment, d.modularVariant = m.forced.main, nil, nil W.makePolice(m, d) end -- (a guard and an officer of theirs)
+                    if n == 8 then d.gsArmy, d.gsRegiment, d.modularVariant, d.tag, d.name = m.forced.main, nil, nil, "officer", "German officer" end
+                    if n <= 9 then d.x, d.y, d.targetx, d.targety = x + 100 + n * 85, 170 + (n % 3) * 90, x + 100 + n * 85, 170 + (n % 3) * 90 end
+                end
+            end
+            player.masterScreenx, player.screenx = x - 100, x - 100
+            T.seconds(0.4)
+            T.shot("allies-field-" .. main)
+            war.mission, player.gameState, player.ui_gameStarted, menuPage = nil, 1, 0, 6
+            clearNPCs()
+            P.show("war")
+            rested()
+        end
+    end
+
     -- three stars for the missions you want (script_warStars.lua). STEPS=stars
     function STEPS.stars()
         local W, P = germanSide.war, germanSide.warPages
@@ -1667,11 +1773,12 @@ return function(T)
             player.gsWar.offers[i] = W.offer(kind, player.gsWar)
             player.gsWar.offers[i].level = 3
         end
+        player.gsWar.wins = tonumber(os.getenv("WINS")) -- (WINS=6: so many in a row, at the front's bar)
         T.frames(4)
         T.shot("fields-cards" .. which)
         local keep = player.gsWar.offers
         local places = { houses = { 1700, 3200 }, relief = { 4060 }, guns = { 2700, 4700 }, raid = { 3700 }, points = { 1700, 4060 }, demo = { 2060, 4500 },
-            escort = { 0, 1700 }, fallback = { 5500, 3600 }, hold = { 3000 } }
+            escort = { 0, 2760 }, fallback = { 5500, 3600 }, hold = { 3000 } }
         for i, kind in ipairs(three) do
             player.gsWar.offers = { keep[1], keep[2], keep[3] }
             clickOn("gsWarTake_" .. i)

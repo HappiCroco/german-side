@@ -10,7 +10,7 @@ local PATCHES = { "germanSide-callChance", "germanSide-radioCalls", "germanSide-
 function Kit.open(HERE, unit)
     local t = { fails = 0, passes = 0 }
     local BASE = HERE .. "/../../"
-    local WORKSPACE = HERE:gsub("/GitHub/published/german%-side/tests/%w+$", "")
+    local WORKSPACE = HERE:gsub("/GitHub/published/german%-side/tests/%w+$", "") -- (tools/doctrineMap opens it as tests/doctrineGame)
     local H = assert(loadfile(WORKSPACE .. "/GitHub/workspace/mnb-tools/tools/vcBot/headless.lua"))()
     t.say = H.print
     function t.check(c, m) if c then t.passes = t.passes + 1 else t.fails = t.fails + 1 t.say("FAIL " .. m) end return c end

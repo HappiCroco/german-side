@@ -56,9 +56,26 @@ function love.load()
         seen[offers[i].type] = true
     end
     check(#offers == 3 and ordinary and seen.blitz, "three different ones for the Wehrmacht: a Blitz and two ordinary ones")
+    local hadXp = player.deployedTroops[1].xp
     press("gsWarWait")
-    check(player.gsWar.offers ~= offers and #player.gsWar.offers == 3 and player.gsWar.day == 2
-        and player.gsWar.front == W.START + W.WAIT and P.view == "war", "three others for a day and some ground")
+    local passed = player.gsWar.day - 1
+    check(player.gsWar.offers ~= offers and #player.gsWar.offers == 3 and passed >= 1 and passed <= 3
+        and player.gsWar.front == W.START + passed * W.WAIT and P.view == "war", "three others for 1 to 3 days and their ground: " .. passed)
+    check(player.deployedTroops[1].xp == hadXp + passed * P.DRILL_XP, "and a drill for each day")
+    do
+        local n = { 0, 0, 0 }
+        for _ = 1, 3000 do local d = W.askDays() n[d] = n[d] + 1 end
+        check(math.abs(n[1] / 3000 - 0.5) < 0.05 and math.abs(n[2] / 3000 - 0.35) < 0.05 and math.abs(n[3] / 3000 - 0.15) < 0.05, "half the time one day: " .. table.concat(n, " "))
+        check(W.askWords({ day = 1 }) == "1 to 3 days pass: your men drill, and the front moves 2 to 5%.", "said before: " .. W.askWords({ day = 1 }))
+        -- wins in a row: more men, better ones; one lost and it starts again
+        local w = { day = 1, front = 60 }
+        for _ = 1, 5 do W.endDay(w, "rearguard", true, 2) end
+        check(w.wins == 5 and W.steps(w) == 3 and W.streakMen(w) == 1 and W.steps({ wins = 2 }) == 0 and W.steps({ wins = 50 }) == 6, "five in a row: three steps")
+        local card, plain = { type = "counter", map = 60, level = 2, us = 16, day = 1, wins = 8 }, { type = "counter", map = 60, level = 2, us = 16, day = 1 }
+        check(W.answered(card).us == W.answered(plain).us + 3 and W.rumour(card):find("You have won 8 in a row") and not W.rumour(plain):find("in a row"), "eight: three men more, and the briefing says why")
+        W.endDay(w, "rearguard", false, 2)
+        check(w.wins == 0, "one lost: none")
+    end
     player.gsWar.day, player.gsWar.front, offers = 1, W.START, player.gsWar.offers
 
     -- ---------------------------------------------------------------- nine units, nine wars
@@ -152,7 +169,7 @@ function love.load()
         if not check(player.gameState == 0, kind .. ": the battle starts") then return end
         local t = W.TYPES[kind]
         local want = (t.hold or t.waves) and 0 or offer.us
-        local later = type(offer.long) == "table" and (offer.long.drop or 0) + (offer.long.scouts or 0) or 0 -- (script_warLong.lua)
+        local later = (type(offer.long) == "table" and (offer.long.drop or 0) + (offer.long.scouts or 0) + (offer.long.ride or 0) or 0) + (offer.later or 0) -- (script_warLong.lua; W.F.keepBack)
         check(alive("axis") + later == want, kind .. ": " .. alive("axis") .. " Americans of " .. want)
         check(alive("allied", false) >= t.friends, kind .. ": friends " .. alive("allied", false))
         local day = war.day
@@ -414,14 +431,14 @@ function love.load()
             if not seen[level .. who] then missing[#missing + 1] = level .. who end
         end end
         check(same and #missing == 0, "every unit on every level, the same card the same men; missing: " .. table.concat(missing, " "))
-        check(math.abs(bros / all - 0.2) < 0.05 and math.abs(special / all - 0.235) < 0.05, ("%.2f Big Red One, %.2f with specialists"):format(bros / all, special / all))
+        check(math.abs(bros / all - W.FORCE.main[1][2] / 100) < 0.04 and math.abs(special / all - 0.235) < 0.05, ("%.2f Big Red One, %.2f with specialists"):format(bros / all, special / all))
         check(W.force({ type = "alliance", map = 60, level = 3 }) == nil and W.fewer({ us = 1000 }) == 0, "nobody of theirs in an alliance")
         local easy = { type = "breakout", map = 60, level = 1, us = 18, forced = { bro = true, unit = "ranger" } }
         local hard = { type = "breakout", map = 60, level = 6, us = 24, friend = "wehr", forced = { bro = true, unit = "ranger" } }
         check(W.fewer(easy) == 0 and W.fewer(hard) >= 2 and W.fewer(hard) <= 9, "as many on EASY, fewer on MASTERS: " .. W.fewer(hard))
         for i = 1, 3 do player.bc[i] = { id = ({ 10, 21, 22 })[i] } end
         check(P.rows(hard)[2][1] == "BIG RED ONE" and W.rumour(hard):find("Rangers"), "on the card and in the briefing")
-        check(G.coopWar.scaled({ type = "breakout", map = 60, level = 1, friend = "wehr", us = 10 }, 2).us <= 13, "the co-op's card")
+        check(G.coopWar.scaled({ type = "breakout", map = 60, level = 1, friend = "wehr", us = 10, forced = nil }, 2).us <= 15, "the co-op's card")
     end
     for _, f in ipairs({ { "breakout", 1, true, "ranger" }, { "counter", 6, false, "ranger" }, { "rearguard", 6, true, "gunner" }, { "ambush", 4, true, "gunner" }, { "road", 1, false, "ranger" } }) do
         forced = { level = f[2], bro = f[3], unit = f[4] }
@@ -574,12 +591,12 @@ function love.load()
                     say(("  one died: x %d y %d"):format(d.x, d.y))
                 end
             end
-        elseif s == 60 then
+        elseif s >= 40 and s % 5 == 0 then -- (the first of them, and the two lots that come after)
             for i = #player.deployedTroops, 1, -1 do
                 if player.deployedTroops[i].faction == "axis" then table.remove(player.deployedTroops, i) end
             end
         end
-    end, 80)
+    end, 140)
     check(landed and spread < 1200, "all down round the zone: " .. tostring(spread))
     check(page == 4 and front == 48, "drop zone cleared: the front at " .. tostring(front))
     page, front = fight("brand", "command", function(m, s)
@@ -837,7 +854,7 @@ function love.load()
     fight("ss", "bunker", function(_, s)
         if s == 1 then
             local fausts, tiger = 0, false
-            for i = 1, 6 do if player.deployedTroops[i].lootFaust == 1 then fausts = fausts + 1 end end
+            for _, l in ipairs(player.lootables) do if l.name == "loot_panzerFaust" and l.gsYours then fausts = fausts + 1 end end
             for _, v in ipairs(player.deployedVehicles) do if v.faction == "allied" and v.tag == "tiger" then tiger = true end end
             check(fausts == 6 and tiger and alive("allied", false) == 4, "a Panzerfaust each, a Tiger, four stragglers: " .. fausts .. " " .. tostring(tiger))
         elseif s == 10 then

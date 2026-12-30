@@ -111,11 +111,13 @@ function W.force(m)
     local main, ranger, gunner, french, officer = roll(), roll(), roll(), roll(), roll()
     local force = { main = mainOf(m, main, stage), units = {}, dice = roll }
     force.bro = force.main == "bro"
-    if ranger <= F.ranger[stage] and force.main ~= "ranger" then force.units[1] = "ranger" end
-    if gunner <= F.gunner[stage] and not NO_GUNNERS[m.type] then force.units[#force.units + 1] = "gunner" end
+    local more = W.teamOdds(m) -- (co-op: script_warLong.lua W.TEAM)
+    if ranger <= F.ranger[stage] + more and force.main ~= "ranger" then force.units[1] = "ranger" end
+    if gunner <= F.gunner[stage] + more and not NO_GUNNERS[m.type] then force.units[#force.units + 1] = "gunner" end
+    if more > 0 and #force.units == 0 and force.main ~= "ranger" then force.units[1] = "ranger" end -- (co-op: always a few of somebody better, in place of others)
     force.unit = force.units[1]
     force.french = force.main == "29th" and not W.MAIN.french.not_[m.type] and m.map <= F.france and french <= F.french[stage] or false
-    force.officer = officer <= F.officer[stage]
+    force.officer = officer <= F.officer[stage] + more
     return force
 end
 
@@ -159,8 +161,8 @@ function W.rumour(m)
     local force = W.force(m)
     if not force or m.type == "berlin" then return "" end
     local talk, main = {}, W.MAIN[force.main].talk
-    if not checkBc(56) then for i, unit in ipairs(force.units) do talk[i] = W.SPECIAL[unit].talk end end
-    return (main and " " .. main or "") .. (#talk > 0 and " Prisoners talk about " .. table.concat(talk, " and ") .. "." or "") .. (force.french and " French partisans fight for the Americans." or "")
+    if not checkBc(56) then for i, unit in ipairs(force.units) do talk[i] = unit == "ranger" and W.MAIN[force.main].land and "commandos" or W.SPECIAL[unit].talk end end -- (land: not Americans; script_allyLooks.lua)
+    return (W.steps(m) > 0 and " You have won " .. m.wins .. " in a row: they send better men." or "") .. (main and " " .. main or "") .. (#talk > 0 and " Prisoners talk about " .. table.concat(talk, " and ") .. "." or "") .. (force.french and " French partisans fight for the Americans." or "")
 end
 
 -- ---------------------------------------------------------------- the men
@@ -208,6 +210,7 @@ function W.dress(m, d)
     local force = W.force(m)
     if not force then return end
     d.gsForce = true
+    if W.MAIN[force.main].kit then d.gsArmy = force.main end -- (his officer and his guards are of the same army: script_allyLooks.lua G.regimentLook)
     local share = W.share(m.level)
     if d.tag == "fj" then return better(d, "para", share) end
     if d.tag ~= "axis" then return end -- (an officer, a Scout)
@@ -238,9 +241,10 @@ function W.dress(m, d)
         if force.french and d.spec == "" and due("french", W.frenchmen(n)) then return makeFrench(d) end
         if force.main == "french" and not d.gsUsCommando then return makeFrench(d) end
         local main = W.MAIN[force.main]
-        if main.tag then
+        if main.kit then d.gsRegiment = force.main end -- (script_warAllies.lua)
+        if main.tag or main.kit then
             -- (gsMain: still a plain man of theirs, whoever's uniform it is: he may take a radio, guard a tent, jump)
-            d.tag, d.name, d.gsCrowd, d.gsMain, d.gsRanger = main.tag, main.name, nil, true, main.tag == "ss" or nil
+            d.tag, d.name, d.gsCrowd, d.gsMain, d.gsRanger = main.tag or "axis", main.name, nil, true, main.tag == "ss" or nil
             d.speed = main.speed or d.speed
             if main.tag == "jager" then d.gsScout = true end
             if main.kind then better(d, main.kind, W.SPECIAL[main.kind].always and 1 or share) end
@@ -259,6 +263,7 @@ function W.makePolice(m, d)
     local health = d.maxHealth
     if PLAIN_RIFLE[d.weapon.tag] or d.gsCrowd or d.gsMain then weaponCreator(d.weapon, "k98") end -- (his Thompson)
     d.tag, d.gsCrowd, d.gsMain, d.gsRanger, d.gsScout, d.modularVariant = "axis", nil, nil, nil, nil, nil
+    d.gsRegiment = nil
     feldefy(d)
     d.maxHealth = health + math.floor(50 * W.share(m.level) + 0.5)
     d.health = d.maxHealth
@@ -272,7 +277,7 @@ function axisCounterIntel(...)
 end
 
 -- For trying one out, from the console on the missions page: today's three cards become that.
---   germanSide.war.try(6, "bro", "ranger")     level 1-6; "29th", "bro", "vg", "airborne", "ranger", "scout" or "french"; "ranger", "gunner" or nothing
+--   germanSide.war.try(6, "bro", "ranger")     level 1-6; "29th", "bro", "vg", "airborne", "ranger", "scout", "french", "british", "canadian" or "armored"; "ranger", "gunner" or nothing
 function W.try(level, division, unit)
     division = division or "29th"
     if not W.MAIN[division] then return "No such division: " .. tostring(division) end
@@ -282,7 +287,7 @@ function W.try(level, division, unit)
     for _, m in ipairs(war.offers) do
         local to = math.max(1, math.min(#W.LEVELS, math.floor(tonumber(level) or m.level)))
         m.us, m.base = (m.base or m.us) + (to - m.level) * 2, nil
-        m.level, m.forced = to, { main = division, unit = unit, drop = division == "airborne", scouts = division == "scout" }
+        m.level, m.forced = to, { main = division, unit = unit, drop = division == "airborne", scouts = division == "scout", brings = true }
     end
     return "The three missions are changed"
 end

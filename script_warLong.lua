@@ -35,8 +35,36 @@ local DROPS = { breakout = true, counter = true, blitz = true, pilot = true, rel
 local SCOUTS = { rearguard = true, counter = true, pilot = true, breakout = true, raid = true, demo = true, guns = true }
 W.SCOUTS_FROM = 2600 -- px: your squad has to be that far out
 W.FLANK = { warn = 12, x = 130 } -- x: px before the trench (and out of the HQ tent's 450)
+-- Co-op (owner, 2026-12-29: "add content to co-op, such as extra units, extra vehicles, extra things ... balance co-op around an extra number of players").
+-- Until then a mission for four was the one for one man with more riflemen. By how many players there are, on top of what the days bring:
+--   vehicles   more of theirs, for certain, already on day 1 (of the second column's kinds at least), in more missions than alone
+--   tanks      our own that come along, where you go forward
+--   units      % more for Rangers or gunners among them, for a drop and for Scouts behind you (script_warForces.lua asks too)
+-- All of it on the card. The groups that attack a place you hold get bigger as well (W.groupSize).
+W.TEAM = {
+    vehicles = { 0, 1, 2 }, tanks = { 0, 1, 2 }, units = 15, skill = 5, health = 8, cut = 25, friends = 0.35, -- (three players at most: the co-op's net.MAX_SEATS)
+    where = { raid = true, guns = true, houses = true, fallback = true }, -- (and VEHICLES. Not on an Escort's road, nor in the four units' own missions: they have their own rule)
+    ours = { breakout = true, counter = true, relief = true, demo = true, guns = true, hold = true, points = true },
+    gap = 60,                                                             -- s between two of theirs, from the third on
+}
+local function team(m) return math.max(1, math.min(#W.TEAM.vehicles, math.floor(tonumber(type(m) == "table" and m.players) or 1))) end
+function W.teamTanks(m) return W.TEAM.ours[m.type] and W.TEAM.tanks[team(m)] or 0 end
+function W.teamOdds(m) return (team(m) - 1) * W.TEAM.units end
+-- skill and health more for each American: for every player past the first, and for those a full field had no room for (m.tough: script_coopWar.lua)
+function W.teamMen(m)
+    local n = team(m) - 1
+    return n * W.TEAM.skill, n * W.TEAM.health + math.floor(W.TEAM.cut * (tonumber(type(m) == "table" and m.tough) or 0) + 0.5)
+end
+-- the computer's men beside you: fewer of them with every player who brings his own
+function W.friendsFor(m, n)
+    n = n or W.TYPES[m.type].friends
+    return n == 0 and 0 or math.max(1, math.floor(n / (1 + W.TEAM.friends * (team(m) - 1)) + 0.5))
+end
 local SPAWN = { m20 = "spawnSdkfz222", greyhound = "spawnPuma", m10 = "spawnStug", sherman = "spawnPanzer", heavy = "spawnTiger" }
 local NAME = { m20 = "M20", greyhound = "Greyhound", m10 = "M10", sherman = "Sherman", heavy = "heavy tank" }
+
+local ORDER = { "sherman", "firefly", "heavy", "m10", "stuart", "greyhound", "m20", "m16", "halftrack" }
+function W.vehicleName(kind, name, spawn) NAME[kind], SPAWN[kind] = name, spawn end -- (script_warAllies.lua: more kinds)
 
 local function living(d) return d.dead ~= 1 and (tonumber(d.health) or 0) > 10 end
 local function yours(d) return d.faction == "allied" and d.playerControlled == 1 and living(d) end
@@ -58,12 +86,12 @@ function W.force(m)
     if not force then return nil end
     local B, stage, roll = W.BRINGS, W.stage(m), force.dice
     if not roll then -- (forced: W.try and the tests say it themselves)
-        force.vehicles = force.vehicles or {}
+        force.vehicles = force.vehicles or force.brings and VEHICLES[m.type] and W.brought(force, stage) or {} -- (brings: W.try)
         return force
     end
     local first, second, one, two, drop, scouts = roll(), roll(), roll(), roll(), roll(), roll()
-    local function kind(dice)
-        for i, share in ipairs(B.which[stage]) do
+    local function kind(dice, column)
+        for i, share in ipairs(B.which[column or stage]) do
             if dice <= share then return B.kinds[i] end
             dice = dice - share
         end
@@ -73,9 +101,18 @@ function W.force(m)
         force.vehicles[1] = kind(one)
         if second <= B.second[stage] then force.vehicles[2] = kind(two) end
     end
+    if (VEHICLES[m.type] or W.TEAM.where[m.type]) and m.type ~= "berlin" then
+        for i, brought in ipairs(W.brought and W.brought(force, stage) or {}) do table.insert(force.vehicles, i, brought) end -- (the regiment's own: script_warAllies.lua)
+        for _ = 1, W.TEAM.vehicles[team(m)] do force.vehicles[#force.vehicles + 1] = kind(roll(), math.max(2, stage)) end
+    end
+    local more = W.teamOdds(m)
     -- (the Airborne always jump, the Scouts always come round, where there is room for it)
-    force.drop = DROPS[m.type] and (force.main == "airborne" or force.main ~= "scout" and drop <= B.drop[stage]) or false
-    force.scouts = SCOUTS[m.type] and (force.main == "scout" or force.main ~= "airborne" and scouts <= B.scouts[stage]) or false
+    force.drop = DROPS[m.type] and (force.main == "airborne" or force.main ~= "scout" and drop <= B.drop[stage] + more) or false
+    force.scouts = SCOUTS[m.type] and (force.main == "scout" or force.main ~= "airborne" and scouts <= B.scouts[stage] + more) or false
+    -- (co-op: never neither, where one of them fits. They are among the card's men, not on top)
+    if team(m) > 1 and not force.drop and not force.scouts then
+        if DROPS[m.type] and (drop <= 50 or not SCOUTS[m.type]) then force.drop = true elseif SCOUTS[m.type] then force.scouts = true end
+    end
     return force
 end
 
@@ -87,8 +124,10 @@ function W.machines(m, all)
     n.sherman = t.shermans or t.guns and 2 or t.tanks and 1 or 0
     local force = W.force(m)
     for _, kind in ipairs(force and force.vehicles or {}) do n[kind] = (n[kind] or 0) + 1 end
-    for _, kind in ipairs({ "sherman", "heavy", "m10", "greyhound", "m20" }) do
-        if (n[kind] or 0) > 0 then list[#list + 1], sum = n[kind] .. " " .. NAME[kind] .. (n[kind] > 1 and "s" or ""), sum + n[kind] end
+    for _, kind in ipairs(ORDER) do
+        local name = NAME[kind] or kind
+        if (n[kind] or 0) > 1 then name = kind == "firefly" and "Sherman Fireflies" or name .. "s" end
+        if (n[kind] or 0) > 0 then list[#list + 1], sum = n[kind] .. " " .. name, sum + n[kind] end
     end
     if #list > 2 and not all then return sum .. " vehicles", true end
     return table.concat(list, ", ")
@@ -96,7 +135,7 @@ end
 
 function W.faustsFor(m)
     local force = W.force(m)
-    return force and #force.vehicles > 0 and W.BRINGS.fausts[W.stage(m)] or 0
+    return force and #force.vehicles > 0 and math.max(1, W.BRINGS.fausts[W.stage(m)]) or 0 -- (for each player)
 end
 
 local plainRumour = W.rumour
@@ -164,6 +203,7 @@ function W.setField(m, ...)
                 if plain(d) then
                     local health, skill = d.maxHealth, d.skill
                     d.gsCrowd, d.gsMain, d.gsRanger, d.gsScout, d.tag = nil, nil, nil, nil, "axis"
+                    d.gsRegiment, d.modularVariant = nil, nil
                     officify(d)
                     d.maxHealth, d.health, d.skill = health, health, skill
                     break
@@ -171,21 +211,28 @@ function W.setField(m, ...)
             end
         end
         if force.drop then
-            m.long.drop, m.long.dropAt = hold(3 + randNbr(5)), B.after[1] + randNbr(B.after[2])
+            m.long.drop, m.long.dropAt = hold(W.groupSize(m, 3 + randNbr(5))), B.after[1] + randNbr(B.after[2])
         end
         if force.scouts then
-            m.long.scouts, m.long.scoutsAt = hold(3 + randNbr(5)), B.after[1] + randNbr(B.after[2])
+            m.long.scouts, m.long.scoutsAt = hold(W.groupSize(m, 3 + randNbr(5))), B.after[1] + randNbr(B.after[2])
         end
     end
-    -- (one a man, those who have none first; in co-op as many for every player)
-    local left = W.faustsFor(m) * (m.players or 1)
-    for _, d in ipairs(W.squad()) do
-        if left > 0 and living(d) and (tonumber(d.lootFaust) or 0) == 0 then d.lootFaust, left = 1, left - 1 end
+    for _, kind in ipairs(force.vehicles) do -- (who rides in a half-track is one of the card's men)
+        if kind == "halftrack" and not (t.hold or t.waves) then m.long.ride = (m.long.ride or 0) + hold(B.riders) end
     end
+    for k = 1, W.teamTanks(m) do -- (co-op: a Panzer IV, a StuG; they stay for the whole mission)
+        W.vehicle(k == 2 and spawnM10 or spawnStuart, 330 - (k % 2) * 160, k == 1 and 250 or 470)
+        if k == 1 and not t.tanks then anounceStuff("Our tanks are coming with you!") end
+    end
+    -- (in front of them, no more than there are men without one; in co-op as many for every player)
+    local left, without = W.faustsFor(m) * (m.players or 1), 0
+    for _, d in ipairs(W.squad()) do if living(d) and (tonumber(d.lootFaust) or 0) == 0 then without = without + 1 end end
+    W.layOut(W.copies("panzerFaust", math.min(left, without)), nil, m)
     return unpack(results)
 end
 
 -- ---------------------------------------------------------------- while it is fought
+local function B_RIDERS() return W.BRINGS.riders or 4 end
 local function vehicle(m, kind)
     local before, gainz = #player.deployedVehicles, player.gainz
     player.gainz = math.max(tonumber(gainz) or 0, 100) -- (the game holds some back early in a campaign and sends a motorbike)
@@ -195,6 +242,11 @@ local function vehicle(m, kind)
     local v = player.deployedVehicles[#player.deployedVehicles]
     v.x = length() + 300 -- (as W.shermans)
     v.targetx, v.operationalTimer = v.x, 1200
+    if W.dressMachine then
+        local riders = kind == "halftrack" and math.min(B_RIDERS(), tonumber(m.long.ride) or B_RIDERS()) or 0
+        if m.long.ride then m.long.ride = m.long.ride - riders end
+        W.dressMachine(v, kind, riders, m)
+    end
     m.long.ids[#m.long.ids + 1] = v.id
 end
 
@@ -250,8 +302,9 @@ function W.longSecond(m)
     local force, stage, x = W.force(m), W.stage(m), front()
     if x == 0 then return end
     local n = L.sent + 1
-    if force.vehicles[n] and (m.clock >= B.at[n] or x >= length() * B.ground[n]) then
-        L.sent = n
+    -- (from the third on, co-op: one after the other, by the clock alone)
+    if force.vehicles[n] and (B.at[n] and (m.clock >= B.at[n] or m.type ~= "fallback" and x >= length() * B.ground[n]) or not B.at[n] and m.clock >= (L.lastAt or 0) + W.TEAM.gap) then
+        L.sent, L.lastAt = n, m.clock
         vehicle(m, force.vehicles[n])
     end
     if W.TYPES[m.type].hold and m.clock % 3 == 0 then -- (up to the trench, not at a front line it can't see: as in Berlin)
@@ -301,7 +354,7 @@ function W.second(m, ...)
     local waves, before, force = m.waves, #player.deployedTroops, m.type == "rearguard" and W.force(m)
     local results = { plainSecond(m, ...) }
     if force and force.scouts and type(m.long) == "table" and m.waves == waves + 1 then
-        local all = math.ceil(W.holding(m) / (W.TYPES[m.type].group or W.GROUP))
+        local all = math.ceil(W.holding(m) / W.groupSize(m, W.TYPES[m.type].group or W.GROUP))
         if m.waves == math.max(2, math.floor(all / 2) + 1) then
             local F = { at = m.clock + W.FLANK.warn, top = randNbr(2) == 1, ids = {} }
             for i = before + 1, #player.deployedTroops do

@@ -34,7 +34,8 @@ function love.load()
     end
 
     local tried, names = 0, {}
-    for main, M in pairs(W.MAIN) do names[#names + 1] = main end
+    local only = os.getenv("MAINS") -- (MAINS="british ranger": only these, so that it can run in parts side by side)
+    for main, M in pairs(W.MAIN) do if not only or (" " .. only .. " "):find(" " .. main .. " ", 1, true) then names[#names + 1] = main end end
     table.sort(names)
     for _, main in ipairs(names) do
         local M, line = W.MAIN[main], {}
@@ -54,7 +55,7 @@ function love.load()
                         if d.faction == "axis" and d.gsForce and not seen[d.id] then
                             seen[d.id] = true
                             local special = d.masterSniper == 1 or d.tag == "officer" or d.tag == "feld" or d.pionier == 1
-                            local ok = TAG[main] and d.tag == TAG[main] or not TAG[main] and d.tag == "axis" and (d.gsCrowd == true) == (main == "bro")
+                            local ok = TAG[main] and d.tag == TAG[main] or not TAG[main] and d.tag == "axis" and (d.gsCrowd == true) == (main == "bro") and d.gsRegiment == (M.kit and main or nil)
                             if ok then right = right + 1 elseif not special then wrong[#wrong + 1] = tostring(d.tag) end
                         end
                     end
@@ -67,7 +68,7 @@ function love.load()
         end
         say("  " .. main .. " on UNFAIR (riflemen it would be > men on the card): " .. table.concat(line, ", "))
     end
-    check(tried > 110, tried .. " missions tried")
+    check(tried >= #names * 13, tried .. " missions tried")
 
     -- what they are worth on every level: fewer Rangers, more replacements, and never too few
     for _, main in ipairs(names) do

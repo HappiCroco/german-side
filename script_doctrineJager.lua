@@ -205,7 +205,7 @@ function W.wait(...)
     local war, ground = player.gsWar, W.WAIT
     local day = war.day
     W.WAIT, war.day = 0, day - 1
-    local results = { pcall(plainWait, ...) }
+    local results = { pcall(plainWait, 1) }
     W.WAIT = ground
     if war.day ~= day then war.day = day end
     if not results[1] then error(results[2], 0) end

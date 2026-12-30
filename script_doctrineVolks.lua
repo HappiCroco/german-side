@@ -193,10 +193,14 @@ H.start[#H.start + 1] = function(m)
     for _, name in ipairs({ "MORE NEIGHBOURS", "NO END OF THEM" }) do
         if knows(name) then Doc.reserve(m, name == "NO END OF THEM" and 4 or 2) end
     end
+    local bottles = 0
     for _, d in ipairs(men) do
-        if knows("TWO EACH") then d.lootFaust = (tonumber(d.lootFaust) or 0) + 1 end
-        if knows("MOLOTOVS") then d.molotov, d.gsBottle = 1, nil end
+        if knows("TWO EACH") then
+            if (tonumber(d.lootFaust) or 0) > 0 then d.lootFaust = d.lootFaust + 1 else W.layOut({ "panzerFaust" }, { d }, m) end -- (his hands are full of something else)
+        end
+        if (tonumber(d.molotov) or 0) <= 0 then bottles = bottles + 1 end
     end
+    if knows("MOLOTOVS") then W.layOut(W.copies("molotov", bottles), men, m) end
     if knows("THE WHOLE TOWN") then friends(4, x - 80, y) end
     if knows("FORTRESS TOWN") and (m.type == "rearguard" or m.type == "hunt" or m.type == "berlin") then
         local at = m.type == "hunt" and 1330 or W.TYPES[m.type].at + 260 -- (at your end of the village's street, in front of the trench)

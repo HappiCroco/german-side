@@ -178,7 +178,7 @@ function G.dressAttackers()
     for _, soldier in ipairs(troops) do
         local uniform = soldier.faction == "axis" and not soldier.modularVariant and not soldier.gsRogue
             and (soldier.gsUsCommando and G.COMMANDO or soldier.gsIntel and G.INTEL_LOOK or G.ROLE_LOOKS[soldier.gsRole]
-                or G.ELITE_LOOKS[soldier.gsEliteKit] or G.UNIFORMS[soldier.tag])
+                or G.ELITE_LOOKS[soldier.gsEliteKit] or G.regimentLook and G.regimentLook(soldier) or G.UNIFORMS[soldier.tag]) -- (regimentLook: script_allyLooks.lua)
         if uniform then ms.setVariant(soldier, uniform.kit) end
     end
 end
@@ -537,13 +537,30 @@ local function pionierVisual()
     return type(visual) == "table" and type(visual.frames) == "table" and visual or nil
 end
 
+-- the uniform of the army they came with (G.regimentLook: British, Canadian, 2nd Armored), or nil: one alive, else one lying dead
+local function pionierKit()
+    for _, d in ipairs(type(player) == "table" and player.deployedTroops or {}) do
+        if d.pionier == 1 and d.faction == "axis" and d.gsArmy and d.modularVariant then return d.modularVariant end
+    end
+    for _, d in ipairs(type(player) == "table" and player.deco or {}) do
+        if d.pionier == 1 and d.name == "axis_dead" and d.modularVariant then return d.modularVariant end
+    end
+end
+
 local function dressPioniers()
     local visual = pionierVisual()
     if not visual then return end
     pionierFrames = {}
+    local ms = rawget(_G, "modularSoldiers")
+    local kit = ms and ms.frame and ms.decoFrame and pionierKit()
     for state, frame in pairs(visual.frames) do
         local source = plan["axis_" .. tostring(state)]
         local picture = source and saved[source]
+        if kit then
+            local own = state == "dead" and ms.decoFrame({ name = "axis_dead", modularVariant = kit })
+                or state ~= "dead" and ms.frame({ tag = "axis", faction = "axis", state = state, modularVariant = kit, health = 100 })
+            picture = isPicture(own) and own or picture
+        end
         if isPicture(picture) then
             pionierFrames[state] = frame
             visual.frames[state] = picture

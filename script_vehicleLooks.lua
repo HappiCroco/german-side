@@ -81,8 +81,69 @@ local function blankPicture()
     return blank
 end
 
+-- A half-track with men in it shows them, two on each bench, in what they wear (v.gsRide: the kit's name, or "gi" for the game's own man), and is empty once
+-- they are out: one picture for every number of men, made when it is first needed.
+local SEATS = { { -18, -58, -90 }, { 18, -58, 90 }, { -18, -88, -90 }, { 18, -88, 90 } } -- px from its middle (the front is down), degrees
+local GUNNER = { halfTrack = -30, m16 = -28 } -- px behind the middle: where the game's own gunner stands
+-- men in a kit, drawn into a picture as big as `size` of, over it if it is given: list = { { x, y, degrees }, ... }
+local function manned(kit, size, under, list)
+    local ms, man = rawget(_G, "modularSoldiers"), nil
+    if ms and ms.frame and kit ~= "gi" then man = ms.frame({ tag = "axis", faction = "axis", state = "idle", modularVariant = kit, health = 100 }) end
+    if not isPicture(man) then man = rawget(_G, "allied_idle") end
+    if not isPicture(man) then return under end
+    local w, h = size:getDimensions()
+    local canvas = love.graphics.newCanvas(w, h)
+    love.graphics.push("all")
+    love.graphics.reset()
+    love.graphics.setCanvas(canvas)
+    love.graphics.clear(0, 0, 0, 0)
+    if under then
+        love.graphics.setBlendMode("alpha", "premultiplied")
+        love.graphics.draw(under, 0, 0)
+        love.graphics.setBlendMode("alpha")
+    end
+    for _, s in ipairs(list) do -- (a soldier's pictures are twice as big as he is drawn)
+        love.graphics.draw(man, w / 2 + s[1], h / 2 + s[2], math.rad(s[3]), 0.5, 0.5, man:getWidth() / 2, man:getHeight() / 2)
+    end
+    love.graphics.pop()
+    return canvas
+end
+local function gunner(kit, picture, y) -- (theirs, in the place of the game's American)
+    if kit == "gi" or not isPicture(picture) then return picture end
+    return manned(kit, picture, nil, { { 0, y, 0 } }) or picture
+end
+local function rideLook(kit, men)
+    local look = "gsRide_" .. kit .. "_" .. men
+    if G.MADE_LOOKS[look] then return look end
+    G.HUSK_OF[look] = "halfTrack"
+    G.MADE_LOOKS[look] = function()
+        local seated = {}
+        for i = 1, men do seated[i] = SEATS[i] end
+        return { Body = men > 0 and manned(kit, halfTrackBody, halfTrackBody, seated) or halfTrackBody, Turret = halfTrackTurret, Gunner = gunner(kit, halfTrackGunner, GUNNER.halfTrack),
+            Driver = rawget(_G, "halfTrackDriver") }
+    end
+    return look
+end
+local function quadLook(kit) -- the M16 with their own gunner
+    local look = "gsM16_" .. kit
+    if G.MADE_LOOKS[look] then return look end
+    G.HUSK_OF[look] = "halfTrack"
+    G.MADE_LOOKS[look] = function()
+        local parts = G.MADE_LOOKS.gsM16()
+        parts.Gunner = gunner(kit, parts.Gunner, GUNNER.m16)
+        return parts
+    end
+    return look
+end
+
 -- the look for vehicle v, or nil: { look = <tag>, turret = bool }
 local function ruleFor(v)
+    if v.gsRide and v.faction == "axis" and isPicture(rawget(_G, "halfTrackBody")) then
+        local men = math.min(#SEATS, type(v.passengers) == "table" and #v.passengers or 0)
+        if v.tag == "sdkfz" and (men > 0 or v.gsRide ~= "gi") then return { look = rideLook(v.gsRide, men) } end
+        if v.tag == "flakPanzer" and v.gsRide ~= "gi" then return { look = quadLook(v.gsRide) } end
+    end
+    if v.gsLook then return { look = v.gsLook } end -- (one with a look of its own: script_warAllies.lua W.MACHINES)
     if v.gsReal then return nil end -- (a German enemy's own Panther, an American friend's Sherman: script_warAlliance.lua)
     local rule
     if v.faction == "allied" then rule = G.OWN_VEHICLE_LOOK[v.tag] else rule = G.ENEMY_VEHICLE_LOOK[v.tag] end
@@ -215,7 +276,7 @@ end
 -- <tag>Explo function, urb_engine.lua ~23290-27232): its real machine's, the German one for the
 -- enemy's Panzer IV. Each dressed machine's Explo function is wrapped: the husk it leaves is the
 -- look's (HUSK_OF: a made look's base machine), when the game has one.
-G.HUSK_OF = { sdkfzMount = "sdkfz", sdkfzBed = "sdkfz", gsPriest = "priest", gsM16 = "halfTrack" }
+G.HUSK_OF = { sdkfzMount = "sdkfz", sdkfzBed = "sdkfz", gsPriest = "priest", gsM16 = "halfTrack", gsFirefly = "sherman" }
 
 local function huskFor(v)
     if not (G.active and G.active()) or type(v) ~= "table" or type(v.tag) ~= "string" then return nil end

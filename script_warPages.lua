@@ -179,6 +179,7 @@ function P.drawUnits(pick, tag, coop)
         text(r[2], rx, ry, 200, font(20), has and white or dim)
         if not has then UI.line(rx, ry + 13, rx + font(20):getWidth(r[2]), ry + 13, dim) end
     end
+    if coop then text("Each unit has its own men, doctrine and points. The day and the front are the same for all of yours.", 130, 686, 820, font(16, true), UI.muted, "right") end -- (beside JOIN THIS UNIT)
 end
 
 local function unitsPage()
@@ -404,11 +405,12 @@ end
 -- a mission in four lines: { label, words, colour }
 function P.rows(m)
     local t, own = W.TYPES[m.type], W.OWN[m.type]
-    local with = t.with or t.friends > 0 and t.friends .. " " .. W.FRIEND_NAMES[m.friend] or "Nobody"
+    local with = t.with or t.friends > 0 and W.friendsFor(m) .. " " .. W.FRIEND_NAMES[m.friend] or "Nobody"
     return {
         { "DIFFICULTY", W.LEVELS[m.level].name, LEVEL_COLOURS[m.level] },
         { own and own.who and own.who(m) or W.division(m), americans(m) },
-        { "WITH YOU", with .. (t.guns and ", 2 tanks" or t.tanks and ", 1 Panzer IV" or "") },
+        { "WITH YOU", with .. ((t.guns or t.tanks and W.teamTanks(m) > 0) and ", " .. (t.guns and 2 or 1) + W.teamTanks(m) .. " tanks" -- (co-op: script_warLong.lua)
+            or (t.tanks or W.teamTanks(m) == 1) and ", 1 Panzer IV" or W.teamTanks(m) > 1 and ", " .. W.teamTanks(m) .. " tanks" or "") },
         { "IF YOU WIN", W.winWords(m) },
     }
 end
@@ -459,7 +461,8 @@ end
 function P.frontBar(p, x, y, w)
     local fraction, at = P.front(p)
     text("DAY " .. W.day(p) .. ", " .. W.dateText(p), x + w - 240, y - 49, 240, font(19), UI.brass, "right")
-    text("THE FRONT", x, y - 24, 150, font(15), UI.muted)
+    local wins = type(p.gsWar) == "table" and tonumber(p.gsWar.wins) or 0
+    text(wins > W.STREAK.free and wins .. " WINS IN A ROW" or "THE FRONT", x, y - 24, 150, font(15), wins > W.STREAK.free and UI.rust or UI.muted) -- (they send better men: W.STREAK)
     text("AT " .. (type(p.gsWar) == "table" and (p.gsWar.stand or p.gsWar.over) and "BERLIN" or W.place(at)), x + w - 242, y - 24, 242, font(15), white, "right")
     local to = x + math.floor(w * fraction)
     UI.rect(x, y, w, 9, UI.brass)
@@ -487,7 +490,9 @@ local function warPage()
         return ", " .. n .. (n == 1 and " POINT" or " POINTS")
     end)
     local news = war.news -- (a ribbon, a front that held: W.tell)
-    local words, f = news or war.stand and "" or "Your men drill: XP. The front moves " .. W.groundWords(W.WAIT, war) .. ".", font(16, true)
+    local asked = P.asked and love.timer.getTime() - P.asked.at < 6 and P.asked.days
+    if asked then news = asked .. (asked == 1 and " day has" or " days have") .. " passed. Your men drilled: +" .. asked * P.DRILL_XP .. " XP each." end
+    local words, f = news or war.stand and "" or W.askWords(war), font(16, true)
     local _, lines = f:getWrap(words, 329)
     if #lines > 2 then f = font(12, true) _, lines = f:getWrap(words, 329) end
     text(words, 545, 693 - #lines * f:getHeight() / 2, 329, f, news and UI.brass or UI.cream, "right")
@@ -625,8 +630,11 @@ function Campaign.activate(id, ...)
         if not W.again() then return false end
         show("war")
     elseif id == "gsWarWait" then
+        local day = player.gsWar.day
         if not W.wait() then return false end
-        P.drill()
+        local days = player.gsWar.day - day -- (NO HURRY: none at all, and so no drill: it was free XP for every press)
+        P.asked = days > 0 and { days = days, at = love.timer.getTime() } or nil
+        if days > 0 then P.drill(days) end
         P.since = love.timer.getTime()
     elseif id:match("^gsWarTake_") then
         if not W.take(tonumber(id:match("%d$"))) then return false end
@@ -646,11 +654,14 @@ end
 -- ASK FOR OTHERS: the day isn't lost on your men, they train through it (owner, 2026-12-27: "ask for others should
 -- give you some other benefits, such as giving more XP to your guys"). 10 makes a promotion.
 P.DRILL_XP = 3
-function P.drill()
+function P.drillMen(days) -- (the co-op's too: script_coopWar.lua C.wait)
     for i = 1, 6 do
         local d = player.deployedTroops[i]
-        if d and d.dead ~= 1 and d.faction == "allied" then pcall(giveXp, d, P.DRILL_XP) end
+        if d and d.dead ~= 1 and d.faction == "allied" then pcall(giveXp, d, P.DRILL_XP * (days or 1)) end
     end
+end
+function P.drill(days)
+    P.drillMen(days)
     ProfileStore.save("saveMNB3.lua", player)
 end
 

@@ -17,8 +17,8 @@ function love.load()
     P.show("war")
     war().front, war().over = 322, nil
     W.makeOffers()
-    check(W.wait() and war().front == 327 and not war().stand and #war().offers == 3, "a day before Berlin: three cards")
-    check(W.wait() and war().stand and war().front == 332 and #war().offers == 1 and war().offers[1].type == "berlin", "Berlin: one card")
+    check(W.wait(1) and war().front == 327 and not war().stand and #war().offers == 3, "a day before Berlin: three cards")
+    check(W.wait(3) and war().stand and war().front == 332 and #war().offers == 1 and war().offers[1].type == "berlin", "Berlin: one card")
     check(not W.wait(), "and no day to wait")
     local card = war().offers[1]
     check(card.level >= 5 and card.map == 331 and card.us >= 30, ("BRUTAL or MASTERS: level %d, %d Americans"):format(card.level, card.us))
@@ -186,9 +186,10 @@ function love.load()
     W.makeOffers()
     player.skillCredit = 0
     player.skill[1] = { id = 5, name = "x", rarity = 1, timer = 0, use = 0, gsWait = 4 }
-    local day = war().day
+    local day, five = war().day, { day = war().day, front = 60 }
+    W.pass(five, 5)
     check(G.abilityBack.give(1) and player.skill[1].id == 0 and player.skill[1].name == "" and not player.skill[1].gsWait and player.skillCredit == 1
-        and war().day == day + 1 and war().front == 60 + W.WAIT, "given back: a day, some ground, and a choice")
+        and war().day == day + 5 and war().front == five.front and five.front >= 60 + 5 * W.WAIT, "given back: five days, their ground (" .. war().front - 60 .. "), and a choice")
     check(availableSkillSlot() == 1 and abilityClick(1) and player.skill[1].id > 0 and player.skillCredit == 0, "and another taken")
     check(not G.abilityBack.give(2), "an empty slot gives nothing")
     war().stand = true

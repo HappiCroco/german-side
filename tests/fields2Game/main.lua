@@ -81,15 +81,33 @@ function love.load()
             if m.got < W.RAID.need then for _, c in ipairs(m.crates) do if not c.taken then return c.x, c.y end end end
             return W.RAID.home - 100, 360
         elseif m.type == "points" then
-            local p = W.POINTS[i <= 3 and 2 or 1]
-            return p[1], p[2]
+            local P, to = W.POINTS, nil
+            if m.attack == 0 then for k = 1, 3 do if not to and m.points[k] ~= "ours" then to = k end end -- (all six at one after the other)
+            else
+                local want = {}
+                for _, d in ipairs(foes()) do want[d.gsWant or 2] = true end
+                if m.coming then want = {} for _, k in ipairs(m.coming.to) do want[k] = true end end
+                local list = {}
+                for k = 1, 3 do if want[k] or m.points[k] == "theirs" then list[#list + 1] = k end end
+                to = list[i % math.max(1, #list) + 1]
+            end
+            return P[to or 2][1], 100 + i * 80
         elseif m.type == "demo" then
             for k, p in ipairs(W.DEMO) do
                 local s = m.dumps[k]
                 if not s.fuse then return p[1] - 30, p[2] elseif not s.gone then return p[1] - 700, 360 end
             end
-        elseif m.type == "escort" then local v = lorry() return v and v.x + 60 or 0, 360
-        elseif m.type == "fallback" then return W.FALLBACK.home - 150, 360
+            for _, d in ipairs(foes()) do return d.x - 60, d.y end
+            return T()[i].x, T()[i].y
+        elseif m.type == "escort" then local v = lorry()
+            for k, b in ipairs(m.barriers) do -- (one clears it, once those near it are dead)
+                local x = W.ESCORT.blocks[k]
+                if v and not b.gone and v.x > x - 320 then
+                    for _, d in ipairs(foes()) do if math.abs(d.x - x) < W.ESCORT.quiet then return d.x - 60, d.y end end
+                    return x - 30, 360
+                end
+            end return v and v.x + 60 or 0, 360
+        elseif m.type == "fallback" then return m.stay < W.FALLBACK.stay and W.FALLBACK.stop or W.FALLBACK.home - 150, 360
         elseif m.type == "hold" then return W.TAKEHOLD.x, 360 end
         return player.endLine + 60, 360
     end
@@ -113,6 +131,7 @@ function love.load()
                     end
                 end
             end
+            if os.getenv("TOUGH") then for i = 1, 6 do local d = T()[i] if up(d) then d.health, d.onFire = 400, 0 end end end -- (TOUGH=1: they live, to see how long a win takes)
             frames(30)
             s = s + 1
         end
@@ -146,12 +165,23 @@ function love.load()
     for _, o in ipairs(player.deco) do if o.gsCrate then crates = crates + 1 end end
     check(crates == 8 and #foes() == W.count(m), "eight crates, " .. #foes() .. " Americans")
     kill()
+    local function lying(name) local n = 0 for _, l in ipairs(player.lootables) do if l.name == "loot_" .. name and l.gsYours then n = n + 1 end end return n end
+    local before = lying("frag") + lying("medKit") + lying("panzerFaust") + lying("molotov")
     for k = 1, 6 do
         local n = #foes()
         for _ = 1, 4 do if m.got < k then put(m.crates[k].x + 28, m.crates[k].y - 21) frames(30) end end
         check(m.got == k and #foes() == n + R.each, "crate " .. k .. ": " .. m.got .. ", and " .. #foes() - n .. " more")
         kill()
     end
+    check(lying("frag") + lying("medKit") + lying("panzerFaust") + lying("molotov") == before + 6, "what was in the six lies there")
+    -- the road home
+    check(not m.blocked, "nobody on the road while you are at the depot")
+    put(R.x - R.leave - 100, 300)
+    frames(45)
+    local on = 0
+    for _, d in ipairs(foes()) do if d.gsBlock and math.abs(d.x - R.block) < 120 then on = on + 1 end end
+    check(m.blocked == R.men + 6 and on >= m.blocked - 1 and heard("They have cut the road home"), "you leave: " .. on .. " of " .. tostring(m.blocked) .. " on the road home")
+    kill()
     crates = 0
     for _, o in ipairs(player.deco) do if o.gsCrate then crates = crates + 1 end end
     check(crates == 2 and heard("That's enough!") and player.gameState == 0, "two still lie there")
@@ -166,20 +196,31 @@ function love.load()
     -- ---------------------------------------------------------------- STRONGPOINTS
     begin("wehr", "points", 2)
     local Q = W.POINTS
-    check(#foes() == Q.start, Q.start .. " of them at the right one: " .. #foes())
-    put(Q[1][1], 300)
-    for _ = 1, 45 do put(Q[1][1], 300) frames(30) end
-    check(#foes() > Q.start or m.came > Q.start, "more come: " .. m.came .. " of " .. W.count(m))
+    local held, all = #foes(), W.count(m)
+    check(held == m.came and held >= 6 and held < all / 2 and m.points[1] == "ours" and m.points[2] == "theirs" and m.points[3] == "theirs",
+        held .. " of " .. all .. " in the middle and the right one")
+    for _ = 1, 60 do put(Q[1][1], 300) frames(5) end
+    check(m.attack == 0 and not m.next, "nobody attacks before all three are yours")
     kill()
-    local ours = m.ours
-    for _ = 1, 4 do kill() for i = 1, 6 do local d = T()[i] d.x, d.y, d.health, d.dead = Q[i <= 3 and 1 or 2][1], 330 + i * 10, 5000, 0 d.targetx, d.targety = d.x, d.y end frames(30) end
-    check(m.points[1] == "ours" and m.points[2] == "ours" and m.ours >= ours + 2, "two held: " .. m.ours .. " s")
-    m.ours = Q.need - 2
-    for _ = 1, 4 do if player.gameState == 0 then kill() frames(30) end end
-    over(4, "held long enough, won")
+    for k = 2, 3 do for _ = 1, 3 do put(Q[k][1], 300) frames(30) end end
+    check(m.points[2] == "ours" and m.points[3] == "ours" and heard("All three are ours"), "all three taken")
+    local guards = { 0, 0, 0 }
+    for _, d in ipairs(T()) do if d.faction == "allied" and d.gsGuardX and up(d) then for k = 1, 3 do if math.abs(d.gsGuardX - Q[k][1]) < 100 then guards[k] = guards[k] + 1 end end end end
+    check(guards[1] == 2 and guards[2] == 2 and guards[3] == 2, "two of ours in each: " .. table.concat(guards, " "))
+    -- the attacks, each beaten as soon as it is there
+    local attacks, came, one, two, s = 0, m.came, 0, 0, 0
+    for _ = 1, 400 do
+        if player.gameState ~= 0 then break end
+        put(Q[2][1], 300)
+        frames(30)
+        s = s + 1
+        if m.coming and m.coming.at == m.clock + Q.warn then if #m.coming.to == 1 then one = one + 1 else two = two + 1 end end
+        if #foes() >= 2 then attacks, came = attacks + 1, came + #foes() kill() end
+    end
+    check(attacks == Q.attacks[2] and one == 1 and two == attacks - 1 and came >= all - 1 and s >= 70, attacks .. " attacks, " .. one .. " at one trench, " .. two .. " at two, " .. came .. " of " .. all .. " men, " .. s .. " s of attacks alone")
+    over(4, "the last of them dead, won")
     begin("wehr", "points", 2)
-    m.theirs = Q.need - 1
-    m.points = { "theirs", "theirs", "theirs" }
+    m.attack, m.theirs, m.began = 1, Q.lost - 1, m.clock
     for _, d in ipairs(T()) do if d.faction == "allied" then d.x, d.targetx, d.gsGuardX = 700, 700, nil end end
     frames(60)
     over(5, "they hold two too long, lost")
@@ -201,6 +242,8 @@ function love.load()
         for _ = 1, 12 do if player.gameState == 0 then put(D[k][1] - 700, 300) frames(30) end end
         check(m.blown == k, "and is gone: " .. m.blown)
     end
+    check(heard("They heard that!") and m.later == 0, "each blast brought more of them")
+    for _ = 1, 20 do if player.gameState == 0 then put(3000, 300) kill() frames(30) end end
     over(4, "all three, won")
 
     -- ---------------------------------------------------------------- BRING IT THROUGH
@@ -214,15 +257,21 @@ function love.load()
     check(v.x - x0 < 40, "alone it stands: " .. math.floor(v.x - x0))
     for _ = 1, 20 do put(v.x + 100, 250) frames(30) end
     check(v.x - x0 > 400 and math.abs(v.y - 360) < 20, "with you it drives: " .. math.floor(v.x - x0) .. ", " .. math.floor(v.y))
+    -- the first barricade: it stands before it until a man clears it, and nobody clears it with an American about
+    for _ = 1, 60 do if v.x < E.blocks[1] - 260 then put(v.x + 100, 250) frames(30) kill() end end
+    for _ = 1, 8 do put(v.x + 100, 250) kill() frames(30) end
+    check(math.abs(v.x - E.blocks[1]) < 280 and not m.barriers[1].gone and heard("A roadblock!"), "it stands before the barricade: " .. math.floor(v.x))
     local parties = 0
     for _ = 1, 240 do
         if player.gameState ~= 0 then break end
-        put(v.x + 100, 250)
+        local at
+        for k, b in ipairs(m.barriers) do if not b.gone and not at and v.x > E.blocks[k] - 300 then at = E.blocks[k] end end
+        put(at or v.x + 100, at and 360 or 250)
         frames(30)
         if #foes() >= m.side then parties = parties + 1 end -- (a single one now and then is somebody else)
         kill()
     end
-    check(parties == 2 and m.party == 2 and heard("They are coming from the"), "two parties from the sides: " .. parties)
+    check(parties >= 1 and m.party == 2 and heard("They are coming from the"), "two parties from the sides, the first before the barricade: " .. parties)
     over(4, "through, won")
     begin("volks", "escort", 2)
     lorry().health = 0
@@ -239,6 +288,11 @@ function love.load()
     for _, d in ipairs(foes()) do if d.x > 6000 then behind = behind + 1 end end
     check(behind >= B.group - 1 and behind <= B.group, "four behind you, less one your friends may have shot: " .. behind)
     kill()
+    put(B.home - 200, 300)
+    frames(45)
+    check(player.gameState == 0 and m.stay < B.stay, "home without the stand halfway: not over, " .. m.stay)
+    for _ = 1, B.stay + 5 do if m.stay < B.stay then put(B.stop, 300) frames(30) kill() end end
+    check(m.stay == B.stay and heard("They are away"), "a minute at the sandbags: the wounded are away")
     put(B.home - 200, 300)
     T()[1].x, T()[1].targetx = 2000, 2000
     frames(45)
@@ -266,12 +320,60 @@ function love.load()
     end
     check(m.taken and n == later and waves == math.ceil(later / K.group), "taken; " .. n .. " of " .. later .. " come back in " .. waves .. " groups")
     over(4, "it stays yours, won")
+    -- the same with the game's alarm kit in the trench: whoever it calls comes from the end of the field, not from 92,000 px behind it
+    begin("wehr", "hold", 2)
+    put(K.x, 300)
+    local dead = 0
+    for _, d in ipairs(foes()) do
+        if dead < 3 then
+            dead = dead + 1
+            d.x, d.y, d.health, d.dead, d.state = K.x + 40, 300, 0, 1, "dead"
+        end
+    end
+    local before, man = #foes(), player.deployedTroops[1]
+    man.alarmKit, player.alarmSpam = 1, 0
+    deployAlarmKit(man)
+    local called, furthest = #foes() - before, 0
+    for _, d in ipairs(foes()) do furthest = math.max(furthest, d.x) end
+    check(called == 3 and furthest <= player.miniLine + 500 and player.endLine == 99999, "ALARM KIT: " .. called .. " Americans come, from " .. math.floor(furthest))
+    foes()[1].x, foes()[1].targetx = 100399, 3600 -- (one from anywhere else)
+    frames(60)
+    furthest = 0
+    for _, d in ipairs(foes()) do furthest = math.max(furthest, d.x) end
+    check(furthest <= player.miniLine + 500, "nobody stays out there: " .. math.floor(furthest))
+    for _ = 1, 200 do
+        if player.gameState ~= 0 then break end
+        put(K.x, 300)
+        frames(30)
+        kill()
+    end
+    over(4, "and with the kit it is won all the same")
+
+    -- ---------------------------------------------------------------- the older ones, longer since 2026-12-29
+    begin("ss", "command", 3)
+    check(m.later >= 3 and #foes() + m.later == W.count(m), "COMMAND POST: " .. #foes() .. " there, " .. m.later .. " later")
+    kill()
+    for _ = 1, 6 do put(m.tent, 350) frames(30) end
+    check(heard("they want it back") and m.later == 0 and player.gameState == 0, "in the tent: they want it back")
+    local back = 0
+    for _ = 1, 40 do if player.gameState == 0 then put(m.tent, 350) frames(30) back = math.max(back, #foes()) if m.clock % 4 == 0 then kill() end end end
+    check(back >= 2, back .. " came for it")
+    over(4, "held twice, won")
+    begin("wehr", "breakout", 2)
+    kill()
+    local groups, seenGap = 0, 0
+    for _, share in ipairs(W.ANSWERS.gap) do
+        for _ = 1, 13 do put(player.endLine * share + 100, 300) frames(30) seenGap = math.max(seenGap, #foes()) end
+        groups = groups + (m.answers == groups + 1 and 1 or 0)
+        kill()
+    end
+    check(groups == 2 and m.later == 0 and seenGap >= 1 and heard("closing the gap"), "BREAKOUT: the gap closed twice, " .. groups .. ", " .. seenGap)
 
     -- the card, co-op, the save
-    for _, kind in ipairs({ "raid", "points", "demo", "escort", "fallback", "hold" }) do
+    for _, kind in ipairs({ "breakout", "command", "drop", "pilot", "houses", "relief", "guns", "raid", "points", "demo", "escort", "fallback", "hold" }) do
         local offer = W.offer(kind, { front = 60 })
         check(#W.TYPES[kind].what < 130 and #P.rows(offer) == 4 and G.coopWar.cleanOffer(offer).type == kind and G.coopWar.mission(kind), kind .. ": on the card, and in co-op")
-        begin("wehr", kind, 2)
+        begin(kind == "drop" and "fj" or kind == "pilot" and "luft" or "wehr", kind, 2)
         frames(60)
         check(ProfileStore.save("saveMNB3.lua", player), kind .. ": saved in the middle of it")
         player = ProfileStore.load("saveMNB3.lua")

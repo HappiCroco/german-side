@@ -27,22 +27,103 @@ local SLOT = "saveMNB3.lua"
 -- and how many degrees beside the way its group or branch goes. (Wider since 2026-12-27, with a fifth step in every group: "open up
 -- the space so that there's more space between the perks for the player to read". The fifth is the group's tip, straight on, and what
 -- goes on from the group goes on from it: set to the side it left the lines crossing, "that looks a bit ugly".)
-Doc.CIRCLE, Doc.RING = 830, 1490 -- where the one ends, and the other
-local GROUP = { { 215, 0 }, { 420, -12 }, { 420, 12 }, { 585, 0 }, { 755, 0 } }
-local BRANCH = { { 965, -9 }, { 965, 9 }, { 1120, -14 }, { 1120, 0 }, { 1120, 14 }, { 1270, 0 }, { 1395, -9 }, { 1395, 9 } }
-local BRIDGE = 1100
+-- Until 2026-12-29 that is where they stood, two perfect rings. Owner: "since it's symmetrical, whenever I want to add one perk, I need to add 300 more";
+-- of three mock-ups they took the roads: "basically the old version, but not structured in a way that I have to worry about symmetry". So a step's place is
+-- a pair of numbers in script_doctrinePlaces.lua, written by tools/doctrineMap; one that has none yet gets the nearest free spot. Every road there was
+-- is still there (nobody's save loses a step), and goes outwards. What stands here is only where the tool begins, and the shape of a topic.
+-- (Since the evening of that day it is more than a beginning: the tool leaves a step there unless something is in its way. Moved about freely they were "really
+-- confusing ... some of the positioning is fine, the others are really odd".)
+local GROUP = { { 235, 0 }, { 470, -11.25 }, { 470, 11.25 }, { 690, 0 }, { 890, 0 } }
+local BRANCH = { { 1120, -10 }, { 1120, 10 }, { 1245, -20 }, { 1245, 0 }, { 1245, 20 }, { 1370, 0 }, { 1490, -9 }, { 1490, 9 } }
+local BRIDGE = 1190
 local function spot(degrees, d) return math.cos(math.rad(degrees)) * d, math.sin(math.rad(degrees)) * d end
+-- the room a step takes with its name, from its middle: half as wide, up, down
+function Doc.room(n) return math.max(58, #n.name * 5.4 + 8), 46, 74 end
+local function meets(ax, ay, aw, au, ad, bx, by, bw, bu, bd) return math.abs(ax - bx) < aw + bw and ay - au < by + bd and by - bu < ay + ad end
+-- how near a point is to a road
+local function beside(x, y, a, b)
+    local dx, dy = b.x - a.x, b.y - a.y
+    local t = math.max(0, math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / math.max(1, dx * dx + dy * dy)))
+    return math.sqrt((a.x + dx * t - x) ^ 2 + (a.y + dy * t - y) ^ 2)
+end
+Doc.beside = beside
+-- the way of a road, x, y, x, y...: straight, and between two steps of a unit's own round the middle, along its ring (until 2026-12-29 every road had some
+-- bend of its own; the owner: "some of the paths and curves is pretty odd")
+function Doc.road(a, b)
+    local ra, rb = math.sqrt(a.x ^ 2 + a.y ^ 2), math.sqrt(b.x ^ 2 + b.y ^ 2)
+    if not (a.own and b.own) or ra < 1 or rb < 1 then return { a.x, a.y, b.x, b.y } end
+    local from = math.atan2(a.y, a.x)
+    local turn = (math.atan2(b.y, b.x) - from + math.pi) % (2 * math.pi) - math.pi
+    local points = {}
+    for k = 0, 10 do
+        local t = k / 10
+        local r, w = ra + (rb - ra) * t, from + turn * t
+        points[#points + 1], points[#points + 2] = math.cos(w) * r, math.sin(w) * r
+    end
+    return points
+end
+-- Everybody's steps stand in a green circle, a unit's own in the red ring round it (owner, 2026-12-29, about the first roads, which had neither: "it misses out
+-- on the green and red circle benefits"). The two touch: the gap they like is the room between the steps on either side of the edge, not a strip of bare map
+-- ("the green and red circles would still touch each other. So the green circle would be bigger"). The ring is as wide as it has to be (map.outer).
+Doc.CIRCLE = 1000
+-- how many px something so big sticks out of the ground it belongs on
+function Doc.astray(own, x, y, w, up, down)
+    if own then
+        local nx, ny = math.max(0, math.abs(x) - w), y > up and y - up or y < -down and -(y + down) or 0
+        return math.max(0, Doc.CIRCLE + 14 - math.sqrt(nx * nx + ny * ny))
+    end
+    return math.max(0, math.sqrt((math.abs(x) + w) ^ 2 + math.max(math.abs(y - up), math.abs(y + down)) ^ 2) - Doc.CIRCLE + 8)
+end
+-- the free spot nearest to x, y for something so big: on no step, no name, and rather beside a road than on it. own: on whose ground; outer: not past it
+local function freeSpot(map, x, y, w, up, down, taken, reach, own, outer)
+    local bx, by, best = x, y, nil
+    for ring = 0, reach or 14 do
+        for k = 0, math.max(0, ring * 8 - 1) do
+            local a = 2 * math.pi * k / math.max(1, ring * 8) + 0.4
+            local px, py = x + math.cos(a) * ring * 32, y + math.sin(a) * ring * 32
+            local bad = ring * 32
+            if own ~= nil then
+                local off = Doc.astray(own, px, py, w, up, down)
+                if outer then off = off + math.max(0, math.sqrt((math.abs(px) + w) ^ 2 + math.max(math.abs(py - up), math.abs(py + down)) ^ 2) - outer) end
+                if off > 0 then bad = bad + 3000 + off * 30 end
+            end
+            for _, n in ipairs(map.nodes) do
+                if n.x then
+                    local nw, nu, nd = Doc.room(n)
+                    if meets(px, py, w, up, down, n.x, n.y, nw, nu, nd) then bad = bad + 5000 end
+                end
+            end
+            for _, t in ipairs(taken or {}) do if meets(px, py, w, up, down, t[1], t[2], t[3], t[4], t[5]) then bad = bad + 5000 end end
+            for _, n in ipairs(map.nodes) do for _, f in ipairs(n.from) do
+                if n.x and f.x then for _, off in ipairs({ -0.9, -0.45, 0, 0.45, 0.9 }) do if beside(px + w * off, py + (down - up) / 2, n, f) < (up + down) / 2 + 6 then bad = bad + 260 end end end
+            end end
+            if not best or bad < best then bx, by, best = px, py, bad end
+        end
+        if best < ring * 32 then break end
+    end
+    return bx, by
+end
+Doc.freeSpot = freeSpot
+
 local maps = {}
+Doc.maps = maps -- (the tests, tools/doctrineMap)
 function Doc.map(id)
     if maps[id] then return maps[id] end
     local unit
     for _, u in ipairs(M.UNITS) do if u.id == id then unit = u end end
     if not unit then return id ~= "wehr" and Doc.map("wehr") or nil end
-    local map = { unit = unit, nodes = {}, byName = {}, regions = {}, groups = {}, branch = {}, group = {}, total = 0 }
+    local map = { unit = unit, nodes = {}, byName = {}, regions = {}, groups = {}, branch = {}, group = {}, pairs = {}, total = 0 }
+    local names, homeless = {}, {} -- (steps that say themselves what they grow out of, lead to or once grew out of; those with no place yet)
+    local places = Doc.noPlaces and {} or M.PLACES or {}
     local function put(step, cost, at, d, own, built)
         local n = { name = step[1], kind = step[2], does = step[3], icon = step[4], team = M.helps(id, step[1], own), uses = step.uses, cost = step.cost or cost,
             from = {}, own = own, built = built } -- (own: only this unit's, the page shows which are which)
-        n.x, n.y = spot(at, d)
+        local place = (places[own and id or "everybody"] or {})[n.name]
+        if place then n.x, n.y = place[1], place[2]
+        elseif d and (Doc.noPlaces or step == nil or n.kind == "trait") then n.x, n.y = spot(at, d)
+        else homeless[#homeless + 1] = n end
+        if step.from or step.to or step.was or step.cut then names[#names + 1] = { n, step } end
+        n.joins = step.to ~= nil or step.from ~= nil
         map.nodes[#map.nodes + 1], map.byName[n.name] = n, n
         map.total = map.total + n.cost
         return n
@@ -54,8 +135,12 @@ function Doc.map(id)
         local n = {}
         for i, p in ipairs(GROUP) do n[i] = put(gr[i], M.COST.group[i], gr.at + p[2], p[1], false, M.BUILT.generic) end
         grow(n[1], map.root) grow(n[2], n[1]) grow(n[3], n[1]) grow(n[4], n[2], n[3]) grow(n[5], n[4])
+        for i = 6, #gr do -- (as many as there are)
+            n[i] = put(gr[i], 3, gr.at, nil, false, M.BUILT.generic)
+            if not gr[i].from then grow(n[i], n[i - 1]) end
+        end
         group[gr.at] = n
-        map.groups[#map.groups + 1] = { gr.name, spot(gr.at, gr.at == 90 and 520 or 490) } -- (90: under the names of the two)
+        map.groups[#map.groups + 1] = { gr.name, steps = n }
     end
     for b, at in ipairs({ 180, 270, 0, 90 }) do
         local br, n = unit[b], {}
@@ -63,18 +148,78 @@ function Doc.map(id)
         grow(n[1], group[at][2], group[at][5]) grow(n[2], group[at][3], group[at][5])
         grow(n[3], n[1]) grow(n[4], n[1], n[2]) grow(n[5], n[2]) grow(n[6], n[3], n[4], n[5]) grow(n[7], n[6]) grow(n[8], n[6])
         n[7].other, n[8].other, n[7].last, n[8].last = n[8], n[7], true, true
+        map.pairs[#map.pairs + 1] = { n[7], n[8] }
+        for i = 9, #br - 1 do
+            n[i] = put(br[i + 1], 4, at, nil, true, built)
+            if not br[i + 1].from then grow(n[i], n[i == 9 and 6 or i - 1]) end
+        end
         map.branch[at] = n
-        local side = at % 180 == 0 -- (its name stands beside it: over the two at the sides, right of the other two)
-        map.regions[#map.regions + 1] = { br[1], spot(at + ((at == 0 or at == 90) and -1 or 1) * (side and 24 or 37), side and 1060 or 1010) }
+        map.regions[#map.regions + 1] = { br[1], steps = n }
     end
     for i, at in ipairs({ 225, 315, 45, 135 }) do
         local n = put(unit[4 + i], M.COST.bridge, at, BRIDGE, true, built)
         grow(n, group[at][5], map.branch[(at - 45) % 360][5], map.branch[(at + 45) % 360][3])
     end
+    local two = map.branch[180][2]
+    two.was = { map.byName["FULL POCKETS"] } -- (it grew out of that until FIRST AID KIT took its place)
+    for _, e in ipairs(names) do
+        local n, step = e[1], e[2]
+        local function named(list, fn)
+            for _, name in ipairs(list or {}) do
+                local o = map.byName[name]
+                if o then fn(o) else print("[germanSide] doctrine: " .. n.name .. " is joined to " .. name .. ", which " .. id .. " doesn't have") end
+            end
+        end
+        named(step.from, function(o) grow(n, o) end)
+        named(step.to, function(o) grow(o, n) n.to = n.to or {} n.to[#n.to + 1] = o end)
+        named(step.cut, function(o) for i = #n.from, 1, -1 do if n.from[i] == o then table.remove(n.from, i) end end end)
+        named(step.was, function(o) n.was = n.was or {} n.was[#n.was + 1] = o end)
+    end
+    -- a step without a place: beside what it grows out of, further out; or between that and what it leads to
+    for _, n in ipairs(homeless) do
+        local x, y, k = 0, 0, 0
+        for _, list in ipairs({ n.from, n.to or {} }) do for _, f in ipairs(list) do if f.x then x, y, k = x + f.x, y + f.y, k + 1 end end end
+        x, y = x / math.max(1, k), y / math.max(1, k)
+        local far = math.max(1, math.sqrt(x * x + y * y))
+        local w, up, down = Doc.room(n)
+        local out = far + (n.to and 0 or 140)
+        if n.own then out = math.max(out, Doc.CIRCLE + 110) end
+        n.x, n.y = freeSpot(map, x / far * out, y / far * out, w, up, down, nil, 24, n.own == true)
+    end
+    map.outer = Doc.CIRCLE + 200
+    for _, n in ipairs(map.nodes) do
+        local w, up, down = Doc.room(n)
+        map.outer = math.max(map.outer, 30 + math.sqrt((math.abs(n.x) + w * 0.8) ^ 2 + math.max(math.abs(n.y - up), math.abs(n.y + down)) ^ 2))
+    end
+    -- how far it goes, and where the names of its topics stand: near their middle, on nothing else
+    map.box = { -map.outer, -map.outer, map.outer, map.outer }
+    local taken = {}
+    for i, p in ipairs(map.pairs) do taken[i] = { (p[1].x + p[2].x) / 2, (p[1].y + p[2].y) / 2, 32, 32, 32 } end -- (the word OR)
+    local function title(t, w, up, down, own)
+        local x, y = 0, 0
+        for _, n in ipairs(t.steps) do x, y = x + n.x / #t.steps, y + n.y / #t.steps end
+        t[2], t[3] = freeSpot(map, x, y, w, up, down, taken, 24, own, own and map.outer or nil)
+        taken[#taken + 1] = { t[2], t[3], w, up, down }
+    end
+    for _, t in ipairs(map.regions) do -- (and, for all of the map on one screen, where the words are twice as big beside it: outside of everything)
+        title(t, math.max(#t[1] * 13 + 10, 140), 62, 26, true)
+        local x, y = 0, 0
+        for _, n in ipairs(t.steps) do x, y = x + n.x, y + n.y end
+        local a = math.atan2(y, x)
+        if math.abs(math.sin(a)) > 0.7 then a = t[3] < 0 and math.rad(-138) or math.rad(138) end -- (one at the top or the bottom: at its left, there is no room over or under it on the screen)
+        t[4], t[5] = math.cos(a) * (map.outer + 90) + (math.cos(a) < 0 and -1 or 1) * #t[1] * 25, math.sin(a) * (map.outer + 90)
+    end
+    for _, t in ipairs(map.groups) do title(t, #t[1] * 5.5 + 6, 14, 14, false) end
     maps[id] = map
     return map
 end
 function Doc.mapOf(p) return Doc.map(W.unitOf(p).id) end
+-- whether a learned step hangs on what is reached: by its roads, or by one it had when it was learned (was: nobody loses a step because the map changed)
+function Doc.holds(n, reached)
+    for _, f in ipairs(n.from) do if reached[f] then return true end end
+    for _, f in ipairs(n.was or {}) do if reached[f] then return true end end
+    return false
+end
 
 -- ---------------------------------------------------------------- the points
 -- all that can be learned on a map: of the last two of a branch, one
@@ -218,7 +363,7 @@ function Doc.kept(n)
     reached[map.root] = true
     for _ = 1, #map.nodes do -- (what is still held together without it)
         for _, m in ipairs(map.nodes) do
-            if m ~= n and has(player, m) then for _, f in ipairs(m.from) do if reached[f] then reached[m] = true end end end
+            if m ~= n and has(player, m) and Doc.holds(m, reached) then reached[m] = true end
         end
     end
     for _, m in ipairs(map.nodes) do if m ~= n and has(player, m) and not reached[m] then return m.name .. " grows out of it" end end
@@ -231,7 +376,7 @@ function Doc.giveBack(name)
     local why = Doc.kept(n)
     if why then return false, why end
     player.gsWar.doctrine.has[name] = nil
-    if W.on() and not W.wait() or not W.on() and not G.coopWar.wait(player, true) then -- (the day)
+    if W.on() and not W.wait(1) or not W.on() and not G.coopWar.wait(player, true) then -- (the day)
         player.gsWar.doctrine.has[name] = true
         return false, "Not now"
     end
@@ -257,7 +402,7 @@ function Doc.reset()
     if why then return false, why end
     local was = book.has
     book.has = {}
-    if W.on() and not W.wait() or not W.on() and not G.coopWar.wait(player, true) then -- (the day)
+    if W.on() and not W.wait(1) or not W.on() and not G.coopWar.wait(player, true) then -- (the day)
         player.gsWar.doctrine.has = was
         return false, "Not now"
     end
@@ -610,8 +755,17 @@ local function pockets(m, knows)
     end
 end
 
+-- HARD LESSON: a hole for each of them where he stands, once; who comes by parachute digs when all are down (m.air; in co-op the drop is the mission's)
+local function lesson(m)
+    local mission = player.gsSpecial
+    if m.air or type(mission) == "table" and mission.air then return end
+    m.digs = nil
+    for _, d in ipairs(standing()) do createShellScrape(d.x, d.y) end
+end
+
 function Doc.second(m)
     m.used = type(m.used) == "table" and m.used or {}
+    if m.digs then lesson(m) end
     local rapid = m.rapid and player.missionTime < m.rapid
     if not rapid then m.rapid = nil end
     for _, fn in ipairs(hooks.second) do fn(m) end
@@ -629,18 +783,7 @@ function Doc.second(m)
     end
 end
 
--- hands `field` to so many men who don't carry one, first to those with free hands (a right click uses up a man's things in the game's own
--- order: main.lua ~7433); `skip`: not to them
-local CARRIED = { "lootFaust", "molotov", "medicBag", "lootFrag" }
-local function hand(men, field, count, skip)
-    for pass = 1, 2 do
-        for i = #men, 1, -1 do
-            local d, free = men[i], true
-            for _, k in ipairs(CARRIED) do if (tonumber(d[k]) or 0) > 0 then free = false end end
-            if count > 0 and (tonumber(d[field]) or 0) <= 0 and not skip[d.spec] and (free or pass == 2) then d[field], count = 1, count - 1 end
-        end
-    end
-end
+-- (what they bring to use lies in front of them, W.layOut in script_war.lua; as many as nobody carries already)
 function Doc.start(m)
     m.used, m.rapid, m.scouted = {}, nil, nil
     local men = standing()
@@ -650,15 +793,17 @@ function Doc.start(m)
         return n
     end
     if W.knows("PANZERFAUST") then
-        local have, takes = carry("lootFaust"), nil
-        for _, d in ipairs(men) do if not takes and d.spec ~= "gunner" and d.spec ~= "sniper" then takes = d end end
-        -- (everybody has one: only the units that are given them for each mission, or they would pile up)
-        if takes and (have == 0 or have == #men and W.unitOf().faust) then takes.lootFaust = (tonumber(takes.lootFaust) or 0) + 1 end
+        local have = carry("lootFaust")
+        -- (everybody has one: one more only for the units that are given them for each mission)
+        if #men > 0 and (have == 0 or have == #men and W.unitOf().faust) then W.layOut({ "panzerFaust" }, men, m) end
     end
     for _, fn in ipairs(hooks.start) do fn(m) end
-    if W.knows("STICK GRENADES") then hand(men, "lootFrag", 3 - carry("lootFrag"), { medic = true }) end
-    if W.knows("FIRST AID KIT") then hand(men, "medicBag", 1 - carry("medicBag"), { medic = true, gunner = true }) end
+    if W.knows("STICK GRENADES") then W.layOut(W.copies("frag", 3 - carry("lootFrag")), men, m) end
+    if W.knows("ANTI-TANK GRENADE") then W.layOut(W.copies("atGrenade", 2 - carry("atGrenade")), men, m) end
+    if W.knows("FIRST AID KIT") then W.layOut(W.copies("medKit", 1 - carry("medicBag")), men, m) end
     if W.knows("FIELD POST") then parcel(m) end
+    local last = player.gsWar.last
+    m.digs = W.knows("HARD LESSON") and type(last) == "table" and last.won == false or nil
     Doc.second(m)
 end
 

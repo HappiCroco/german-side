@@ -39,11 +39,61 @@ has one **main force** now, named on its card (`script_warForces.lua` `W.MAIN`, 
 | Scouts | Jäger | 5% | 6% | 8% | 9% | 10% | Fast, some always come from behind |
 | Frenchies | Volkssturm | 10% | 8% | 3% | 0% | 0% | Half more men, half the health; only in France (Replacements elsewhere) |
 
+**Three more since 2026-12-29** (the owner: "make more regiments ... Maybe even bring on the British and the fucking Canadians"; `script_warAllies.lua`, looks in
+`script_allyLooks.lua`; the odds of all ten are there now, `W.FORCE.main`: the 29th's went down to 36, 30, 26, 24, 20%). A Highland regiment with a piper was the fourth for a day; the owner had it
+taken out:
+
+| Main force | Day 1-9 | 10-19 | 20-34 | 35-59 | 60+ | What it does | Drives in with it |
+|---|---|---|---|---|---|---|---|
+| British | 8% | 9% | 10% | 10% | 11% | Smoke in front of them every 55 s, hard to pin | Stuart, from day 20 a Sherman Firefly |
+| Canadians | 6% | 7% | 8% | 9% | 10% | The nearest five charge every minute | |
+| 2nd Armored | 2% | 4% | 6% | 9% | 9% | Few men, submachine guns | A half-track with 4 of them, from day 20 a Sherman too |
+
+New vehicles for anybody late in the war: Stuart, half-track, M16 (four .50s), Firefly. Test: `tests/alliesGame`; pictures: tests/screens.lua STEPS=allies, `SET=regiments
+lovec tools/elitePreview`. To try one: `germanSide.war.try(3, "canadian")`. Not done: British voices.
+
 - A few Rangers or gunners can still be mixed into any of them. MPs guard HQs and bunkers. Commandos stay battle condition 56.
 - The Air Corps (the Luftwaffe's twin) has no mission yet. The owner's idea: a bomber is down, its crew holds out at the wreck, Americans come for them.
 - The nine missions of 2026-12-28 had been left off the lists for extra vehicles, drops and Scouts; they are on them now where it fits.
 - **Berlin** is four blitzes, one after the other: 29th, Big Red One, Rangers, then Airborne with Rangers, gunners and two Shermans (`script_warBerlin.lua`).
 - To try one: `germanSide.war.try(3, "airborne")` on the missions page. Test: `tests/forcesGame`; how hard: `MAIN=ranger PLAY=1 lovec tests/fieldsGame`.
+
+## 0b. Consequences and co-op (2026-12-29, released in 0.30.0 with Co-op 1.21.0, not played by the owner before)
+
+The owner: "I want to make sure that actions has consequence", and for co-op "extra units, extra vehicles, extra things". Alone and in co-op alike:
+
+| What | Before | Now | Where |
+|---|---|---|---|
+| A command ability given back | 1 day | 5 days and their ground | `G.abilityBack.DAYS` |
+| ASK FOR OTHERS | 1 day | 1, 2 or 3 days (50, 35, 15%); a drill for each, in co-op too | `W.ASK` |
+| A doctrine step given back, RESET ALL STEPS | 1 day | the same | `Doc.giveBack` |
+| NO HURRY (Jäger) | free, and 3 XP a press | free, and no XP | `script_warPages.lua` |
+| Wins in a row | nothing | from the 3rd on, each: +1 skill, +2 health; every second one a man more; 6 steps at most. One lost: back to 0 | `W.STREAK` |
+
+By how many players there are in a co-op battle (`W.TEAM`, `script_warLong.lua`). **No crowds** (the owner: "avoid massive infantry spam ... harder, but not
+too hard ... more exciting"): 15% more men for each player past the first, at most 34 with two and 40 with three (`C.MORE`, `C.MOST`). Each is better by 5 skill
+and 8 health a player, and tougher still when the ceiling cut some. A few Rangers or gunners always, and a drop or Scouts always where they fit. Fewer of
+the computer's Germans beside you.
+
+| Players (three at most) | 1 | 2 | 3 |
+|---|---|---|---|
+| More American vehicles, from day 1 | 0 | 1 | 2 |
+| Tanks of our own where you go forward | 0 | 1 | 2 |
+
+- 15% more for each player past the first: Rangers, gunners, an officer, a drop, Scouts behind you.
+- The groups that attack a place you hold are one man bigger for each of them (`W.groupSize`).
+- Escort and the units' own missions have no extra vehicles. The Paradrop neither.
+
+**Every mission 4 to 6 minutes** (the owner, the same day: "4 to 5 minutes. Maybe even 6"), longer by more to do, never by waiting. Part of the card's
+Americans is held back and comes as the answer to what you do, always said ten seconds before with its side (`W.F.keepBack`, `W.F.party`, `m.later`):
+Silence the Guns (for each gun, then finish them), Demolition (after each blast), Surrounded (a second attack, from behind), Breakout (they close the gap
+twice), Command Post (they want the tent back), Paradrop (two more lots), Downed Pilot (the way home cut twice). Escort has two barricades to clear.
+Left as they were: Tank Hunt and Berlin (the owner likes them), Rearguard, Blitz, Counterattack, Bunker Line, Ambush, Roadblock, Take and Hold, House to House.
+To time one: `TOUGH=1 PLAY=1 LEVEL=2 N=1 KINDS=demo lovec tests/fields2Game` (or tests/fieldsGame): a squad that can't fall and never stops to think, so a
+player takes longer. It stacks six men in one place: House to House can stall for it (the game takes 5 off a man's close combat for each one near).
+
+Three missions changed shape before that: Strongpoints (take three trenches, then keep them through 2 to 4 attacks), Supply Raid (the road home is cut, one man for
+each crate; what is in the crates lies there to be used), Falling Back (a minute's stand halfway).
 
 ## 1. Units: how often a mission has them
 

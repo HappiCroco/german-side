@@ -73,7 +73,7 @@ G.CONDITIONS = {
     { "ARTILLERY DUEL", "Our howitzers and theirs are fighting over your heads. Let's hope ours are better." },
     { "BAZOOKA TEAMS", "Bazooka teams are hiding here. Every shot of a tank of ours has a 2% chance of bringing one out." },
     { "KETTENKRAD", "Supply works today, nobody knows why. Every American killed has a 3% chance of bringing a Kettenkrad with supplies." },
-    { "ONE SHOT EACH", "A truck full of Panzerfausts broke down behind us. Every one of your men gets one." },
+    { "ONE SHOT EACH", "A truck full of Panzerfausts broke down behind us. One for each of your men lies in front of them." },
     { "RADIO SILENCE", "No briefing, no explanation. The other two conditions are unknown." },
     { "THE GOLDEN PHEASANT", "A Party official wants a photo at the front. He stays with you and can't shoot. If something happens to him, nobody will ask questions." },
     { "LIGHT GUNS", "Small American anti-tank guns are hidden in this sector, and they are hard to spot." },
@@ -163,7 +163,7 @@ function W.gifts(m, friend, at)
     if checkBc(66) then some(4, "wehr") end
     if checkBc(68) then spawnChurchill() end -- (your Tiger, script_vehicles.lua)
     if checkBc(61) then
-        for i = 1, 6 do player.deployedTroops[i].lootFaust = 1 end
+        W.layOut(W.copies("panzerFaust", 6), nil, m) -- (on the ground, to be taken: script_war.lua)
     end
     if checkBc(63) then
         some(1, "wehr")

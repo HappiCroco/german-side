@@ -165,7 +165,8 @@ function C.doctrineSheet(p)
     if not G.inGermanCampaign(p) or not book then return nil end
     local has = {}
     for _, n in ipairs(Doc.mapOf(p).nodes) do if n.kind ~= "trait" and book.has[n.name] then has[#has + 1] = n.name end end
-    return { unit = W.unitOf(p).id, earned = book.earned, men = book.men, has = has, day = war.day, front = war.front, flags = flags(war) }
+    return { unit = W.unitOf(p).id, earned = book.earned, men = book.men, has = has, day = war.day, front = war.front, flags = flags(war),
+        beaten = type(war.last) == "table" and war.last.won == false or nil } -- (his last mission lost: HARD LESSON)
 end
 -- one from the network: only steps that hold together and that his points pay for (nothing at all if they don't)
 function C.cleanDoctrine(t)
@@ -174,21 +175,20 @@ function C.cleanDoctrine(t)
     local map, named, has, spent = Doc.map(t.unit), {}, {}, 0
     local day = whole(t.day, 1, 99999)
     local earned = whole(t.earned, 0, Doc.most({ day = day }, 13)) -- (the most any rank allows)
-    for i, name in ipairs(type(t.has) == "table" and t.has or {}) do if i <= 80 and type(name) == "string" then named[name] = true end end
+    for i, name in ipairs(type(t.has) == "table" and t.has or {}) do if i <= 200 and type(name) == "string" then named[name] = true end end
     local reached = { [map.root] = true }
     for _ = 1, #map.nodes do
         local more = false
         for _, n in ipairs(map.nodes) do
             if not reached[n] and named[n.name] and n.built and not (n.other and reached[n.other]) then
-                for _, f in ipairs(n.from) do
-                    if reached[f] and not reached[n] then reached[n], has[n.name], spent, more = true, true, spent + n.cost, true end
-                end
+                if Doc.holds(n, reached) then reached[n], has[n.name], spent, more = true, true, spent + n.cost, true end
             end
         end
         if not more then break end
     end
     if spent > earned then has, spent = {}, 0 end
-    return { unit = t.unit, earned = earned, men = whole(t.men, 0, 1e5), has = has, spent = spent, day = day, front = whole(t.front, 5, W.END - 1), flags = flags(t.flags) }
+    return { unit = t.unit, earned = earned, men = whole(t.men, 0, 1e5), has = has, spent = spent, day = day, front = whole(t.front, 5, W.END - 1), flags = flags(t.flags),
+        beaten = t.beaten == true or nil }
 end
 
 -- ---------------------------------------------------------------- a battle begins
@@ -209,6 +209,7 @@ local function join(seat)
     if not d then return nil end
     local war = copy(d.flags)
     war.doctrine, war.day, war.front = { earned = d.earned, has = copy(d.has), men = d.men, raised = true }, d.day, d.front
+    war.last = { won = not d.beaten, front = d.front }
     player.gsSeats[tostring(seat)] = { who = c.personIn and c.personIn(seat) or nil, unit = d.unit, war = war, m = {} }
     return player.gsSeats[tostring(seat)]
 end
@@ -226,7 +227,7 @@ function Co.begin(m)
             end)
         end
     end
-    if n > 0 then m.us = math.max(4, m.us + math.floor(answers / n + 0.5) - less) end
+    if n > 0 then m.us = math.min(C.most(m), math.max(4, m.us + math.floor(answers / n + 0.5) - less)) end
 end
 function Co.start() Co.turns(function(own) Doc.start(own) end) end
 
@@ -357,6 +358,7 @@ function Co.apply(war, won, o)
     local move = tonumber(o.move) or 0
     war.last = { won = won, front = war.front }
     war.front, war.day = math.max(5, war.front + math.max(-60, math.min(60, math.floor(move)))), war.day + 1
+    W.streak(war, won)
     war.mission, war.offers = nil, nil
     if war.front >= W.END then war.front, war.over = W.END - 1, true end
     local kept = flags(o.flags)

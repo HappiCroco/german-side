@@ -579,13 +579,20 @@ local function armband(kit)
 end
 
 -- look: { kit, tag, name }; change(kit) draws on it. kit.room: px more frame round every pose, for gear that sticks out;
--- kit.firingBody: what is on his back in the four mortar poses, where the tube stands before him
-function G.jobLook(look, change)
-    local kit = kits.copy(kits.allied)
+-- kit.firingBody: what is on his back in the four mortar poses, where the tube stands before him. base: the kit it is drawn on, else the plain 29th
+G.lookParts = { kit = alliedKit, kits = kits, band = band, curve = curve, mesh = mesh, pocket = canvasPocket, m1 = m1, ink = ink, ivory = ivory } -- (script_allyLooks.lua)
+function G.jobLook(look, change, base)
+    local kit = base or kits.copy(kits.allied)
     kit.name, kit._handImages = look.kit, nil
     change(kit)
     register(kit, false, look.tag, look.name)
-    if not (kit.room or kit.firingBody) then return end
+    if kit.deadRoom then -- (px more round the man who lies dead, for a hat; his middle stays where it was)
+        poses["dead@" .. kit.name] = { dead = true, size = { 94 + kit.deadRoom, 123 + kit.deadRoom } }
+        kit.dead.dy = 4 + kit.deadRoom / 2
+    end
+    if kit.room or kit.firingBody then G.lookParts.widen(kit) end
+end
+function G.lookParts.widen(kit)
     for _, state in ipairs(poses.ORDER) do
         local pose = poses.get(state, kit.name)
         if pose and not pose.dead then
@@ -593,6 +600,7 @@ function G.jobLook(look, change)
             for k, v in pairs(pose) do own[k] = v end
             own.size = { size[1] + room, size[2] + room }
             if kit.firingBody and state:match("^mortar%d") then own.bodyParts = { [kit.name] = kit.firingBody } end
+            if kit.poseBody then own.bodyParts = { [kit.name] = kit.poseBody(state, pose) } end -- (gear that looks different in every pose)
             poses[state .. "@" .. kit.name] = own
         end
     end
@@ -608,6 +616,14 @@ if kits.commando and G.COMMANDO then
     local commando = kits.copy(kits.commando)
     commando.name = G.COMMANDO.kit
     register(commando, false, G.COMMANDO.tag, G.COMMANDO.name)
+end
+-- a few px more round every pose of these: a pack, a hand or an elbow was cut off at the edge in some (seen 2026-12-29)
+for _, name in ipairs({ "usRanger", "us29th", "usBigRedOne", "usMP", "usReplacement", "usScout", "usAirCorps", "usOfficer", "usIntel", "usCommando" }) do
+    local kit = kits[name]
+    if kit and not kit.room then
+        kit.room = 24
+        G.lookParts.widen(kit)
+    end
 end
 
 -- YOUR PIONEERS (owner, 2026-12-25: "the pioneer style that the game added ... we were just going to make our own",
@@ -847,6 +863,7 @@ local deadDetails = {
     end,
 }
 
+if G.lookParts then G.lookParts.dead = deadDetails end
 local function deadArt(kit, pose, draw)
     local height = pose and pose.size and pose.size[2] or 116
     lg.push("all")

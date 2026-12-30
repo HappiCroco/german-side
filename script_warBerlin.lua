@@ -7,7 +7,7 @@
 --    new commander and new men, and keeps its ribbons (script_war.lua W.again).
 -- 2. Ärmelband Berlin: the tier of an ability on offer is rolled with a ten-sided die, 9 and 10 raise it; +1, +2, +3.
 -- 3. The cuff titles the war had left without an effect: Festung Brest, Aachen, Ardennen. New ones: Magdeburg, Elbe.
--- 4. The Career page: a click on an ability gives it back for a day, and three others are offered.
+-- 4. The Career page: a click on an ability gives it back for five days (G.abilityBack.DAYS), and three others are offered.
 -- The ribbons themselves: script_warRibbons.lua; who gets them: script_warHonours.lua. Loaded last: it wraps what the units'
 -- doctrines did to a day's end.
 -- =========================================================
@@ -158,7 +158,9 @@ local function breathe(m)
     for i = 1, B.comrades do W.friend(m.friend, 900 + randNbr(120), 60 + i * 100) end -- (close behind the trench: from the edge of the field they needed half a minute)
     local fausts = m.act == #B.blitzes - 1
     if fausts then
-        for _, d in ipairs(squad) do if d.dead ~= 1 and (tonumber(d.health) or 0) > 10 and (tonumber(d.lootFaust) or 0) == 0 then d.lootFaust = 1 end end
+        local n = 0
+        for _, d in ipairs(squad) do if d.dead ~= 1 and (tonumber(d.health) or 0) > 10 and (tonumber(d.lootFaust) or 0) == 0 then n = n + 1 end end
+        W.layOut(W.copies("panzerFaust", n), squad, m)
     end
     anounceStuff(B.rest .. " seconds! " .. B.comrades .. " more men are coming up" .. (fausts and ", with Panzerfausts" or ""))
 end
@@ -193,7 +195,7 @@ function W.blitz(m, all, fighting)
         end
     end
     if m.clock < m.nextSurge then return 0 end
-    local n = math.min(B.surge, m.actMen - m.actCame)
+    local n = math.min(W.groupSize(m, B.surge), m.actMen - m.actCame)
     m.actCame, m.came, m.nextSurge = m.actCame + n, (m.came or 0) + n, m.clock + B.every
     if m.act == #B.blitzes and m.actCame >= m.actMen then m.lastWave = m.waves + 1 end
     return n
@@ -274,7 +276,7 @@ function W.welcome(p)
 end
 
 -- ---------------------------------------------------------------- 4. an ability given back
-local B = {}
+local B = { DAYS = 5 } -- (one day until 2026-12-29. Owner: "getting rid of the command ability should cost like a week and not a day, or 5 days and not one")
 G.abilityBack = B
 
 function B.why() -- why not, or nil
@@ -290,13 +292,14 @@ function B.give(i)
     local war = player.gsWar
     local day = war.day
     if W.on() then
-        if not W.wait() then return false end
+        if not W.wait(B.DAYS) then return false end
         if war.day == day then -- (NO HURRY, the Jäger's: asking for others is free, this isn't)
-            war.day, war.front = day + 1, math.min(LAST, war.front + W.ground(W.WAIT, war))
+            W.pass(war, B.DAYS)
             war.stand = war.front >= LAST or nil
-            if war.stand then W.makeOffers() end
+            W.makeOffers()
+            player.gainz, player.dayz = war.front, war.front
         end
-    elseif not C.wait(player, true) then
+    elseif not C.wait(player, B.DAYS) then
         return false
     end
     for k in pairs(s) do s[k] = nil end
@@ -346,7 +349,8 @@ if ok and type(Career) == "table" and Career.buttons and Career.draw then
                 if owned(i) and UI.inside(x, y, 72, 60) then
                     local why = B.why()
                     local asked = sure and sure[1] == i and love.timer.getTime() - sure[2] < 4
-                    UI.text(why and "Give it back: " .. why:lower() or asked and "Click again: a day passes" or "Click to give it back for a day",
+                    UI.text(why and "Give it back: " .. why:lower() or asked and "Click again: " .. B.DAYS .. " days pass, the front moves " .. W.daysWords(B.DAYS, player.gsWar)
+                        or "Click to give it back: it costs " .. B.DAYS .. " days",
                         908, 438, 314, UI.font(15, true), asked and UI.brass or UI.muted)
                 end
             end

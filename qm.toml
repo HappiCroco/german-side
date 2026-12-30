@@ -61,7 +61,7 @@
 # Needs no other mod. The mod.json id is german-side (the registry wants lowercase ids);
 # the Lua global and the module names stay germanSide.
 [manifest]
-version = "0.29.3"
+version = "0.30.0"
 priority = 25
 
 [publish]
@@ -512,6 +512,13 @@ source = "script_doctrineData.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/doctrineData"
 
+# where its steps stand on the map (written by tools/doctrineMap)
+[[patches]]
+[patches.module]
+source = "script_doctrinePlaces.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/doctrinePlaces"
+
 [[patches]]
 [patches.module]
 source = "script_doctrine.lua"
@@ -624,6 +631,20 @@ name = "includes/mods/germanSide/warPost"
 source = "script_warLong.lua"
 before = "main.lua"
 name = "includes/mods/germanSide/warLong"
+
+# the British, the Canadians and the 2nd Armored: what they do and what they drive
+[[patches]]
+[patches.module]
+source = "script_warAllies.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/warAllies"
+
+# ... and how they look
+[[patches]]
+[patches.module]
+source = "script_allyLooks.lua"
+before = "main.lua"
+name = "includes/mods/germanSide/allyLooks"
 
 # how the computer's soldiers beside you behave: they keep out of your way, and go ahead
 [[patches]]
@@ -949,6 +970,7 @@ require("includes/mods/germanSide/campaign")
 require("includes/mods/germanSide/jobLooks")
 require("includes/mods/germanSide/costume")
 require("includes/mods/germanSide/look")
+require("includes/mods/germanSide/allyLooks")
 require("includes/mods/germanSide/names")
 require("includes/mods/germanSide/ssCard")
 require("includes/mods/germanSide/cards")
@@ -1006,6 +1028,7 @@ require("includes/mods/germanSide/warYears")
 require("includes/mods/germanSide/deathCard")
 require("includes/mods/germanSide/warAlliance")
 require("includes/mods/germanSide/doctrineData")
+require("includes/mods/germanSide/doctrinePlaces")
 require("includes/mods/germanSide/doctrine")
 require("includes/mods/germanSide/doctrineVolks")
 require("includes/mods/germanSide/doctrineKit")
@@ -1024,6 +1047,7 @@ require("includes/mods/germanSide/doctrineCoop")
 require("includes/mods/germanSide/warBerlin")
 require("includes/mods/germanSide/warPost")
 require("includes/mods/germanSide/warLong")
+require("includes/mods/germanSide/warAllies")
 require("includes/mods/germanSide/warFriends")
 require("includes/mods/germanSide/warStars")
 require("includes/mods/germanSide/warGuns")

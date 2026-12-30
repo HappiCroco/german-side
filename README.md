@@ -18,8 +18,10 @@ Brandenburgers and Fallschirmjäger a line of bunkers, an American HQ or a parad
 toward Berlin. In the trench you hold against a number of Americans, shown on the card: they come in groups, the next
 as soon as the last is nearly gone, so the faster you clear them the sooner it's over. A mission brings only the
 vehicles its card names: no American jeeps or half-tracks called by radio or passing on a road. A hard mission won counts as two patrols for your men's medals, a very hard one as three. You can ask for
-three others, for a day and some ground; your men train through it and gain a little XP.
-The card also says whose mission it is: the 29th, the Big Red One, green replacements, the Airborne, Rangers, Scouts or, in France,
+three others, for one to three days and some ground; your men train through them and gain a little XP. Win three or more in a
+row and the Americans send better men, until you lose one. A command ability can be given back on the Career page, for five days.
+The card also says whose mission it is: the 29th, the Big Red One, green replacements, the Airborne, Rangers, Scouts, the British
+(smoke, and a Sherman Firefly), the Canadians (they charge), the 2nd Armored (half-tracks and Shermans) or, in France,
 partisans. The longer a war goes, the better their guns and the more vehicles they bring. When the front reaches Berlin, one last
 stand against four blitzes decides whether the war goes on.
 Once you have more than one war going, the arrows beside the back button (Campaign, Doctrine, Squad, Career) switch
@@ -28,7 +30,7 @@ between them.
 bonuses that always work, and actions like digging in, smoke or a barrage. In battle, click the crossed swords beside your
 command abilities and the actions take their place; the dots under one are how often it still works in this mission. You
 can't learn them all in one war, and the more you learn, the more Americans come. RESET ALL STEPS gives every point
-back, for one day at the front. The green circle in the middle has 40
+back, for one day at the front. The green circle in the middle has 42
 steps for every unit (BIG PLANS, a 4th battle condition you pick on the briefing, is not in co-op yet); the red ring round it holds each unit's own 36: the Volkssturm (nails,
 barricades, a tent that moves, a gun of 1918, more neighbours), the SS (charges, a flamethrower, a Panzerschreck, bunkers that
 change hands), the Fallschirmjäger (jump into any mission, a second plane, men who get up again), the Brandenburgers (hold
@@ -46,8 +48,9 @@ hard one won the most.
 Every man you lose gets a German death card: his photo, his dates, and the officer's letter to his family. The SS only
 send a notice, and the Brandenburgers' letters are censored.
 In a war that goes on long enough, the SS or the Brandenburgers may become everyone's problem, the Americans' too. In co-op
-(Mud and Blood Co-op 1.19 or newer) the lobby has the same switch, a UNIT tab and a DOCTRINE tab: everyone picks his own
-unit, has his own front and his own doctrine. The host takes one of his three missions, and its end moves the front of everyone who was there. In a
+(Mud and Blood Co-op 1.21 or newer) the lobby has the same switch, a UNIT tab and a DOCTRINE tab: everyone picks his own
+unit, has his own front and his own doctrine. The host takes one of his three missions, and its end moves the front of everyone who was there. The more players,
+the more Americans, vehicles and Rangers, and tanks of your own come along. In a
 paradrop the Fallschirmjäger jump into the middle of the Americans, and everyone else comes on foot from behind and breaks
 through to them.
 

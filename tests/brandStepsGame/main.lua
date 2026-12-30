@@ -224,7 +224,7 @@ function love.load()
     only("BACK DOOR")
     start("breakout", 2)
     tent = K.tents()[1]
-    check(guards >= 4 and round() < guards - 2 and #K.foes() == W.count(t.m), "BACK DOOR: " .. round() .. " round the HQ, " .. guards .. " without; " .. #K.foes() .. " in all, " .. W.count(t.m))
+    check(guards >= 4 and round() < guards - 2 and #K.foes() + (t.m.later or 0) == W.count(t.m), "BACK DOOR:" .. round() .. " round the HQ, " .. guards .. " without; " .. #K.foes() .. " in all, " .. W.count(t.m))
 
     only("CUT CABLE", "THEIR PLANS", "WRONG ROAD", "GOOD ENGLISH", "FALSE ORDERS")
     start("breakout", 2)
@@ -373,6 +373,35 @@ function love.load()
     local tank, thick = vehicles("TANK KILLERS", spawnPanzer)
     check(tank and tank <= 8, "TANK KILLERS: a Sherman (armour " .. tostring(thick) .. ") after " .. tostring(tank))
     check(not vehicles("LONG ARM", spawnPanzer), "without it nothing happens")
+
+    -- ANTI-TANK GRENADE (everybody's): two lie there, a man takes one, and throws it as the right button does (main.lua ~7846)
+    only("LONG ARM")
+    m = empty("breakout", 2)
+    local function lie() local n = 0 for _, l in ipairs(player.lootables) do if l.name == "loot_atGrenade" and l.gsYours then n = n + 1 end end return n end
+    check(lie() == 0, "without the step none lie there: " .. lie())
+    local function thrown(spawn)
+        only("ANTI-TANK GRENADE")
+        m = empty("breakout", 2)
+        local lay = lie()
+        local v = t.vehicle(spawn, 1800, 300)
+        local full = v.health
+        local man = T()[1]
+        for n = 1, 4 do
+            applyLoot(man, "atGrenade")
+            check(man.atGrenade == 1, "in his hands")
+            man.x, man.y, man.targetx, man.targety, man.pinned = 1500, 300, 1500, 300, 0
+            man.state, man.fragx, man.fragy, man.grenadeType, man.stateTimer, man.actionTimer, man.targetPointer = "fragThrow1", v.x, v.y, 13, 0.1, 5, 0
+            for _ = 1, 150 do v.targetx, v.targety = v.x, v.y frames(1) end
+            check(man.atGrenade == 0, "thrown")
+            if v.dead == 1 or v.health <= 0 then return n, lay, full end
+        end
+        return nil, lay, full, v.health
+    end
+    local n, lay, full, left = thrown(spawnKubel)
+    check(lay == 2 and n == 1, ("ANTI-TANK GRENADE: %d lie there, a car is gone after %s"):format(lay, tostring(n)))
+    n, lay, full, left = thrown(spawnPanzer)
+    check(n and n <= 2, ("a Sherman of %s after %s (%s left)"):format(tostring(full), tostring(n), tostring(left)))
+    t.say(("  a Sherman (%s health): %s anti-tank grenades right on it"):format(tostring(full), tostring(n)))
 
     only("BOOBY TRAPS")
     m = empty("breakout", 2)

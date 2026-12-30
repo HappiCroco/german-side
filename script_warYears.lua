@@ -54,14 +54,17 @@ local plainOffers = W.makeOffers
 function W.makeOffers(...)
     local results = { plainOffers(...) }
     local war = player.gsWar
-    for _, m in ipairs(war.offers or {}) do m.day = war.day end
+    for _, m in ipairs(war.offers or {}) do m.day, m.wins = war.day, tonumber(war.wins) end
     return unpack(results)
 end
 
--- on top of a mission's level: skill and health for each of them (script_war.lua's harden)
+-- on top of a mission's level: skill and health for each of them (script_war.lua's harden), for the days and for your wins in a row (W.STREAK)
 function W.years()
     local h = W.hard(now())
-    return math.floor(W.LONG.skill * h + 0.5), math.floor(W.LONG.health * h + 0.5)
+    local m = W.mission() or type(player) == "table" and player.gsSpecial
+    local n = W.steps(m)
+    local skill, health = W.teamMen(m) -- (co-op: script_warLong.lua)
+    return math.floor(W.LONG.skill * h + 0.5) + n * W.STREAK.skill + skill, math.floor(W.LONG.health * h + 0.5) + n * W.STREAK.health + health
 end
 
 return W

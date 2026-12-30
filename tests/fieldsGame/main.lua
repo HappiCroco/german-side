@@ -79,13 +79,43 @@ function love.load()
         if m.type == "houses" then
             for i, h in ipairs(W.HOUSES) do if not m.houses[i].taken then return h[2] - 40, h[3] end end
         elseif m.type == "relief" then return W.RELIEF.x - 40, 200
+        elseif m.type == "rearguard" or m.type == "road" then return W.TYPES[m.type].at + 10, 360
+        elseif m.type == "ambush" then return 4000, 360
+        elseif m.type == "command" then
+            for _, d in ipairs(foes()) do if math.abs(d.x - m.tent) < 520 then return d.x - 60, d.y end end
+            return m.tent, 360
+        elseif m.type == "pilot" then
+            if m.found then return W.PILOT.home - 150, 360 end
+            for _, d in ipairs(T()) do if d.id == m.pilot then return d.x, d.y end end
+        elseif m.type == "drop" then return nil
         elseif m.type ~= "guns" then return player.endLine + 60, 360
         else for i, id in ipairs(m.guns) do if id ~= 0 then return W.GUNS.at[i][1] - 40, W.GUNS.at[i][2] end end end
     end
     local tally = { on = 0, lead = 0, s = 0, men = 0 }
     if os.getenv("OLD") then W.friendsFollow, W.makeRoom = W.oldFollow, function() end end -- (OLD=1: the friends as they were until 2026-12-28)
+    -- what blasts did to your men, and how many shells the battery sent (GUNS="gap wide tight closer": other numbers for it, to compare)
+    local blast = { hurt = 0, down = 0, shells = 0 }
+    if os.getenv("PLAY") then
+        local plainBlast, plainShell = exploDamageCheck, germanArtyFire
+        exploDamageCheck = function(d, ...)
+            local ours, before = d.faction == "allied" and d.playerControlled == 1 and up(d), tonumber(d.health) or 0
+            local results = { plainBlast(d, ...) }
+            if ours then
+                blast.hurt = blast.hurt + math.max(0, before - math.max(0, tonumber(d.health) or 0))
+                if not up(d) then blast.down = blast.down + 1 end
+            end
+            return unpack(results)
+        end
+        germanArtyFire = function(...) blast.shells = blast.shells + 1 return plainShell(...) end
+        local gap, wide, tight, closer = (os.getenv("GUNS") or ""):match("(%S+) (%S+) (%S+) (%S+)")
+        if gap then
+            W.GUNS.wide, W.GUNS.tight, W.GUNS.closer = tonumber(wide), tonumber(tight), tonumber(closer)
+            for i = 1, 6 do W.GUNS.gap[i] = tonumber(gap) end
+        end
+    end
     local function play(unit, kind, level)
         begin(unit, kind, level)
+        blast.hurt, blast.down, blast.shells = 0, 0, 0
         local s, start = 0, #foes()
         while player.gameState == 0 and s < 600 do
             local gx, gy = goal()
@@ -95,7 +125,7 @@ function love.load()
                     if up(d) and d.pinned == 0 then
                         local near = 1e9
                         for _, f in ipairs(foes()) do if (f.flagged or 0) > 0 then near = math.min(near, math.sqrt((f.x - d.x) ^ 2 + (f.y - d.y) ^ 2)) end end
-                        local hold = near < 450 and randNbr(100) <= 60 and kind ~= "guns" -- (he stops and shoots, mostly)
+                        local hold = near < 450 and randNbr(100) <= 60 and (kind ~= "pilot" or m.found) -- (he stops and shoots, mostly; at the guns too since 2026-12-29: running past the riflemen he lost whatever the guns did)
                         if not gx or m.relieved then
                             local f = foes()[1]
                             gx, gy = f and f.x - 250 or d.x, f and f.y or d.y
@@ -107,6 +137,7 @@ function love.load()
                     end
                 end
             end
+            if os.getenv("TOUGH") then for i = 1, 6 do local d = T()[i] if up(d) then d.health, d.onFire = 400, 0 end end end -- (TOUGH=1: they live, to see how long a win takes)
             frames(30)
             s = s + 1
             -- the friends: how often one stands on a man of yours, and how far ahead the first of them is
@@ -118,7 +149,15 @@ function love.load()
                     for i = 1, 6 do local o = T()[i] if up(o) and math.sqrt((o.x - d.x) ^ 2 + (o.y - d.y) ^ 2) < 25 then tally.on = tally.on + 1 end end
                 end
             end
-            if os.getenv("WATCH") and s % 6 == 0 then -- (WATCH=1: what each friend is at)
+            if os.getenv("WATCH") and kind == "houses" and s % 40 == 0 then -- (who sits in the next house, and where yours are)
+                local line = {}
+                for _, d in ipairs(T()) do
+                    if (d.faction == "axis" or d.playerControlled == 1) and d.dead ~= 1 and gx and math.abs(d.x - gx) < 500 then
+                        line[#line + 1] = ("%s %d,%d %s h%d f%s s%s"):format(d.faction == "axis" and "US" or "me", d.x, d.y, tostring(d.state), d.health, tostring(d.flagged), tostring(d.stealth))
+                    end
+                end
+                say(("  %3d s, %d houses: %s"):format(s, m.taken, table.concat(line, " | ")))
+            elseif os.getenv("WATCH") and s % 6 == 0 then -- (WATCH=1: what each friend is at)
                 local line = {}
                 for _, d in ipairs(T()) do if d.faction == "allied" and d.playerControlled ~= 1 and up(d) and d.y < 2000 then
                     line[#line + 1] = ("%d>%d %s p%s a%.0f sp%s%s"):format(d.x, d.targetx, tostring(d.state), tostring(d.pinned), tonumber(d.actionTimer) or 0, tostring(d.speed), d.gsWarMan and "" or " free") end end
@@ -128,8 +167,40 @@ function love.load()
         end
         local won = menuPage == 4 and "won" or menuPage == 5 and "lost" or "NOT OVER"
         say(("  %s, %s on %s: %s after %d s, %d of 6 up, %d Americans at the start%s"):format(kind, unit, W.LEVELS[level].name, won, s, standingMen(), start,
-            kind == "relief" and ", saved " .. tostring(m.saved) or kind == "houses" and ", houses " .. tostring(m.taken) or ", silent " .. tostring(m.silent)))
+            kind == "relief" and ", saved " .. tostring(m.saved) or kind == "houses" and ", houses " .. tostring(m.taken) or ", silent " .. tostring(m.silent)) .. (kind == "guns" and (", %d shells, %d men down by blasts"):format(blast.shells, blast.down) or "") .. (won == "lost" and "; " .. table.concat(said, "|", math.max(1, #said - 2)) or ""))
         return won, s
+    end
+    if os.getenv("BENCH") then -- (BENCH=1: what a frame's thinking costs with so many soldiers in a fight, no drawing; then the most a co-op card brings)
+        for _, n in ipairs({ 20, 40, 60, 80 }) do
+            begin("wehr", "counter", 2)
+            kill()
+            for i = #T(), 7, -1 do table.remove(T(), i) end
+            while #T() < n do
+                if #T() % 3 == 0 then W.friend("wehr", 1500 + randNbr(500), 60 + randNbr(600)) else W.american(m, 2300 + randNbr(700), 60 + randNbr(600)) end
+            end
+            for _, d in ipairs(T()) do d.health, d.maxHealth, d.targetx = 90000, 90000, d.x end
+            frames(60)
+            local t = os.clock()
+            frames(300)
+            say(("  %d soldiers: %.2f ms a frame"):format(#T(), (os.clock() - t) / 300 * 1000))
+        end
+        for players = 1, 3 do
+            local line = {}
+            for _, kind in ipairs({ "blitz", "points", "counter", "hold", "relief", "rearguard", "drop" }) do
+                local most, sum, with = 0, 0, 0
+                for k = 1, 300 do
+                    local o = W.offer(kind, { front = 60, day = 1 + k % 60 })
+                    o.map, o.wins = 60 + k % 100, k % 9
+                    local card = G.coopWar.scaled(o, players)
+                    most, sum = math.max(most, card.us), sum + card.us
+                    with = W.friendsFor and W.friendsFor(card) or W.TYPES[kind].friends
+                end
+                line[#line + 1] = ("%s %.0f/%d+%d"):format(kind, sum / 300, most, with)
+            end
+            say("  " .. players .. " players, Americans average/most + friends: " .. table.concat(line, ", "))
+        end
+        love.event.quit(0)
+        return
     end
     if os.getenv("PLAY") then -- (KINDS="breakout counter": the same squad in the older missions, to compare with)
         local level, N = tonumber(os.getenv("LEVEL")) or 3, tonumber(os.getenv("N")) or 1
@@ -344,7 +415,10 @@ function love.load()
     furthest = 0
     for _ = 1, 16 do put(R.x - 60, 300) frames(30) furthest = math.max(furthest, strayed()) end
     check(furthest < 230, "after you are through as well: " .. furthest)
-    check(m.later == 0 and coming > 0 and heard("Hold the farm") and player.gameState == 0, "then " .. coming .. " more come")
+    check(m.later == math.floor(coming / 2) and coming >= 4 and heard("Hold the farm") and player.gameState == 0, "then half of " .. coming .. " more come from the front")
+    kill(foes())
+    for _ = 1, 14 do put(R.x - 60, 300) frames(30) end
+    check(m.later == 0 and not W.toCome(m) and heard("Behind us!") and player.gameState == 0, "and the others from behind")
     local marked = 0
     for _, d in ipairs(foes()) do if d.gsLast then marked = marked + 1 end end
     check(marked == #foes() and marked > 0, "all marked: " .. marked .. " of " .. #foes())
@@ -367,19 +441,41 @@ function love.load()
         check(on == guns and #m.guns == guns and P.rows(m)[2][2]:find(guns .. " guns"), "level " .. level .. ": " .. on .. " guns, " .. P.rows(m)[2][2])
         local shells, plainFire = {}, germanArtyFire
         germanArtyFire = function(x, y, ...) shells[#shells + 1] = { x, y } return plainFire(x, y, ...) end
-        for _ = 1, 50 do put(1000, 300, true) frames(30) end
-        local rounds = math.floor((50 - W.GUNS.first) / W.GUNS.gap[level]) + 1
-        check(math.abs(#shells - rounds * guns) <= guns, #shells .. " shells in 50 s, " .. guns .. " a round")
-        local wide = 0
-        for i, p in ipairs(shells) do
-            if i <= guns then check(p[1] - 1000 > 200, "the first round falls beside you: " .. math.floor(p[1] - 1000) .. " px off")
-            else wide = math.max(wide, math.abs(p[1] - 1000)) end
+        local Q, gap = W.GUNS, W.GUNS.gap[level]
+        local function off(p) return math.sqrt((p[1] - m.aimed.x) ^ 2 + (p[2] - m.aimed.y) ^ 2) end
+        for _ = 1, Q.first + 5 do put(1000, 300, true) frames(30) end
+        check(#shells == guns and gap >= 20, #shells .. " shells in the first round, one every " .. gap .. " s after it")
+        for _, p in ipairs(shells) do check(p[1] - 1000 > 200, "the first round falls beside you: " .. math.floor(p[1] - 1000) .. " px off") end
+        -- on the move: never right on the man they aim at
+        local near, wide, rounds = 1e9, 0, 0
+        for r = 1, 8 do
+            shells = {}
+            m.clock = Q.first + gap * (r + 1) - 1
+            put(1000 + (r % 2) * 500, 300, true)
+            for i = 1, 6 do T()[i].x, T()[i].targetx = 1000 + (r % 2) * 500, 1000 + (r % 2) * 500 end
+            frames(30)
+            for _ = 1, 40 do if #shells == 0 then frames(1) end end
+            for _, p in ipairs(shells) do rounds, near, wide = rounds + 1, math.min(near, off(p)), math.max(wide, off(p)) end
+            if player.gameState ~= 0 then break end
         end
-        check(wide < 260, "round your men: the furthest " .. math.floor(wide) .. " px off")
+        check(rounds >= 6 * guns and near >= 100 and wide <= Q.wide + 5, ("on the move: %d shells, %.0f to %.0f px off"):format(rounds, near, wide))
+        -- standing still: closer every time
+        local last
+        for r = 1, 6 do
+            m.clock = Q.first + gap * (r + 20) - 1
+            for i = 1, 6 do local d = T()[i] d.dead, d.health, d.pinned, d.x, d.y, d.targetx, d.targety = 0, 5000, 0, 1000, 300 + i * 8, 1000, 300 + i * 8 end
+            frames(45)
+            last = m.aimed.wide
+        end
+        check(last == Q.tight, "standing still, they have the range: " .. tostring(last))
         shells = {}
-        for _ = 1, 30 do put(W.GUNS.at[1][1] - 500, 300, true) frames(30) end
+        for r = 1, 2 do
+            m.clock = Q.first + gap * (r + 40) - 1
+            put(Q.at[1][1] - 500, 300, true)
+            frames(45)
+        end
         -- (a man the blast throws about may be further off for a moment)
-        check(#shells <= math.ceil(30 / W.GUNS.gap[level]) * (guns - 1) + 2, "too near for the first gun: " .. #shells .. " shells")
+        check(#shells <= 2 * (guns - 1) + 2, "too near for the first gun: " .. #shells .. " shells")
         germanArtyFire = plainFire
         kill(foes())
         for k = 1, guns do
@@ -394,8 +490,9 @@ function love.load()
             frames(45)
             check(m.silent == k, "gun " .. k .. " silent: " .. m.silent)
         end
-        for _ = 1, 6 do if player.gameState == 0 then frames(30) end end
-        check(player.gameState ~= 0 and menuPage == 4, "level " .. level .. ": the last gun is silent, won: page " .. menuPage .. ", " .. player.gameState)
+        check(player.gameState == 0 and heard("They want it back:"), "level " .. level .. ": the guns are silent, the Americans want them back")
+        for _ = 1, 25 do if player.gameState == 0 then put(3000, 300, true) kill(foes()) frames(30) end end
+        check(player.gameState ~= 0 and menuPage == 4 and not W.toCome(m), "level " .. level .. ": all of them beaten, won: page " .. menuPage .. ", " .. player.gameState)
     end
 
     -- ---------------------------------------------------------------- the friends beside you (script_warFriends.lua)

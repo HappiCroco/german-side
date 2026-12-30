@@ -306,7 +306,7 @@ function displayVehicle(idz, ...)
         local names = (v.faction == "allied") ~= (v.gsReal == true) and G.VEHICLE_NAMES or v.gsReal and { sherman = "Sherman" }
             or G.ENEMY_VEHICLE_NAMES
         -- a dressed vehicle with no name here still shows its own tag, never the look's
-        name = names[tag] or (tag ~= v.tag and tag) or nil
+        name = v.gsName or names[tag] or (tag ~= v.tag and tag) or nil
     end
     if not name then return vanillaDisplayVehicle(idz, ...) end
     local tag = v.tag

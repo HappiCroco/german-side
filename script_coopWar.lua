@@ -78,7 +78,7 @@ local function field(special)
         if d.faction == "allied" and d.playerControlled == 1 and d.dead ~= 1 then
             local unit = W.UNIT[d.gsGroup or "wehr"]
             here[unit.hq or "none"] = true
-            if unit.faust then d.lootFaust = 1 end
+            if unit.faust then W.arm(d, 1, special) end
         end
     end
     local river = player.gainz > 215 and player.gainz < 232 -- (the Roer)
@@ -126,22 +126,33 @@ function C.war(p)
         war.unit, war.offers = unit, war.kept[unit] or as(p, W.three, war)
         war.kept[unit] = nil
     end
-    for _, o in ipairs(type(war.offers) == "table" and war.offers or {}) do o.day = war.day end -- (who comes goes by the day: W.stage)
+    for _, o in ipairs(type(war.offers) == "table" and war.offers or {}) do o.day, o.wins = war.day, tonumber(war.wins) end -- (who comes goes by the day: W.stage; W.STREAK)
     return war
 end
 
 local function newDay(war) war.offers, war.unit, war.kept, war.bc = nil, nil, nil, nil end
 
--- three others, for a day and some ground. giving: it is a step given back that costs the day (script_doctrine.lua Doc.giveBack)
+-- Three others, as in a war alone: 1 to 3 days, some ground, and his men drill through them. giving: something given back costs the days, 1 (true, a
+-- step: script_doctrine.lua Doc.giveBack) or so many (a command ability: script_warBerlin.lua). Returns true and how many days it were
 function C.wait(p, giving)
     local war = C.war(p)
     if war.over or war.stand then return false end
-    if giving or not W.knows("NO HURRY", p) then war.day, war.front = war.day + 1, math.min(W.END - 1, war.front + W.ground(W.WAIT, war)) end -- (the Jäger's doctrine)
+    local day = war.day
+    if giving then W.pass(war, tonumber(giving) or 1)
+    elseif not W.knows("NO HURRY", p) then W.pass(war, W.askDays()) end -- (the Jäger's doctrine)
+    if not giving and war.day > day then
+        local c = type(rawget(_G, "mnbCoop")) == "table" and mnbCoop.campaign or {}
+        local was = c.plainXp
+        c.plainXp = true -- (not earned in a battle: at no battle's rate)
+        as(p, P.drillMen, war.day - day)
+        c.plainXp = was
+    end
     war.stand = war.front >= W.END - 1 or nil -- (Berlin: script_warBerlin.lua)
     newDay(war)
     C.war(p)
-    return true
+    return true, war.day - day
 end
+function C.askWords(p) return W.askWords(C.war(p), p) end
 
 -- a mission over, on the war of one who was there. level: its difficulty (older co-op versions don't say). Returns what
 -- to tell him. outcome: what the host worked out for him, with his doctrine and all that happened (script_doctrineCoop.lua Co.outcomes)
@@ -181,18 +192,27 @@ function C.cleanOffer(o)
     end
     local map = whole(o.map, 2, W.END - 1)
     if map > 213 and map < 233 then map = 212 end -- (the Roer)
-    return { type = o.type, map = map, level = whole(o.level, 1, #W.LEVELS), us = whole(o.us, 6, 60), day = whole(o.day, 1, 99999),
+    return { type = o.type, map = map, level = whole(o.level, 1, #W.LEVELS), us = whole(o.us, 6, 60), day = whole(o.day, 1, 99999), wins = whole(o.wins, 0, 99),
         friend = W.FRIEND_NAMES[o.friend] and W.UNIT[o.friend] and o.friend or "wehr" }
 end
 
--- an offer for so many players: 30% more Americans for each past the first (a tank or a lorry more: script_warMissions.lua)
-C.MORE = 0.3
+-- An offer for so many players: a few more Americans for each past the first (a tank or a lorry more: script_warMissions.lua), and never more than `MOST`.
+-- Until 2026-12-29 30% more and no end: a Blitz had 80 men on the field with two players and 100 with three (owner: "a mission that spawns like 60 soldiers,
+-- which starts lagging ... I just want to avoid massive infantry spam ... co-op should be harder, but not too hard ... more exciting"). A frame's thinking
+-- costs 0.6 ms with 20 soldiers and 3.1 with 80 (BENCH=1 lovec tests/fieldsGame). So: better men instead (W.TEAM.skill, health; who was cut makes the
+-- others tougher, m.tough), always somebody special among them and always something that comes from behind or above (script_warLong.lua W.force).
+-- (The owner's numbers, the same day: "+5 per player ... 15 to 20% instead of 30 ... instead of 60, we're doing 40 with 3 players". More players are also more
+-- bullets and more of them pinned, so skill counts for more than heads.)
+C.MORE = 0.15
+C.MOST = { 1e9, 34, 40 }
+function C.most(m) return m.type == "berlin" and 1e9 or C.MOST[math.max(1, math.min(#C.MOST, m.players or 1))] end -- (Berlin's come in surges)
 function C.scaled(o, players)
     local m = {}
-    for _, k in ipairs({ "type", "map", "level", "friend", "day" }) do m[k] = o[k] end
+    for _, k in ipairs({ "type", "map", "level", "friend", "day", "wins" }) do m[k] = o[k] end
     m.players = math.max(1, tonumber(players) or 1)
-    m.us = math.floor(o.us * (1 + C.MORE * (m.players - 1)) + 0.5)
+    m.us = math.floor((o.us + W.streakMen(m)) * (1 + C.MORE * (m.players - 1)) + 0.5)
     m.us = m.us - W.fewer(m) -- (better men, fewer of them: script_warForces.lua)
+    if m.us > C.most(m) then m.tough, m.us = math.min(1, m.us / C.most(m) - 1), C.most(m) end
     return m
 end
 
@@ -306,7 +326,7 @@ function C.setDrop(op)
         W.dress(m, d)
     end
     local more, near, wide = W.knows("WHOLE BATTALION") and G.FJ_STEPS.more or 0, W.DROP.near, W.DROP.wide -- (as script_doctrineFj.lua does it in a war alone)
-    for _ = 1, D.friends + more do W.friend("fj", 100, 300) end
+    for _ = 1, W.friendsFor(m) + more do W.friend("fj", 100, 300) end
     W.dropZone(m, foes, D.length)
     player.miniLine, player.endLine = D.length, 99999 -- (nobody wins this one at the far end; miniLine: script_war.lua)
     local walkers

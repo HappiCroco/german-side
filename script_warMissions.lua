@@ -19,7 +19,7 @@ local TYPES = {
         win = "Push them back", what = "A convoy is on its way to the front. Pick your spot before it comes. If two lorries get through, you have failed." },
     road = { name = "ROADBLOCK", levels = { 2, 3 }, us = 18, friends = 2, len = 8000, front = -5, at = 2400, waves = true,
         win = "The men are saved", what = "Our beaten men are coming back. Hold the road until 15 of them are through. Some will stay and fight." },
-    pilot = { name = "DOWNED PILOT", levels = { 2, 3 }, us = 13, friends = 2, friend = "luft", len = 9000, front = -5,
+    pilot = { name = "DOWNED PILOT", levels = { 2, 3 }, us = 18, friends = 2, friend = "luft", len = 9000, front = -5,
         win = "He flies again", what = "One of our pilots came down out there. Get to him before the Americans do, and bring him back to the start." },
 }
 for kind, t in pairs(TYPES) do
@@ -342,7 +342,7 @@ W.OWN.hunt = {
         for _, d in ipairs(W.squad()) do
             if living(d) then
                 W.shelter(m, d)
-                d.lootFaust = H.fausts
+                W.arm(d, H.fausts, m)
             end
         end
         for _, d in ipairs(player.deployedTroops) do
@@ -492,7 +492,7 @@ W.OWN.hunt = {
         if m.clock % H.cellar == 0 then
             local given = false
             for _, d in ipairs(W.squad()) do
-                if living(d) and d.lootFaust == 0 and d.x > 1400 and d.x < H.hedge then d.lootFaust, given = W.knows and W.knows("FULL CELLARS") and 2 or 1, true end
+                if living(d) and d.lootFaust == 0 and W.handsFree(d) and d.x > 1400 and d.x < H.hedge then d.lootFaust, given = W.knows and W.knows("FULL CELLARS") and 2 or 1, true end
             end
             if given then anounceStuff("There were more Panzerfausts in the cellar!") end
         end
@@ -526,7 +526,9 @@ W.OWN.ambush = {
     us = function(m) return m.us .. " in " .. lorriesOf(m) .. " lorries" end,
     field = function(m)
         m.lorries, m.sent, m.through, m.stopped = {}, 0, 0, 0
-        for _, d in ipairs(W.squad()) do d.lootFaust = math.max(1, d.lootFaust or 0) end
+        local without = 0
+        for _, d in ipairs(W.squad()) do if living(d) and (tonumber(d.lootFaust) or 0) == 0 then without = without + 1 end end
+        W.layOut(W.copies("panzerFaust", without), nil, m)
         anounceStuff("The convoy is " .. W.AMBUSH.first .. " seconds away. Pick your spot!")
     end,
     second = function(m)
@@ -665,7 +667,8 @@ W.OWN.road = {
 -- Nobody shoots at him while he lies there: the Americans want him alive. Once one of yours has reached him he is
 -- a soldier like the others and goes where your nearest man goes.
 -- (a man walks there in 50 seconds; the first Americans are with him after about 75 and have him 15 later)
-W.PILOT = { x = 4600, reach = 130, taken = 15, home = 700, first = 60, hunt = 35, look = 4 }
+W.PILOT = { x = 5200, reach = 130, taken = 15, home = 700, first = 72, hunt = 35, look = 4,
+    close = 350, later = 0.4, cuts ={ 4900, 3000 }, ahead = 850 } -- (they cut the way home twice, when he is that far: W.F.party, script_warFields.lua)
 
 W.OWN.pilot = {
     us = function(m) return tostring(m.us) end,
@@ -676,7 +679,8 @@ W.OWN.pilot = {
         local d = player.deployedTroops[#player.deployedTroops]
         d.name, d.gsWarMan, m.pilot = "Oberleutnant Falk", false, d.id
         player.deco[#player.deco + 1] = { name = "groundParachute", x = d.x + 40, y = d.y + 30, size = 10, rotation = math.rad(randNbr(360)) }
-        m.near = 0
+        m.near, m.cut = 0, 0
+        m.later = W.F.keepBack(foes, P.later)
         for i, f in ipairs(foes) do -- (groups of four, from near to far)
             local g = math.floor((i - 1) / 4)
             W.stand(f, P.x + 1300 + g * 500 + randNbr(160), 130 + (g * 210) % 400 + ((i - 1) % 4) * 45)
@@ -688,6 +692,10 @@ W.OWN.pilot = {
     second = function(m)
         local P = W.PILOT
         local d = byId(player.deployedTroops, m.pilot)
+        if d and not m.found then -- (no stray burst kills him before anybody is there: death() in script_warFields.lua, and the game's other ways)
+            d.gsSafe = true
+            if d.dead == 1 then d.dead, d.health, d.state, d.pinned, d.onFire = 0, d.maxHealth, "idle", 0, 0 end
+        end
         if not d or not living(d) then return W.fail(m, "The pilot is dead") end
         local near, away, foe = nil, 1e9, 1e9
         for _, s in ipairs(player.deployedTroops) do
@@ -707,7 +715,7 @@ W.OWN.pilot = {
             if m.clock >= P.first and (m.clock - P.first) % P.hunt == 0 then
                 m.group = (m.group or 0) + 1
                 for _, f in ipairs(player.deployedTroops) do
-                    if f.faction == "axis" and f.gsDropGroup == m.group and living(f) then
+                    if f.faction == "axis" and (f.gsDropGroup == m.group or m.group > 3) and living(f) then -- (after the third group everybody)
                         f.targetx, f.targety = d.x + randNbr(80) - 40, math.max(40, math.min(680, d.y + randNbr(80) - 40))
                     end
                 end
@@ -716,13 +724,24 @@ W.OWN.pilot = {
             if m.near == 1 then anounceStuff("They have found the pilot!") end
             if m.near >= P.taken * (W.knows and W.knows("HE HOLDS OUT") and 2 or 1) then return W.fail(m, "They have taken the pilot") end
             if away < P.reach then
-                m.found, d.stealth = true, 0
-                d.maxHealth, d.health = 120, 120
+                m.found, d.stealth, d.gsSafe = true, 0, nil
+                d.maxHealth, d.health = 300, 300 -- (120 until the way home was cut, 2026-12-29)
                 anounceStuff("You have him! Bring him back to the start")
             end
         else
-            if near and math.abs(near.x - d.x) > 70 then d.targetx, d.targety = near.x - 30, near.y end
+            if away < P.close then d.stealth = 100 end -- (they still want him alive: with a man of yours close by they shoot at that one. Alone he is a target)
+            -- (behind the man nearest to him, on the side away from who cuts the way: he walked into them ahead of your men. Close to home he runs for it)
+            local danger = false
+            for _, s in ipairs(player.deployedTroops) do if s.faction == "axis" and living(s) and s.x < d.x and d.x - s.x < 1000 then danger = true end end
+            if danger and near then
+                if math.abs(near.x + 130 - d.x) > 60 then d.targetx, d.targety = near.x + 130, near.y end
+            elseif near and math.abs(near.x - d.x) > 70 then d.targetx, d.targety = near.x - 30, near.y end
             if m.clock % 10 == 0 then chase(d, 45) end
+            local n = (m.cut or 0) + 1
+            if P.cuts[n] and d.x <= P.cuts[n] and (m.later or 0) > 0 then
+                m.cut = n
+                W.F.party(m, n == 1 and math.ceil(m.later / 2) or m.later, d.x - P.ahead, { x = d.x - P.ahead + 100, y = 360 }, "They are cutting the way home:")
+            end
             player.immobility = -240
             if d.x < P.home then
                 anounceStuff("He's home!")

@@ -129,6 +129,7 @@ function love.load()
         t.place(5400)
         T()[1].x, T()[1].y, T()[1].targetx, T()[1].targety = 6000, 360, 6000, 360
         t.blind()
+        t.m.later = 0 -- (nobody comes for it afterwards: tests/fields2Game)
         for s = 1, 14 do W.second(t.m) if t.m.done then return s end end
     end
     check(hold(true) == 5, "QUICK HANDS: 5 seconds, with an American 400 px away")

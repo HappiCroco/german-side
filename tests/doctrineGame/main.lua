@@ -69,21 +69,105 @@ function love.load()
             check(k.kind ~= "act" or not k.uses or k.uses >= 1 and k.uses <= 3, u.id .. ": " .. k.name .. " " .. tostring(k.uses))
             check(k.kind == "trait" or #k.from > 0, u.id .. ": " .. k.name .. " is reached from somewhere")
         end
-        check(n == 76 and points == 204 and map.total == 204, u.id .. ": " .. n .. " steps, " .. points .. " points")
+        check(n == 78 and points == 208 and map.total == 208, u.id .. ": " .. n .. " steps, " .. points .. " points")
         local everybodys, names, close = 0, 0, 1e9
         for i, k in ipairs(map.nodes) do
-            local out = math.sqrt(k.x ^ 2 + k.y ^ 2)
             if not k.own then everybodys = everybodys + 1 end
-            check(k == map.root or (k.own and out > Doc.CIRCLE + 60 and out < Doc.RING - 60) or not k.own and out < Doc.CIRCLE - 60, u.id .. ": " .. k.name .. " stands on the right ground")
+            check(k == map.root or M.PLACES[k.own and u.id or "everybody"][k.name], u.id .. ": " .. k.name .. " has its place (lovec tools/doctrineMap)")
+            local w, up, down = Doc.room(k)
+            check(k == map.root or Doc.astray(k.own == true, k.x, k.y, w, up, down) < 3, u.id .. ": " .. k.name .. " stands " .. (k.own and "in the red ring" or "in the green circle"))
+            check(math.sqrt(k.x ^ 2 + k.y ^ 2) < map.outer - 40, u.id .. ": " .. k.name .. " is not past the ring")
+            for j = 1, i - 1 do
+                local o = map.nodes[j]
+                local ow, oup, odown = Doc.room(o)
+                check(not (math.abs(k.x - o.x) < w + ow and k.y - up < o.y + odown and o.y - oup < k.y + down), u.id .. ": " .. k.name .. " and " .. o.name .. " touch")
+            end
             for j = 1, i - 1 do close = math.min(close, math.sqrt((k.x - map.nodes[j].x) ^ 2 + (k.y - map.nodes[j].y) ^ 2)) end
         end
+        for _, p in ipairs(map.pairs) do
+            local gap = 1e9
+            for _, o in ipairs(map.nodes) do if o ~= p[1] and o ~= p[2] then gap = math.min(gap, math.sqrt((o.x - (p[1].x + p[2].x) / 2) ^ 2 + (o.y - (p[1].y + p[2].y) / 2) ^ 2)) end end
+            check(gap > 60, u.id .. ": the OR between " .. p[1].name .. " and " .. p[2].name .. " is to be seen, " .. math.floor(gap) .. " px from the next step")
+        end
         for _ in pairs(map.byName) do names = names + 1 end
-        check(everybodys == 40 and map.root.own, u.id .. ": 40 steps are everybody's, the rest its own: " .. everybodys)
+        check(everybodys == 42 and map.root.own, u.id .. ": 42 steps are everybody's, the rest its own: " .. everybodys)
         check(names == #map.nodes, u.id .. ": no two steps have the same name")
         check(close > 95, u.id .. ": no two stand on each other: " .. math.floor(close))
         seen[u.id] = true
     end
     for _, u in ipairs(W.UNITS) do check(seen[u.id], "a map for " .. u.id) end
+    do -- one step more: it finds a free spot beside what it grows out of, and nothing else moves (owner, 2026-12-29: "I need to add 300 more")
+        local before, tanks, ground = {}, nil, nil
+        for _, k in ipairs(Doc.map("wehr").nodes) do before[k.name] = { k.x, k.y } end
+        for _, u in ipairs(M.UNITS) do if u.id == "wehr" then tanks = u[4] end end
+        for _, g in ipairs(M.GENERIC) do if g.name == "GROUND" then ground = g end end
+        tanks[#tanks + 1] = { "TEST ROPE", "on", "x", "panther", cost = 3, from = { "TANK, HERE!" } }
+        tanks[#tanks + 1] = { "TEST CHAIN", "on", "x", "panther" }
+        ground[#ground + 1] = { "TEST LACES", "on", "x", "panther" }
+        Doc.maps.wehr = nil
+        local map = Doc.map("wehr")
+        local moved, rope, chain, laces = 0, map.byName["TEST ROPE"], map.byName["TEST CHAIN"], map.byName["TEST LACES"]
+        for name, at in pairs(before) do local k = map.byName[name] if k.x ~= at[1] or k.y ~= at[2] then moved = moved + 1 end end
+        check(moved == 0 and #map.nodes == 82, "three more steps, and " .. moved .. " of the others moved")
+        check(rope.from[1].name == "TANK, HERE!" and chain.from[1] == rope and laces.from[1].name == "NIGHT EYES" and chain.cost == 4, "each hangs where it says, or on the one before it")
+        for _, k in ipairs({ rope, chain, laces }) do
+            local w, up, down = Doc.room(k)
+            local free, far = true, 1e9
+            for _, o in ipairs(map.nodes) do
+                if o ~= k then local ow, oup, odown = Doc.room(o) if math.abs(k.x - o.x) < w + ow and k.y - up < o.y + odown and o.y - oup < k.y + down then free = false end end
+            end
+            for _, f in ipairs(k.from) do far = math.min(far, math.sqrt((k.x - f.x) ^ 2 + (k.y - f.y) ^ 2)) end
+            check(free and far < 520, ("%s: a free spot, %.0f px from its road"):format(k.name, far))
+            check(Doc.astray(k.own == true, k.x, k.y, w, up, down) == 0, k.name .. ": on its own ground, " .. (k.own and "red" or "green"))
+        end
+        tanks[#tanks], tanks[#tanks - 1], ground[#ground] = nil, nil, nil
+        Doc.maps.wehr = nil
+        check(#Doc.map("wehr").nodes == 79, "as it was")
+        local at = Doc.map("wehr").byName["ANTI-TANK GRENADE"]
+        check(#at.from == 1 and at.from[1].name == "STICK GRENADES" and at.to[1].name == "FULL CANTEENS" and #at.to[1].from == 2, "two ways to FULL CANTEENS: FULL POCKETS and ANTI-TANK GRENADE")
+        local lesson = Doc.map("wehr").byName["HARD LESSON"]
+        check(#lesson.from == 1 and lesson.from[1].name == "LESSONS LEARNED" and lesson.to[1].name == "DIG IN" and #lesson.to[1].from == 2, "HARD LESSON: out of LESSONS LEARNED, on to DIG IN")
+        -- one more that joins two topics: out of FRESH CLIP, and on to SMOKE
+        local war
+        for _, g in ipairs(M.GENERIC) do if g.name == "THE WAR" then war = g end end
+        war[#war + 1] = { "TEST SPADE", "on", "x", "panther", cost = 2, from = { "FRESH CLIP" }, to = { "SMOKE" } }
+        Doc.maps.wehr = nil
+        map = Doc.map("wehr")
+        local spade, dig, lessons = map.byName["TEST SPADE"], map.byName["SMOKE"], map.byName["FRESH CLIP"]
+        moved = 0
+        for name, at in pairs(before) do local k = map.byName[name] if k.x ~= at[1] or k.y ~= at[2] then moved = moved + 1 end end
+        local touches = 0
+        for _, o in ipairs(map.nodes) do
+            local w, up, down = Doc.room(spade)
+            if o ~= spade then local ow, oup, odown = Doc.room(o) if math.abs(spade.x - o.x) < w + ow and spade.y - up < o.y + odown and o.y - oup < spade.y + down then touches = touches + 1 end end
+        end
+        local function way(a, b) return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) end
+        check(#spade.from == 1 and spade.from[1] == lessons and dig.from[#dig.from] == spade and #dig.from == 2, "TEST SPADE joins the two")
+        check(moved == 0 and touches == 0 and way(spade, dig) < 400 and way(spade, lessons) < 400,
+            ("it stands between them, %.0f and %.0f px away, %d touch, %d moved"):format(way(spade, lessons), way(spade, dig), touches, moved))
+        war[#war] = nil
+        Doc.maps.wehr = nil
+        -- who learned FULL POCKETS straight out of FIELD POST, before FIRST AID KIT stood there, keeps it and what grew out of it
+        local old = Doc.map("wehr")
+        local reached = { [old.root] = true, [old.byName["FIELD POST"]] = true }
+        check(Doc.holds(old.byName["FULL POCKETS"], reached), "an old FULL POCKETS holds")
+        check(Doc.holds(old.byName["FULL POCKETS"], { [old.byName["STICK GRENADES"]] = true }), "out of STICK GRENADES too")
+        check(Doc.holds(old.byName["FULL CANTEENS"], { [old.byName["FIRST AID KIT"]] = true }), "and FULL CANTEENS learned out of FIRST AID KIT")
+        reached[old.byName["FULL POCKETS"]] = true
+        check(Doc.holds(old.branch[180][2], reached), "and " .. old.branch[180][2].name .. " after it")
+        check(old.byName["FIRST AID KIT"].from[1].name == "FIELD POST" and #old.byName["FULL POCKETS"].from == 1 and old.byName["FULL POCKETS"].from[1].name == "FIRST AID KIT", "FIELD POST, FIRST AID KIT, FULL POCKETS")
+        -- everybody's topics go outwards, and none leads into another but by a step that says so
+        local wehr, topic = Doc.map("wehr"), {}
+        for _, t in ipairs(wehr.groups) do for _, k in ipairs(t.steps) do topic[k] = t[1] end end
+        for k, name in pairs(topic) do
+            for _, f in ipairs(k.from) do
+                if not k.joins and not f.joins then
+                    check(f == wehr.root or topic[f] == name, k.name .. " grows out of its own topic, not out of " .. f.name)
+                    check(k.x ^ 2 + k.y ^ 2 > f.x ^ 2 + f.y ^ 2, k.name .. " stands further out than " .. f.name)
+                end
+            end
+        end
+    end
     for id = 1, 35 do check(M.WAIT[id], "a number for ability " .. id) end
 
     -- ---------------------------------------------------------------- a war begins
@@ -130,9 +214,9 @@ function love.load()
     check(not ok and why == "Not enough points", "SPREAD OUT is reached, and too dear: " .. tostring(why))
     ok, why = Doc.learn("GUN DRILL")
     check(not ok and why == "Not reached yet", "GUN DRILL is far: " .. tostring(why))
-    local own = map.branch[180][2] -- (it grows out of FULL POCKETS)
+    local own = map.branch[180][2] -- (it grows out of FIRST AID KIT)
     player.gsWar.doctrine.earned = 40
-    for _, name in ipairs({ "SMOKE", "SPARE MAGAZINES", "PANZERFAUST", "FIELD POST", "FULL POCKETS" }) do check(Doc.learn(name), "learned: " .. name) end
+    for _, name in ipairs({ "SMOKE", "SPARE MAGAZINES", "PANZERFAUST", "FIELD POST", "FIRST AID KIT" }) do check(Doc.learn(name), "learned: " .. name) end
     own.built = false -- (as if nobody had built it)
     ok, why = Doc.learn(own.name)
     check(not ok and why == "Not built yet" and Doc.state(own) == "open", own.name .. ": " .. tostring(why))
@@ -161,7 +245,7 @@ function love.load()
     check(Doc.learn("PANZERFAUST"), "and learned again")
 
     -- the first sixteen, for the rest (the newer ones: below, in a war of their own)
-    check(Doc.giveBack("FULL POCKETS") and Doc.giveBack("FIELD POST"), "two given back")
+    check(Doc.giveBack("FIRST AID KIT") and Doc.giveBack("FIELD POST"), "two given back")
     player.gsWar.doctrine.earned = 60
     local first = { [45] = true, [135] = true, [225] = true, [315] = true }
     for at in pairs(first) do for i = 1, 4 do Doc.learn(map.group[at][i].name) end end
@@ -206,11 +290,28 @@ function love.load()
     check(m.us == 16 and m.base == 14, "28 points spent: 2 Americans more, " .. m.us)
     local foes = 0
     for _, d in ipairs(T()) do if d.faction == "axis" then foes = foes + 1 end end
-    check(foes == W.count(m), foes .. " on the field")
+    check(foes + (m.later or 0) == W.count(m), foes .. " on the field, " .. (m.later or 0) .. " later")
     P.tab = P.tab
-    local fausts = 0
-    for i = 1, 6 do fausts = fausts + (T()[i].lootFaust or 0) end
-    check(fausts == 1, "PANZERFAUST: " .. fausts)
+    local function lying(name) -- in front of your men: how many, and the nearest and furthest of them
+        local n, near, far_, front = 0, 1e9, 0, 0
+        for i = 1, 6 do front = math.max(front, T()[i].x) end
+        for _, l in ipairs(player.lootables) do if l.name == "loot_" .. name and l.gsYours then n, near, far_ = n + 1, math.min(near, l.x - front), math.max(far_, l.x - front) end end
+        return n, near, far_
+    end
+    local fausts, near, away = lying("panzerFaust")
+    check(fausts == 1 and near >= 50 and away <= 200, ("PANZERFAUST: %d, %.0f px in front of them"):format(fausts, near))
+    do -- one kind of thing a man: picked up, what he had lies there, and stays; a grenade too
+        local d = T()[1]
+        applyLoot(d, "frag")
+        check(d.lootFrag == 1, "he has the grenade")
+        applyLoot(d, "panzerFaust")
+        local grenades, life = 0, 0
+        for _, l in ipairs(player.lootables) do if l.name == "loot_frag" then grenades, life = grenades + 1, l.life end end
+        check(d.lootFaust == 1 and d.lootFrag == 0 and grenades == 1 and life > 900, "the Panzerfaust instead, and the grenade lies there: " .. grenades .. ", " .. tostring(life))
+        applyLoot(d, "medKit")
+        check(d.medicBag == 1 and d.lootFaust == 0 and lying("panzerFaust") == 2, "the kit instead: the Panzerfaust is back on the ground")
+        d.medicBag = 0
+    end
     frames(40)
     local d = T()[1]
     check(d.moveBonus == 15 and d.bulkBonus == 50 and d.burstBonus == 0, ("the lasting buff: %s %s"):format(d.moveBonus, d.bulkBonus))
@@ -444,9 +545,9 @@ function love.load()
     Doc.book(player).earned = 51
     Doc.paid(player, 4, true)
     check(book().earned == 52, "and no more than that: " .. book().earned)
-    for _, u in ipairs(W.UNITS) do check(Doc.whole(Doc.map(u.id)) == 184, u.id .. ": all that can be learned costs " .. Doc.whole(Doc.map(u.id))) end
-    check(Doc.most({ day = 1 }, 1) == 40 and Doc.most({ day = 366 }, 13) == 184 and Doc.most({ day = 366 }, 9) == 173 and Doc.most({ day = 2000 }, 13) == 184,
-        "a year as a general is the whole map, " .. Doc.most({ day = 366 }, 13))
+    for _, u in ipairs(W.UNITS) do check(Doc.whole(Doc.map(u.id)) == 188, u.id .. ": all that can be learned costs " .. Doc.whole(Doc.map(u.id))) end
+    check(Doc.most({ day = 1 }, 1) == 40 and Doc.most({ day = 366 }, 13) == 185 and Doc.most({ day = 366 }, 9) == 173 and Doc.most({ day = 2000 }, 13) == 188,
+        "a year as a general is almost the whole map, " .. Doc.most({ day = 366 }, 13))
     -- a war that stood at the old limit gets what it lost, once; one that didn't, nothing
     player.rank = 6
     player.gsWar.day, book().earned, book().raised = 107, 50, nil
@@ -494,6 +595,7 @@ function love.load()
         if not start(kind, 2) then return 0 end
         local sum, most = 0, 0
         for i = 1, 6 do sum, most = sum + (T()[i].lootFaust or 0), math.max(most, T()[i].lootFaust or 0) end
+        for _, l in ipairs(player.lootables) do if l.name == "loot_panzerFaust" and l.gsYours then sum = sum + 1 end end -- (and on the ground)
         player.gsWar.mission, player.gameState, player.ui_gameStarted = nil, 1, 0
         menuPage = 6
         return sum, most
@@ -503,7 +605,7 @@ function love.load()
     check(Doc.learn("SPARE MAGAZINES") and Doc.learn("PANZERFAUST"), "learned")
     for _ = 1, 2 do -- (they don't pile up from one mission to the next)
         local sum, most = carried("breakout")
-        check(sum == 7 and most == 2, "with it 7, one man has two: " .. sum .. ", " .. most)
+        check(sum == 7 and most == 1, "with it 7, one of them on the ground: " .. sum .. ", " .. most)
     end
 
     -- ---------------------------------------------------------------- the newer sixteen, in a war of the Volksgrenadiers
@@ -525,12 +627,41 @@ function love.load()
     for i, spec in ipairs({ "officer", "medic", "gunner", "rifle", "light", "rifle" }) do T()[i].spec, T()[i].lootFrag, T()[i].medicBag = spec, 0, 0 end
     m = start("breakout", 3)
     local function having(field) local n = 0 for i = 1, 6 do if (T()[i][field] or 0) > 0 then n = n + 1 end end return n end
-    check(having("lootFrag") == 3 and T()[2].lootFrag == 0, "STICK GRENADES: " .. having("lootFrag"))
-    check(having("medicBag") == 1 and T()[2].medicBag == 0, "FIRST AID KIT: " .. having("medicBag"))
+    check(having("lootFrag") == 0 and lying("frag") == 3, "STICK GRENADES on the ground: " .. lying("frag"))
+    check(having("medicBag") == 0 and lying("medKit") == 1, "FIRST AID KIT on the ground: " .. lying("medKit"))
+    local closest = 1e9
+    for i, a in ipairs(player.lootables) do for j = 1, i - 1 do local o = player.lootables[j] if a.gsYours and o.gsYours then closest = math.min(closest, math.sqrt((a.x - o.x) ^ 2 + (a.y - o.y) ^ 2)) end end end
+    check(closest >= 50, "none lies on another: " .. math.floor(closest) .. " px")
     check(T()[1].save == saves + 1 and T()[1].maxSave == saves + 1, "his saves are full: " .. T()[1].save)
     local gift
     for _, l in ipairs(player.lootables) do if l.life and l.life > 900 and math.abs(l.x - T()[1].x) < 250 then gift = l end end
     check(gift and ("ration loveLetter binos medal panzerChocolate"):find(gift.name:sub(6)), "FIELD POST: " .. tostring(gift and gift.name))
+    do -- HARD LESSON: after a lost mission each of them stands in a hole of his own; after one that was won, or without the step, none
+        local plainKnows, plainLast, plainAir = W.knows, player.gsWar.last, m.air
+        local knows
+        function W.knows(name, ...) return name == "HARD LESSON" and knows or name ~= "HARD LESSON" and name ~= "FIELD POST" and name ~= "PANZERFAUST" and name ~= "STICK GRENADES" and name ~= "FIRST AID KIT" and plainKnows(name, ...) end
+        local function holes() local n = 0 for _, d in ipairs(player.deco) do if d.name == "shellScrape" then n = n + 1 end end return n end
+        local before = holes()
+        knows, player.gsWar.last = true, { won = true, front = 20 }
+        Doc.start(m)
+        check(holes() == before, "won: no holes")
+        knows, player.gsWar.last = false, { won = false, front = 20 }
+        Doc.start(m)
+        check(holes() == before, "lost, without the step: none")
+        knows, m.air = true, {}
+        Doc.start(m)
+        check(holes() == before and m.digs, "still in the air: not yet")
+        m.air = nil
+        Doc.second(m)
+        check(holes() == before + 6 and not m.digs, "HARD LESSON: " .. holes() - before .. " holes")
+        local inside = 0
+        for i = 1, 6 do if G.doctrineKit.inTrench(T()[i]) then inside = inside + 1 end end
+        check(inside == 6, "and all six are in them: " .. inside)
+        Doc.second(m)
+        check(holes() == before + 6, "once")
+        W.knows, player.gsWar.last, m.air = plainKnows, plainLast, plainAir
+        for i = #player.groundType, 1, -1 do local f = player.groundType[i] if f.name == "dirt" and f.cover == 40 and f.width == 47 then table.remove(player.groundType, i) end end -- (what follows is about men in the open)
+    end
     -- nobody else on the field from here on: these are about our six
     for i = #T(), 1, -1 do if T()[i].faction == "axis" then T()[i].x = 9000 T()[i].targetx = 9000 T()[i].detectRange = 0 end end
     local function place() for i = 1, 6 do local s = T()[i] s.dead, s.health, s.state, s.pinned, s.x, s.y = 0, s.maxHealth, "idle", 0, i == 6 and 1500 or 500 + i * 20, 200 + i * 40 s.targetx, s.targety = s.x, s.y end end

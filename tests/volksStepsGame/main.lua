@@ -104,7 +104,8 @@ function love.load()
         frames(1)
     end
     local function second() Doc.second(m) end
-    local function bare() -- an empty field: nothing to drive round
+    local function bare() -- an empty field: nothing to drive round, nothing in the way of a look
+        player.losBlockers = {}
         player.forest, player.rocks, player.placeables, player.buildings, player.groundType, player.deployedVehicles, m.seen = {}, {}, {}, {}, {}, {}, {}
     end
 
@@ -465,10 +466,16 @@ function love.load()
     check(still == ammo, "10 seconds with an American in front of them, and nobody fired: " .. ammo - still)
     check(bonus(1, "stealth") == 100 and Doc.hooks.tip["WAIT FOR IT"](m), "and nobody notices them: " .. bonus(1, "stealth"))
     check(act("WAIT FOR IT") and not m.wait and m.used["WAIT FOR IT"] == 1, "pressed again: free to fire, and it costs nothing more")
-    for _ = 1, 40 do yank.x, yank.targetx, yank.health = 1900, 1900, 5000 frames(15) end
-    local later = 0
-    for i = 1, 6 do later = later + T()[i].weapon.ammo end
-    check(later ~= ammo, "now they do: " .. ammo .. ", " .. later)
+    local later = ammo -- (the least there was: after a reload it can be the same again)
+    for _ = 1, 40 do
+        yank.x, yank.targetx, yank.health = 1900, 1900, 5000
+        player.deployedVehicles, player.losBlockers, player.rocks, player.forest = {}, {}, {}, {} -- (one that has driven in stands in the way of a look)
+        frames(15)
+        local now = 0
+        for i = 1, 6 do now = now + T()[i].weapon.ammo end
+        later = math.min(later, now)
+    end
+    check(later < ammo, "now they do: " .. ammo .. ", " .. later)
     yank.dead, yank.health = 1, -50
     check(act("WAIT FOR IT") and m.wait, "a second time")
     v = sherman(1900, 300)
@@ -730,8 +737,9 @@ function love.load()
         end
     end
     local bottles = 0
-    for i = 1, 6 do bottles = bottles + (T()[i].molotov or 0) end
-    check(bottles == 6, "MOLOTOVS: " .. bottles)
+    for _, l in ipairs(player.lootables) do if l.name == "loot_molotov" and l.gsYours then bottles = bottles + 1 end end
+    check(bottles == 6 and (T()[1].molotov or 0) == 0 and T()[1].lootFaust > 0, "MOLOTOVS on the ground, the Panzerfausts in their hands: " .. bottles)
+    T()[1].molotov = 1 -- (a man from an older save has both)
     foes(true)
     player.deployedVehicles = {}
     v = sherman(player.screenx + 700, 300)

@@ -13,10 +13,10 @@ local W = G.war
 local TYPES = {
     houses = { name = "HOUSE TO HOUSE", levels = { 2, 3 }, us = 14, friends = 4, len = 8000, front = -8, win = "Push them back",
         what = "The Americans sit in a village. Take it house by house: each one you take stays yours, and two of our men move in." },
-    relief = { name = "SURROUNDED", levels = { 2, 3 }, us = 18, friends = 3, len = 9000, front = -8, win = "Push them back",
+    relief = { name = "SURROUNDED", levels = { 2, 3 }, us = 22, friends = 3, len = 9000, front = -8, win = "Push them back",
         what = "Some of our men are trapped in a farm and won't last long. Get through to them, then finish the rest together." },
-    guns = { name = "SILENCE THE GUNS", levels = { 2, 3 }, us = 13, friends = 4, len = 8000, front = -10, win = "Push them back",
-        what = "Their guns shell you all the way. Never stand still, get close to them, and silence every one." },
+    guns = { name = "SILENCE THE GUNS", levels = { 2, 3 }, us = 17, friends = 4, len = 8000, front = -10, win = "Push them back",
+        what = "Their guns shell you all the way. Silence every one. They will come to take each one back, so finish them too." },
 }
 for kind, t in pairs(TYPES) do
     t.noLine = true
@@ -121,8 +121,57 @@ local function finish(m, foes, men, words) -- everybody left is marked and comes
     return false
 end
 
+-- A mission lasts 4 to 6 minutes (owner, 2026-12-29: "we should make each mission at most 4 minutes instead of being too short, so 4 to 5 minutes. Maybe
+-- even 6"), and longer by more to do, never by waiting. So some of the card's Americans are not there at first: they are the answer to what you do.
+-- keepBack: that share of them (of a mission's own list) leaves the field; how many. party: n of them come in at x, from the top or the bottom edge, and go
+-- for `to`; said `warn` s before. m.parties: said, not there yet
+W.PARTY = { warn = 10 }
+local function keepBack(foes, share)
+    local n, gone = math.floor(#foes * share + 0.5), {}
+    for i = #foes, 1, -1 do
+        local d = foes[i]
+        -- (nor the few Rangers and gunners of a card: who comes later is dressed as a plain man of theirs, script_warForces.lua)
+        if n > 0 and not d.gsUsCommando and not d.gsGunner and not (d.gsRanger and not d.gsMain) and (tonumber(d.ace) or 0) <= 0 and d.masterSniper ~= 1 then
+            gone[d], n = true, n - 1
+            table.remove(foes, i)
+        end
+    end
+    local count = 0
+    for i = #player.deployedTroops, 1, -1 do if gone[player.deployedTroops[i]] then table.remove(player.deployedTroops, i) count = count + 1 end end
+    return count
+end
+local function party(m, n, x, to, words)
+    n = math.min(n, tonumber(m.later) or 0)
+    if n <= 0 then return 0 end
+    m.later = m.later - n
+    m.parties = type(m.parties) == "table" and m.parties or {}
+    local top = randNbr(2) == 1
+    m.parties[#m.parties + 1] = { at = m.clock + W.PARTY.warn, n = n, x = x, tx = to.x, ty = to.y, top = top }
+    anounceStuff(words .. " " .. n .. " of them, from the " .. (top and "top" or "bottom") .. "!")
+    return n
+end
+function W.partySecond(m)
+    for i = #(type(m.parties) == "table" and m.parties or {}), 1, -1 do
+        local p = m.parties[i]
+        if m.clock >= p.at then
+            table.remove(m.parties, i)
+            for k = 1, p.n do
+                local d = W.american(m, p.x + ((k - 1) % 4) * 60 - 90 + randNbr(30), p.top and 40 or 680)
+                d.gsAnswer = true
+                d.targetx, d.targety = p.tx + randNbr(160) - 80, math.max(60, math.min(660, p.ty + randNbr(200) - 100))
+            end
+        end
+    end
+end
+function W.toCome(m) return (tonumber(m.later) or 0) > 0 or type(m.parties) == "table" and #m.parties > 0 end -- (some are still not there)
+local secondBefore = W.second
+function W.second(m, ...)
+    if type(m) == "table" and m.clock and not m.done and not m.failed then W.partySecond(m) end
+    return secondBefore(m, ...)
+end
+
 -- for script_warFields2.lua
-W.F = { living = living, mine = mine, far = far, byId = byId, sides = sides, house = house, bare = bare, noTraffic = noTraffic, post = post, free = free,
+W.F = { keepBack = keepBack, party = party, living = living, mine = mine, far = far, byId = byId, sides = sides, house = house, bare = bare, noTraffic = noTraffic, post = post, free = free,
     backToPosts = backToPosts, groups = groups, goFor = goFor, finish = finish }
 
 -- ---------------------------------------------------------------- HOUSE TO HOUSE
@@ -200,7 +249,7 @@ W.OWN.houses = {
 -- ---------------------------------------------------------------- SURROUNDED
 -- The trapped men and those round them shoot at each other all the time, but until you are near it is only for show: one of ours falls by the clock (gap,
 -- by the difficulty), nobody else does. So it is always the same race, and never over by the luck of a grenade.
-W.RELIEF = { x = 4700, men = 8, first = 70, gap = { 40, 34, 28, 25, 22, 20 }, near = 1100, reach = 330, round = 600, ring = 0.35, later = 0.3,
+W.RELIEF = { x = 4700, men = 8, first = 70, gap = { 40, 34, 28, 25, 22, 20 }, near = 1100, reach = 330, round = 600, ring = 0.3, later = 0.45,
     pause = 12, from = 1500, look = 4 }
 
 -- (gsSafe: one of those who only fight for show. Once a second isn't enough to keep a man alive, one bullet does it)
@@ -259,16 +308,22 @@ W.OWN.relief = {
         if m.clock == R.look and math.abs(player.screenx - (R.x - 640)) < 5 then player.masterScreenx, player.screenx = 0, 0 end
         if m.relieved then
             player.immobility = -240
-            if m.later > 0 and m.clock >= m.relieved + R.pause then
-                for k = 1, m.later do
+            -- (from the front, then the rest from behind: one attack alone was over after 170 s)
+            if m.later > 0 and not m.first and m.clock >= m.relieved + R.pause then
+                local n = math.ceil(m.later / 2)
+                for k = 1, n do
                     local d = W.american(m, R.x + R.from + randNbr(200), 110 + (k * 83) % 500)
                     d.targetx, d.targety = R.x + 200 + randNbr(150), d.y
                 end
-                anounceStuff("Here they come, " .. m.later .. " of them. Hold the farm!")
-                m.later = 0
+                anounceStuff("Here they come, " .. n .. " of them. Hold the farm!")
+                m.later, m.first = m.later - n, m.clock
                 return
             end
-            if m.later == 0 then finish(m, foes, men, "They are saved, " .. m.saved .. " of " .. R.men .. "!") end
+            if m.first and m.later > 0 then
+                if m.clock % 6 == 0 and #men > 0 then goFor(foes, men[randNbr(#men)], 100) end
+                if #foes <= 2 or m.clock >= m.first + 60 then party(m, m.later, R.x - 650, { x = R.x - 100, y = 360 }, "Behind us!") end
+            end
+            if not W.toCome(m) then finish(m, foes, men, "They are saved, " .. m.saved .. " of " .. R.men .. "!") end
             return
         end
         for _, d in ipairs(player.deployedTroops) do -- (the game has other ways to kill a man than death(): with a knife, for one)
@@ -319,10 +374,15 @@ W.OWN.relief = {
 }
 
 -- ---------------------------------------------------------------- SILENCE THE GUNS
--- Every `gap` seconds each gun that still has its crew sends one shell to where one of your men stands then, the others a little beside him; it takes five
--- seconds to arrive (the game's far shot, the whistle, the blast). Whoever keeps moving is gone by then, and a gun can't reach anybody nearer than `blind`.
+-- Every `gap` seconds each gun that still has its crew sends one shell at one of your men; it takes five seconds to arrive (the game's far shot, the
+-- whistle, the blast: whoever is within 100 px is hurt). A gun can't reach anybody nearer than `blind`. They fall `miss` to `wide` px from him; if a man
+-- is still within `stood` px of where the last ones were aimed, they close in, by `closer` each time, down to `tight`. So standing still is what kills,
+-- not walking.
+-- (Until 2026-12-29 every 15 to 8 seconds, the first shell always right on him: "fucking impossible lmao, they shoot way too fast ... and way too
+-- accurate", the owner. The test squad lost 12 of 12.)
 W.GUNS = { number = { 2, 2, 3, 3, 4, 4 }, at = { { 3400, 220 }, { 4400, 500 }, { 5400, 230 }, { 6300, 490 } }, guards = 3, first = 15, ranging = 280, -- (the first round falls that far beside you: a man was dead before anybody had read the orders)
-    gap = { 15, 13, 11, 10, 9, 8 }, blind = 800, beside = 170 }
+    gap = { 36, 32, 28, 25, 22, 20 }, blind = 800, wide = 340, miss = 130, tight = 110, closer = 0.6, stood = 150,
+    later = 0.4 } -- (of the card's men: they come to take each gun back, 110 s and it was over without them)
 local function gunsOf(m) return W.GUNS.number[m.level] or 3 end
 
 -- (the game's own fire of a howitzer goes at whoever is flagged, with no pause to run)
@@ -347,6 +407,7 @@ W.OWN.guns = {
             v.rotation, v.intendedRotation = math.rad(90), math.rad(90) -- (toward you: the American gun's picture looks the other way from the German one's)
             m.guns[i] = v.id
         end
+        m.later = keepBack(foes, Q.later)
         local rest, k = {}, 0
         for i, d in ipairs(foes) do
             if i <= n * Q.guards and i <= #foes - 3 then -- (three stand by each gun)
@@ -368,25 +429,42 @@ W.OWN.guns = {
                 if W.finished(v) then
                     m.guns[i], m.silent = 0, m.silent + 1
                     anounceStuff(m.silent == n and "The last gun is silent!" or (n - m.silent) .. (n - m.silent == 1 and " gun left" or " guns left"))
+                    local g = Q.at[i]
+                    party(m, math.ceil((m.later or 0) / (n - m.silent + 1)), g[1] + 350, { x = g[1], y = g[2] }, "They want it back:")
                 else firing[#firing + 1] = v end
             end
         end
-        if m.silent == n then return W.win(m) end
+        if m.silent == n then
+            if not W.toCome(m) then
+                for _, d in ipairs(foes) do free(d) end
+                finish(m, foes, men, "The guns stay silent!")
+            end
+            return
+        end
+        if m.clock % 7 == 0 and m.silent > 0 and #men > 0 then goFor(foes, men[randNbr(#men)], 60) end
         if m.clock % 3 == 0 then backToPosts(foes) end
-        local gap = Q.gap[m.level] or 11
+        local gap = Q.gap[m.level] or 28
         if m.clock >= Q.first and (m.clock - Q.first) % gap == 0 and #men > 0 and (tonumber(player.counterIntelTimer) or 0) <= 0 then
             local d, shots = men[randNbr(#men)], 0
-            local first = m.warned and 0 or Q.ranging
+            local aim = type(m.aimed) == "table" and m.aimed
+            local wide = aim and far(d, aim.x, aim.y) < Q.stood and math.max(Q.tight, aim.wide * Q.closer) or Q.wide
             for _, v in ipairs(firing) do
                 if far(v, d.x, d.y) > Q.blind then
-                    local b = shots > 0 and first == 0 and Q.beside or 0
-                    germanArtyFire(d.x + first + (first > 0 and shots * 60 or 0) + randNbr(b * 2 + 1) - b - 1,math.max(20, math.min(700, d.y + randNbr(b * 2 + 1) - b - 1)), 1)
+                    local x, y = d.x + Q.ranging + shots * 60, d.y
+                    if m.warned then
+                        local near = wide == Q.wide and (Q.miss / wide) ^ 2 or 0
+                        local a, r = math.rad(randNbr(360)), wide * math.sqrt(near + (1 - near) * randNbr(100) / 100) -- (anywhere in that ring or circle)
+                        x, y = d.x + math.cos(a) * r, d.y + math.sin(a) * r
+                        if y < 20 or y > 700 then y = d.y - math.sin(a) * r end -- (off the field: on his other side, not nearer to him)
+                    end
+                    germanArtyFire(x, math.max(20, math.min(700, y)), 1)
                     shots = shots + 1
                 end
             end
-            if shots > 0 and not m.warned then
-                m.warned = true
-                floatyText(d, "Incoming! Move!")
+            if shots > 0 then
+                if not m.warned then floatyText(d, "Incoming! Move!")
+                elseif wide < Q.wide then floatyText(d, "They have our range! Move!") end
+                m.warned, m.aimed = true, { x = d.x, y = d.y, wide = wide }
             end
         end
     end,

@@ -122,7 +122,7 @@ function love.load()
                 if day > 1 then -- (a card has what it had, a day later)
                     card.day = steps[i - 1]
                     local e = W.force(card)
-                    kept = kept and #e.vehicles <= #f.vehicles and (e.main ~= f.main or #e.units <= #f.units and (not e.drop or f.drop) and (not e.scouts or f.scouts))
+                    kept = kept and (e.main ~= f.main or #e.vehicles <= #f.vehicles and #e.units <= #f.units and (not e.drop or f.drop) and (not e.scouts or f.scouts))
                 end
             end end end
         end
@@ -130,9 +130,11 @@ function love.load()
         local M, all = {}, 0
         for _, f in ipairs(F.main) do M[f[1]] = f[i + 1] all = all + f[i + 1] end
         local other = 100 - M.airborne - M.scout -- (neither jumps nor comes round by itself)
+        local b1, two, own = B.first[i], B.first[i] * B.second[i] / 100, (M.british + M.armored) / 100 -- (what these two drive comes for certain: script_warAllies.lua)
         local want = { bro = M.bro, ranger = F.ranger[i] * (1 - M.ranger / 100), gunner = F.gunner[i], french = F.french[i] * (100 - all + M.scout / 4) / 100, officer = F.officer[i],
             ["the airborne's"] = M.airborne, ["the ranger's"] = M.ranger, ["the scout's"] = M.scout, ["the vg's"] = M.vg, ["the french's"] = M.french,
-            drop = M.airborne + other * B.drop[i] / 100, scouts = M.scout + other * B.scouts[i] / 100, first = B.first[i], second = B.first[i] * B.second[i] / 100 }
+            drop = M.airborne + other * B.drop[i] / 100, scouts = M.scout + other * B.scouts[i] / 100, first = b1 + (100 - b1) * own,
+            second = two * (1 - own) + b1 * M.british / 100 + (i >= 3 and 100 or b1) * M.armored / 100 }
         local line = {}
         for _, what in ipairs({ "bro", "the vg's", "the airborne's", "the ranger's", "the scout's", "the french's", "ranger", "gunner", "french", "officer", "drop", "scouts", "first", "second" }) do
             line[#line + 1] = ("%s %.0f"):format(what, share(what))
@@ -253,7 +255,7 @@ function love.load()
         { "counter", 5, { drop = true, scouts = true, vehicles = { "m10" } } }, { "breakout", 2, { bro = true, officer = true, drop = true } } }) do
         local m, shown = begin("wehr", c[1], c[2], 40, c[3])
         local L = m.long
-        local out = (L.drop or 0) + (L.scouts or 0)
+        local out = (L.drop or 0) + (L.scouts or 0) + (m.later or 0)
         check(count(any) + out == shown, ("%s: %d on the field and %d to come, the card says %d"):format(c[1], count(any), out, shown))
         if c[3].french then
             check(shown == m.base + math.floor(math.floor(m.base / 3) / 2) and tagged("volks") == W.frenchmen(shown), "Frenchmen: " .. tagged("volks") .. " of " .. shown)
@@ -267,7 +269,7 @@ function love.load()
         if c[3].drop then check((L.drop or 0) >= 3, "a drop to come: " .. tostring(L.drop)) end
         if c[3].scouts then check((L.scouts or 0) >= 3, "Scouts to come: " .. tostring(L.scouts)) end
         local fausts = 0
-        for i = 1, 6 do fausts = fausts + (player.deployedTroops[i].lootFaust or 0) end
+        for _, l in ipairs(player.lootables) do if l.name == "loot_panzerFaust" and l.gsYours then fausts = fausts + 1 end end
         check(fausts == (#c[3].vehicles > 0 and 2 or 0), c[1] .. ": Panzerfausts: " .. fausts)
     end
 
@@ -378,7 +380,7 @@ function love.load()
         local kind = ({ "breakout", "rearguard", "counter", "blitz", "pilot", "bunker" })[k % 6 + 1]
         local unit = kind == "pilot" and "luft" or kind == "bunker" and "fj" or "wehr"
         local q, shown = begin(unit, kind, k % 6 + 1, ({ 5, 15, 25, 45, 80 })[k % 5 + 1])
-        if not W.TYPES[kind].hold and count(any) + (q.long.drop or 0) + (q.long.scouts or 0) ~= shown then wrong = wrong + 1 say(("  %s: %d, the card %d"):format(kind, count(any), shown)) end
+        if not W.TYPES[kind].hold and count(any) + (q.long.drop or 0) + (q.long.scouts or 0) + (q.long.ride or 0) + (q.later or 0) ~= shown then wrong = wrong + 1 say(("  %s: %d, the card %d"):format(kind, count(any), shown)) end
         for _, d in ipairs(player.deployedTroops) do d.actionTimer = 0 end
         frames(30 * 25)
         P.rows(q)

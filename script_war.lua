@@ -324,6 +324,39 @@ if type(buttonEngine) == "function" then
         return unpack(results)
     end
 end
+-- The game's alarm kit (loot) calls an American for each of their dead around it, 400 px behind the end line: at 99999 they were never seen again, and a
+-- mission that ends with the last of them didn't end (the owner's Take and Hold, 2026-12-29)
+if type(alarmSounding) == "function" then
+    local soundAlarm = alarmSounding
+    function alarmSounding(...)
+        local p = realLine()
+        local results = { soundAlarm(...) }
+        farLine(p)
+        return unpack(results)
+    end
+end
+-- A shot at a vehicle that misses lands a moment after it was fired, and the game asks the man who fired it what he has loaded: gone by then (out of the
+-- mission, off the field), that was a crash (urb_engine.lua:13992; soldierHit and soldierMissed look first). Found 2026-12-29 by mnb-coop's doctrinetest
+if type(vehicleMissed) == "function" then
+    local shotMissed = vehicleMissed
+    function vehicleMissed(shooter, ...)
+        if player.deployedTroops[convertedId(shooter)] == nil then return end
+        return shotMissed(shooter, ...)
+    end
+end
+-- ... and whoever or whatever else turns up out there: brought to the end of the field, once a second (W.second)
+W.OUT = 2000
+local function bringBack()
+    if player.endLine ~= 99999 or not tonumber(player.miniLine) then return end
+    for _, list in ipairs({ player.deployedTroops, player.deployedVehicles }) do
+        for _, d in ipairs(list) do
+            if d.faction == "axis" and d.dead ~= 1 and (tonumber(d.health) or 0) > 0 and (tonumber(d.y) or 0) <= 720 and (tonumber(d.x) or 0) > player.miniLine + W.OUT then
+                d.x = player.miniLine + 300 + randNbr(150)
+                if (tonumber(d.targetx) or 0) > player.miniLine then d.targetx = player.miniLine - 300 end
+            end
+        end
+    end
+end
 
 -- the game picks the hovered button while it makes them, where they stood before the move
 local vanillaButtonEngine = buttonEngine
@@ -403,9 +436,16 @@ function W.winWords(m)
     local n = W.push(m.type, m.level)
     return W.TYPES[m.type].win .. (n ~= 0 and m.type ~= "berlin" and ", " .. percent(n) or "")
 end
+-- Win again and again and they send better men (owner, 2026-12-29: "a factorial when you start winning very often, like kind of like how staying days ahead
+-- gives the US soldiers extra combat"). From the third win in a row on, each one is a step; a mission lost starts it again. war.wins: how many in a
+-- row; it goes on the cards as m.wins (script_warYears.lua, the co-op's: script_coopWar.lua), so everybody in a co-op battle fights the same men.
+W.STREAK = { free = 2, most = 6, skill = 1, health = 2, men = 0.5 }
+function W.streak(war, won) war.wins = won and math.min(99, (tonumber(war.wins) or 0) + 1) or 0 end
+function W.steps(m) return math.max(0, math.min(W.STREAK.most, (tonumber(type(m) == "table" and m.wins) or 0) - W.STREAK.free)) end
+function W.streakMen(m) return math.floor(W.steps(m) * W.STREAK.men) end
 W.START, W.END = 10, 333
 W.TYPES = {
-    breakout = { name = "BREAKOUT", levels = { 1, 2 }, us = 10, friends = 4, len = 9000, front = 5, win = "They gain less ground",
+    breakout = { name = "BREAKOUT", levels = { 1, 2 }, us = 14, friends = 4, len = 9000, front = 5, win = "They gain less ground",
         what = "You are cut off. Reach the far side with every man you can." },
     rearguard = { name = "REARGUARD", levels = { 1, 2, 3 }, us = 16, friends = 6, len = 7000, front = 0, win = "The front holds",
         hold = true, at = 1500, what = "Hold the trench until every American is down or has run." },
@@ -415,14 +455,14 @@ W.TYPES = {
         win = "Push them far back", what = "Break through wire, mines, a trench and two bunkers. There is one gap in the mines." },
     -- (no end line: the owner's run, 2026-12-23, "I just went to the end of the mission because the ending line stayed")
     -- (us 11 until 2026-12-27: six men alone, "way too many fucking US soldiers"; alone they stay, "it's spec ops")
-    command = { name = "COMMAND POST", spec = true, noLine = true, levels = { 3 }, us = 8, friends = 0, len = 8000, front = -10,
+    command = { name = "COMMAND POST", spec = true, noLine = true, levels = { 3 }, us = 12, friends = 0, len = 8000, front = -10,
         win = "Push them back", what = "Clear the American HQ, then keep a man in the tent for 10 seconds." },
     -- (owner, 2026-12-23: "you join a big group of soldiers and you push forward just like a normal game, but you
     -- have like a lot of allies") own: they are of your own unit; more: as many again walk up behind, by the second
     blitz = { name = "BLITZ", levels = { 2, 3 }, us = 24, friends = 18, own = true, len = 10000, front = -12, win = "Push them back",
         tanks = true, guns = true, more = { [60] = 5, [150] = 5 }, what = "The whole company attacks, behind two tanks. Go forward with them to the far side." },
     -- (owner, 2026-12-23: "paradrop in a hot zone", clear the place, no other side to reach)
-    drop = { name = "PARADROP", spec = true, noLine = true, levels = { 2, 3, 4 }, us = 14, friends = 10, friend = "fj", len = 10000, front = -12,
+    drop = { name = "PARADROP", spec = true, noLine = true, levels = { 2, 3, 4 }, us = 20, friends = 10, friend = "fj", len = 10000, front = -12,
         win = "Push them back", what = "Jump into the middle of them. There is no way out: clear the drop zone." },
 }
 W.LEVELS = {
@@ -554,7 +594,7 @@ function W.answered(offer)
     local m = {}
     for k, v in pairs(offer) do m[k] = v end
     m.us = m.base or m.us
-    m.us = m.us - W.fewer(m) + (G.doctrine and G.doctrine.answer(player) or 0) -- (better men, fewer of them: script_warForces.lua)
+    m.us = m.us - W.fewer(m) + W.streakMen(m) + (G.doctrine and G.doctrine.answer(player) or 0) -- (better men, fewer of them: script_warForces.lua)
     return m
 end
 
@@ -569,12 +609,39 @@ function W.take(i)
     return true
 end
 
--- three others: a day without you at the front
-W.WAIT = 5
-function W.wait()
+-- Days without you at the front (owner, 2026-12-29: "I want to make sure that actions has consequence"). Three others: 1 to 3 of them, by dice ("asking for
+-- another could be a little bit randomized"). A step of the doctrine given back is one day, a command ability five (script_warBerlin.lua).
+W.WAIT = 5              -- the ground of one day
+W.ASK = { 50, 35, 15 }  -- %: 1, 2 or 3 days
+function W.askDays()
+    local dice = randNbr(100)
+    for days, share in ipairs(W.ASK) do
+        if dice <= share then return days end
+        dice = dice - share
+    end
+    return 1
+end
+function W.pass(war, days) -- (no further than Berlin)
+    for _ = 1, days do
+        if war.front >= W.END - 1 and W.WAIT > 0 then break end
+        war.front, war.day = math.min(W.END - 1, war.front + W.ground(W.WAIT, war)), war.day + 1
+    end
+end
+-- how much ground so many days are, in words, for the pages
+function W.daysWords(days, war)
+    local w = { day = tonumber(war and war.day) or 1, front = 0 }
+    W.pass(w, days)
+    return percent(w.front)
+end
+function W.askWords(war, p) -- what ASK FOR OTHERS costs
+    if W.knows and W.knows("NO HURRY", p) then return "It costs you no day and no ground." end
+    local least, most = W.daysWords(1, war), W.daysWords(#W.ASK, war)
+    return "1 to " .. #W.ASK .. " days pass: your men drill, and the front moves " .. (least == most and least or least:gsub("%%", "") .. " to " .. most) .. "."
+end
+function W.wait(days) -- (days: how many, or the dice)
     local war = player.gsWar
     if player.ui_gameStarted == 1 or not (war and war.offers) or war.mission or war.over then return false end
-    war.day, war.front = war.day + 1, math.min(W.END - 1, war.front + W.ground(W.WAIT, war))
+    W.pass(war, days or W.askDays())
     player.gainz, player.dayz = war.front, war.front
     W.makeOffers()
     store.save(SLOT, player)
@@ -595,6 +662,7 @@ function W.endDay(war, kind, won, level)
     war.last = { won = won, front = war.front }
     war.front = math.max(5, war.front + (won and W.push(kind, level) or W.ground(W.LOST, war)))
     war.day = war.day + 1
+    W.streak(war, won)
     war.mission, war.offers = nil, nil
     if war.front >= W.END then
         war.front, war.over = W.END - 1, true
@@ -1036,7 +1104,7 @@ function W.setField(m)
         end
         player.masterScreenx, player.screenx = at - 600, at - 600
     end
-    for i = 1, t.friends do
+    for i = 1, W.friendsFor(m) do
         if m.type == "blitz" then -- (three lines, the first a little ahead of your squad)
             friend(m.friend, 120 + ((i - 1) % 3) * 150 + randNbr(60), 50 + math.floor((i - 1) / 3) * 115 + randNbr(50))
         else
@@ -1102,7 +1170,7 @@ function W.setField(m)
     W.gifts(m, friend, at)
     if not m.coop then player.bcModReplacement = (player.bcModReplacement or 0) + (unit.replace or 0) end
     if unit.faust and not m.coop then
-        for i = 1, 6 do player.deployedTroops[i].lootFaust = 1 end
+        for i = 1, 6 do if living(player.deployedTroops[i]) then W.arm(player.deployedTroops[i], 1, m) end end
     end
     if own then own.field(m, foes) end
     -- (nobody wins these by walking past them)
@@ -1130,6 +1198,77 @@ function menu_goButton(...)
     if on() then W.enlistSquad() end
     if fresh and player.gameState == 0 then W.setField(m) end
     return unpack(results)
+end
+
+-- ---------------------------------------------------------------- things to use lie on the ground
+-- Perks, conditions and missions gave a Panzerfaust, a grenade and a first aid kit to whoever, and a right click uses up a man's things in the game's
+-- own order. Now they lie in front of your men and each picks up one (owner, 2026-12-29: "it instead drops it on the floor in front of the character,
+-- so that the player chooses ... at least 50 or 120 pixels away from the front line"). The game itself has a man put down what he carries when he
+-- picks up something else. Only what the unit always has (the Volkssturm's Panzerfaust) and a Tank Hunt's go into his hands, if they are free.
+W.LAY = { from = 80, apart = 62, life = 999 }
+local HELD = { "molotov", "lootFaust", "lootFrag", "medicBag", "lootSmoke", "contactFrag", "improvedFaust", "fliegerfaust", "blendkorper", "HEMine", "lootNet", "shrek", "shrekAmmo",
+    "boysRifle", "pz39", "leuchtPistole", "alarmKit", "detector", "toolBox", "supplyBox", "observationKit", "camo", "shovel", "bangalore", "actionableIntel", "atGrenade" }
+function W.handsFree(d) -- (a second Panzerfaust is no second kind of thing)
+    for _, k in ipairs(HELD) do if k ~= "lootFaust" and (tonumber(d[k]) or 0) > 0 then return false end end
+    return true
+end
+local told
+-- names of the game's loot ("panzerFaust", "frag", "medKit", "molotov"), one in front of each man in turn; m: a Paradrop's lie where they come down
+function W.layOut(names, men, m)
+    men = men or W.squad()
+    local up, front, clear = {}, 0, {}
+    for _, d in ipairs(men) do if living(d) then up[#up + 1] = d front = math.max(front, tonumber(d.x) or 0) end end
+    if #up == 0 then return end
+    local air = m and m.type == "drop" and tonumber(m.zone) and (tonumber(m.clock) or 0) < 5
+    for k, name in ipairs(names) do
+        local d, row = up[(k - 1) % #up + 1], math.floor((k - 1) / #up)
+        local x = (air and m.zone or front) + W.LAY.from + row * W.LAY.apart
+        local y = air and (tonumber(m.zoneY) or 360) + ((k - 1) % 6 - 2.5) * W.LAY.apart or tonumber(d.y) or 360
+        y = math.max(60, math.min(660, y))
+        for _ = 1, 30 do -- (a click takes the nearest: none lies on another)
+            local taken = false
+            for _, l in ipairs(player.lootables) do if (l.x - x) ^ 2 + (l.y - y) ^ 2 < (W.LAY.apart - 4) ^ 2 then taken = true break end end
+            for _, t in ipairs(player.forest or {}) do -- (nor under a tree)
+                if not taken and (t.x - x) ^ 2 + (t.y - y) ^ 2 < math.max(60, math.min(110, (tonumber(t.radius) or 0) + 10)) ^ 2 then taken = true end
+            end
+            if not taken then break end
+            y = y + W.LAY.apart / 2
+            if y > 660 then y, x = 60 + randNbr(30), x + W.LAY.apart end
+        end
+        -- (gsYours: the computer's men leave it, script_doctrineKit.lua)
+        player.lootables[#player.lootables + 1] = { name = "loot_" .. name, x = x, y = y, size = 10, life = W.LAY.life, flagged = 1, faction = "allied", argument = "",
+            rotation = math.rad(randNbr(360)), gsYours = true }
+        if told ~= player.missionTime then -- (once for all that lies there now)
+            told = player.missionTime
+            floatyText(player.lootables[#player.lootables], "Take one each")
+        end
+    end
+end
+-- so many Panzerfausts of the unit's own or of a Tank Hunt: in his hands, or before him if he carries something else
+function W.arm(d, n, m)
+    if W.handsFree(d) then d.lootFaust = n return end -- (n, whatever is left of the last mission's: they don't pile up)
+    local names = {}
+    for i = 1, n do names[i] = "panzerFaust" end
+    W.layOut(names, { d }, m)
+end
+function W.copies(name, n) local out = {} for i = 1, n do out[i] = name end return out end
+-- What one of yours puts down for something else: a grenade too (the game forgets it), and it stays there, not only for a minute
+local plainPutDown = dropExtraLoot
+if type(plainPutDown) == "function" then
+    function dropExtraLoot(name, d, ...)
+        if not (G.inGermanCampaign() and type(d) == "table" and mine(d) and player.gameState == 0) then return plainPutDown(name, d, ...) end
+        local before = #player.lootables
+        local results = { plainPutDown(name, d, ...) }
+        for i = before + 1, #player.lootables do player.lootables[i].life, player.lootables[i].gsYours = W.LAY.life, true end
+        if (tonumber(d.lootFrag) or 0) > 0 then
+            for _ = 1, d.lootFrag do
+                player.lootables[#player.lootables + 1] = { name = "loot_frag", x = d.x + randNbr(100) - 50, y = math.max(40, math.min(680, d.y + randNbr(100) - 50)), size = 10,
+                    life = W.LAY.life, flagged = 1, faction = "allied", argument = "", rotation = math.rad(randNbr(360)), gsYours = true }
+            end
+            d.lootFrag = 0
+        end
+        return unpack(results)
+    end
 end
 
 -- ---------------------------------------------------------------- while it is fought
@@ -1263,6 +1402,7 @@ end
 -- A held trench (owner, 2026-12-27: a number of Americans, not 8 minutes of waiting): they come in groups, the next as
 -- soon as the last is nearly gone, or after GAP seconds, so clearing them fast ends it sooner and they never let up.
 W.GROUP, W.GAP = 4, 40
+function W.groupSize(m, n) return n + math.max(0, (tonumber(m.players) or 1) - 1) end -- (co-op: a man more in each group for every player past the first, not only more groups)
 function W.relieved(n) -- (the Luftwaffe's doctrine: RELIEVED EARLY, a quarter fewer)
     if W.knows and W.knows("RELIEVED EARLY") then return math.ceil(n * 3 / 4) end
     return n
@@ -1272,6 +1412,7 @@ function W.holding(m) return W.relieved(W.count(m)) end
 function W.second(m)
     local t, level = W.TYPES[m.type], W.LEVELS[m.level]
     m.clock = m.clock + 1
+    bringBack()
     for _, d in ipairs(player.deployedTroops) do
         if d.faction == "axis" and not d.gsWarMan then -- (the game's own counterattacks, the men out of a lorry)
             harden(d, level)
@@ -1292,7 +1433,7 @@ function W.second(m)
     if t.hold then
         player.immobility = -240 -- (standing still is the order: no counterattack for it on top)
         local all = W.holding(m)
-        local size = t.group or W.GROUP
+        local size = W.groupSize(m, t.group or W.GROUP)
         local waves = math.ceil(all / size)
         if t.blitzes then waves = m.lastWave or math.huge end -- (Berlin: script_warBerlin.lua says who comes when)
         local fighting = 0
@@ -1385,7 +1526,7 @@ function W.second(m)
         W.shermans(m, t.guns and 2 or 1)
     end
     if t.more and t.more[m.clock] then
-        for i = 1, t.more[m.clock] do friend(m.friend, 40 + randNbr(80), 60 + i * 110) end
+        for i = 1, W.friendsFor(m, t.more[m.clock]) do friend(m.friend, 40 + randNbr(80), 60 + i * 110) end
         anounceStuff("More of our men are coming up!")
     end
     if m.type == "blitz" then
