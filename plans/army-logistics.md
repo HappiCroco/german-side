@@ -133,6 +133,28 @@ Six branches of eight. The last two of a branch are one or the other.
 | 7 | HOLD THE LINE | In every mission where you hold a place: 3 more friends, and 4 sandbag walls. | A |
 | 8 | KEEP THEM RUNNING *(or)* | In every mission where you go forward: 2 more friends, and ground won counts a quarter more. | A |
 
+### Last resorts: steps with a price (the owner's idea, 2026-12-31; a proposal)
+
+The owner: "Desperate measures, Volkssturm joins your missions", and "I wonder if there should be perks that gives a debuff". A seventh, small group. Proposed rules:
+
+- Strong and cheap (1 or 2 supplies), because the price is the drawback. It stands in red on the card, before you buy.
+- The drawback falls on your friends or on the war, never on your six (the page's own rule), and you have to be able to feel it: no small numbers there either.
+- They open once the front is in Germany (past map 105): measures for a war that goes badly. Two at a time at most.
+- None may be good with no drawback for some unit, or everybody of that unit takes it.
+
+| Step | You get | It costs you |
+|---|---|---|
+| DESPERATE MEASURES | 4 Volkssturm with a Panzerfaust each join every mission that has friends. | 2 of your regular friends stay away. The Volkssturm have half the health and shoot badly. |
+| NOT ONE STEP BACK | Friends can't be pinned and always go forward. | They don't look for cover, and take a quarter more damage. |
+| EMPTY THE DEPOTS | Every friend has an StG 44 or an MP 40. | Nobody comes up later in a mission: no second wave, no replacements for friends. |
+| SCORCHED EARTH | A lost mission costs half the ground. | A won one wins a quarter less. |
+| LIVING OFF THE LAND | 1 supply more for every win. | Friends have 25 health less. |
+| BOYS OF SIXTEEN | 3 more friends in every mission that has any. | All your friends have 10 combat skill less. |
+| ALL ON ONE CARD | Missions on UNFAIR and harder pay double supplies. | Lost, they cost double the ground. |
+
+DESPERATE MEASURES: `friend()` gives a Volkssturm man 100 health like everybody, so theirs has to be kept at half. Dead Volkssturm count for "half of your friends alive",
+so they put that supply at risk by themselves. In a Volkssturm war it needs other words. Measure it: 4 more friends was the strongest row there is.
+
 ## Held against what is there already
 
 | Ours | Close to | Difference |
