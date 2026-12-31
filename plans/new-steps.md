@@ -127,6 +127,9 @@ FEET ON THE GROUND counts for JUMP BEHIND IT and JUMP ANYWHERE too.
 - **The limits for one man hold** (+40 health, +20 skill, a third less damage): PAIRS, ROOTED, LONE WOLVES, BLOOD UP and KNOW YOUR ENEMY all go through the same buffs.
 - **Worth almost nothing alone, by the old measurements:** more shots (SPOTTER, SECOND MG 42). Measure these two before building.
 - **Perhaps too strong:** MAKE IT COUNT (6 Americans at once?), ONCE AGAIN on a unit's best action, BREAK THE RING. Measure.
+- **Fix this first: cover has no ceiling** (found with the owner, 2026-12-31, by reading the code, not tried). KEEP LOW (+15) and THICK WALLS (+20) are simply added
+  (`savedByCover`, script_doctrine.lua). A house has cover 50: 85%. A manor or a bunker has 62 to 65: 97 to 100% against a gun without penetration, so bullets do nothing any
+  more. Proposed: with all steps together never more than 85%. Cover that is better by itself stays as it is. The trench of ROOM FOR MORE falls under it too.
 - **Co-op team sign** (`M.TEAM`): ROOM FOR MORE, FOUND GUNS, SMOKED OUT, WHO'S IN CHARGE?; ROLLING START, SPLINTERS; BOTH ENDS; WHERE'S YOUR RIFLE?, IMPOUNDED, KNOCKED FLAT; BLIND THE SLIT, BREAK
   THE RING, TRACERS; HIS WINGMAN, LOW PASS, PUSH!; WRONG ENEMY, PLANTED PAPERS, HELMET ON A STICK; NOBODY IN CHARGE; HULL DOWN; BURNING STREET.
 - **The green circle** has 42 steps. If `lovec tools/doctrineMap` finds no room for 10 more, make `Doc.CIRCLE` bigger and lay the units out anew (`ALL=1 ONLY=units`).
