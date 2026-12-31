@@ -1,6 +1,7 @@
 # The Americans' own doctrine
 
-**Status (2026-12-31): an idea, nothing built, nothing measured.** The owner: "What if the enemy had their own doctrine and just nerf the player as it goes on, like it has
+**Status (2026-12-31): for later, on hold.** The owner: "I want to balance out like everything first, and then we add that as a mechanic." So not before the doctrine
+and Army Logistics (plans/army-logistics.md) are built, played and balanced. Nothing built, nothing measured. The owner: "What if the enemy had their own doctrine and just nerf the player as it goes on, like it has
 their own doctrine points?"
 
 ## What it takes the place of

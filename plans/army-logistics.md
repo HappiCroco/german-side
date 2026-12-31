@@ -46,8 +46,8 @@ The second line is the point of it: for the first time it matters whether they l
 **Prices** along a branch: 1, 1, 2, 2, 3, 3, then 4 or 4. That is 16 a branch, 96 for all six (120 with both of every last pair). At 1 to 2 a win, a 40-day war buys
 about two or three branches, not the whole page.
 
-**The Americans answer** here too: what you spend here brings them steps of their own (plans/american-doctrine.md). Without that: 1 more man for every 12 supplies. To be
-measured, or the page makes every mission easy.
+**The Americans answer** here too: 1 more man for every 12 supplies spent, as a start. To be measured, or the page makes every mission easy. (A doctrine of their own is
+to take this over one day, once everything is balanced: plans/american-doctrine.md, on hold.)
 
 **Limits for one friend,** all steps together: 160 health, skill 45. He should be good, never better than your own men.
 
@@ -135,7 +135,7 @@ Six branches of eight. The last two of a branch are one or the other.
 | 8 | KEEP THEM RUNNING *(or)* | In every mission where you go forward: 2 more friends, and ground won counts a quarter more. | A |
 
 **Turned down (2026-12-31):** a seventh group of cheap steps with a drawback (DESPERATE MEASURES: 4 Volkssturm join, 2 regular friends stay away; EMPTY THE DEPOTS, BOYS OF
-SIXTEEN...). The owner: "I think it's better for us to not do that". What makes it harder is the Americans' own doctrine instead: plans/american-doctrine.md.
+SIXTEEN...). The owner: "I think it's better for us to not do that". The Americans' own doctrine came out of it, for later: plans/american-doctrine.md.
 
 ## Held against what is there already
 
