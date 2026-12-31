@@ -59,7 +59,7 @@ Six branches of eight. The last two of a branch are one or the other.
 
 | # | Step | What it does | |
 |---|---|---|---|
-| 1 | NEW RIFLES FOR OLD | Friendly riflemen come with a Kar98k, not the old Gewehr 98. | A |
+| 1 | NEW RIFLES FOR OLD | Friendly riflemen come with a Kar98k, not the old Gewehr 98: lighter, so they run and aim a little faster. | A |
 | 2 | SUBMACHINE GUNS | 1 friend in 5 brings an MP 40. | A |
 | 3 | SELF-LOADERS | 1 in 5 brings a G43. | A |
 | 4 | FAUST FOR EACH GROUP | 2 friends bring a Panzerfaust and use it on the first vehicle near them. | C |
@@ -147,8 +147,10 @@ Six branches of eight. The last two of a branch are one or the other.
 ## Open questions, for the owner
 
 1. **Own purse or doctrine points?** Proposed: its own, supplies.
-2. **Kar98k as an upgrade:** the mod's own list (`W.GUN_RANK`) rates it the same as the Gewehr 98. Compare the game's numbers first; if they are close, NEW RIFLES FOR OLD needs
-   +5 combat skill with it, or it is a step nobody notices.
+2. **Kar98k as an upgrade:** the owner, from memory: the same gun as the Gewehr 98 "but with less bulk", handles better. Bulk counts twice: a man's speed is his own less the gun's
+   bulk, and it is the wait before a shot. So it is a real upgrade, though `W.GUN_RANK` has the two level. How big is not known (the wikis couldn't be opened from
+   the cloud): print both guns' `bulk` from weaponCreator at home. A quarter less wait was nothing you would notice for your own six, so if the gap is small
+   the step gets +5 combat skill besides.
 3. **THICK SKIN alone may do nothing:** for your own men "pinned less often" saved nobody (a pinned man lies low and is hit less). For friends who should push it may be
    different, or needs health with it. Measure before building.
 4. **One page for the whole campaign or one for each unit?** Proposed: the page is the same for all nine, what you bought belongs to that unit's war.
