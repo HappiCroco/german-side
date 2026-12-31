@@ -11,7 +11,7 @@ Each one hangs on a step that is there (`from`), so nothing on the map moves and
 | Step | From | Kind | Cost | What it does | |
 |---|---|---|---|---|---|
 | KNOW YOUR ENEMY | HARD LESSON | on | 3 | Beat a division 3 times in this war, and your men have +10 combat skill against it. | A |
-| ROOM FOR MORE | DIG IN | on | 2 | DIG IN digs foxholes for the friends near you too. | A |
+| ROOM FOR MORE | DIG IN | on | 3 | With 3 or more of your men close together, DIG IN digs one trench for them, not foxholes. Friends near you get in too. | B |
 | FOUND GUNS | FULL POCKETS | on | 3 | One dead American in ten leaves his gun: a Garand, a Thompson or a BAR. Anybody can take it. | B |
 | BACK IN THE FIGHT | GOOD MEDIC | on | 3 | A man who is got back up has all of his health. | A |
 | FALL BACK! | GOOD BOOTS | act 1 | 2 | For 10 seconds your men run twice as fast and can't be pinned, but only backwards. | B |
@@ -20,6 +20,16 @@ Each one hangs on a step that is there (`from`), so nothing on the map moves and
 | IN HIS MEMORY | DRILL | on | 3 | When a man of yours dies for good, the others share half of his experience. | A |
 | WHO'S IN CHARGE? | SCOUT REPORT | on | 2 | An American officer is marked as soon as he is on the field. | A |
 | ONCE AGAIN | RUNNER | act 1 | 4 | The last action you used in this mission has one use more. Not itself. | A |
+
+ROOM FOR MORE (the trench is the owner's, 2026-12-31: "make a trench if there's like at least 3 soldiers of the player nearby ... instead of making 3 shell scrapes"):
+- Your biggest group of 3 or more within about 200 px gets the trench, through the middle of them; they step into it and line up (script_positions.lua does that already).
+  Anybody further off digs his foxhole as before. Fewer than 3 together: foxholes, for the friends beside you too.
+- The game has the trench: `createMNB2Trench`, the one from the build bar, 200 px long, room for 4 or 5 men 45 px apart. (`createSuperTrench2` spans the whole field: too much.)
+  To look up at home: what it needs to be called with, and whether it can lie on a slope, a road or beside a house. Where it can't: foxholes.
+- One trench each time DIG IN is used. ONE MORE TIME makes it two in a mission.
+- Better cover than a foxhole (40; the mod counts 65 and up as a trench), and foxholes alone took 3.6 men lost to 2.5, sandbags (55) to 1.9. So it costs 3, not 2, and has to be measured.
+- It counts as a trench for TRENCH FIGHTERS (SS), TRENCH SWEEP and GUN IN THE TRENCH (Fallschirmjäger) and TRENCH LIFE (Luftwaffe).
+- HARD LESSON's men still start in foxholes.
 
 WHO'S IN CHARGE? is the answer to the British: their shells stop with their officer. SMOKED OUT is the one to the 2nd Armored's half-tracks.
 
